@@ -18,7 +18,7 @@ It does not predict outcomes. Returns are long-run theoretical figures that assu
 | Persistent state | Ultimate X Bonus Streak | Sourced entry thresholds for five configurations, exit rule |
 | Persistent state | Ultimate X | Accepts state, always answers NO RULE (no published threshold found) |
 | Persistent-state slots | Buffalo Link, Scarab, Rich Little Piggies (Meal Ticket, Hog Wild) | Fixed → Current → Exit check with cited entry rules, carried over from the slot-strategy-app project |
-| Persistent-state slots | Buffalo Ascension, Cash Falls | Same flow; rules read from search extracts of the cited pages, graded one step lower until checked |
+| Persistent-state slots | Buffalo Ascension, Cash Falls | Same flow; rules checked against the live Wizard of Odds pages on 2026-11-28 |
 
 ## Development
 

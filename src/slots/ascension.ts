@@ -17,7 +17,7 @@ export const ascension: SlotModule = {
       entry === null ? 'Entry threshold not sourced' : `Entry: ${entry.toLocaleString('en-US')} ways to win or more`,
       stampede === null ? 'No Super Stampede exception stored'
         : `With a Super Stampede at the top of reel 2 or 4 the play point is lower (${stampede.toLocaleString('en-US')}, thinly supported)`,
-      'The ways count grows as reels 2–4 grow taller and falls when a reel resets.',
+      'Reels 2–4 grow from 4 to 7 positions; a reel that is hit at 7 pays its award and resets to 4, which lowers the ways count.',
       config.fixed.state_per_bet === null
         ? 'Not verified whether the ways count is kept per bet — check on the cabinet.'
         : config.fixed.state_per_bet ? 'The ways count is kept per bet.' : 'The ways count is shared across bets.',

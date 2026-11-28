@@ -14,17 +14,17 @@
     "ways_min": 1024,
     "ways_max": 5488,
     "super_stampede_entry_ways": 2688,
-    "state_per_bet": null
+    "state_per_bet": true
   },
   "source": {
-    "entry_ways": "Wizard of Odds: play at 3,136 ways to win or more. https://wizardofodds.com/games/slots/buffalo-ascension/ (Search extract; page not opened.)",
-    "super_stampede_entry_ways": "Wizard of Odds: with a Super Stampede at the top of reel 2 or 4, lower the play point; 2,688 is given as a forced single number with little data behind it. https://wizardofodds.com/games/slots/buffalo-ascension/ (Search extract; page not opened.)",
-    "ways_min": "Range for the input only: reels 2–4 at 4 positions each, per the slot-strategy-app notes. Verify on the cabinet.",
-    "ways_max": "Range for the input only: reels 2–4 at 7 positions each, per the slot-strategy-app notes. Verify on the cabinet.",
-    "state_per_bet": "Unknown until verified on the cabinet. The source says the bet buttons show the ways count for each bet option.",
+    "entry_ways": "Wizard of Odds: \"I recommend playing when there are 3,136 ways to win or more.\" https://wizardofodds.com/games/slots/buffalo-ascension/ (Checked on the live page 2026-11-28.)",
+    "super_stampede_entry_ways": "Wizard of Odds: with a Super Stampede at the top of reel 2 or 4, \"you should lower the Play Point. If forced, I would say to 2,688 in that situation, but that figure doesn't have much data behind it.\" https://wizardofodds.com/games/slots/buffalo-ascension/ (Checked on the live page 2026-11-28.)",
+    "ways_min": "Wizard of Odds rules: reels 1 and 5 are 4 positions high and reels 2 to 4 show 4 to 7, so the fewest ways is 4×4×4×4×4 = 1,024. (Checked on the live page 2026-11-28.)",
+    "ways_max": "Wizard of Odds rules: reels 2 to 4 at 7 positions each give 4×7×7×7×4 = 5,488 ways. (Checked on the live page 2026-11-28.)",
+    "state_per_bet": "Wizard of Odds: \"The buttons conveniently do the math for you, showing the number of ways to win for all five options on the bet amount.\" Each bet option has its own count. (Checked on the live page 2026-11-28.)",
     "manual_bet": "Floor input only; the wager does not alter the published play point."
   },
-  "origin": "Added after a research pass on 2026-11-28. The rule was read from a search-engine extract of the cited Wizard of Odds page, not from the page itself; check the wording there before relying on it. The exit event is this app's definition, not a quote.",
+  "origin": "Added after a research pass and checked against the live Wizard of Odds page on 2026-11-28. The page gives no stopping rule, so the exit event is this app's definition: the entry condition no longer holds.",
   "preference": {
     "preserve": {
       "level": "pass",
@@ -35,8 +35,8 @@
       "reason": "No published return; only the entry rule is sourced"
     },
     "state": {
-      "level": "good",
-      "reason": "Published play point, read from a search extract only"
+      "level": "preferred",
+      "reason": "Published play point for the ways-to-win count"
     },
     "rewards": {
       "level": "pass",
@@ -63,25 +63,6 @@
           "label": "Yes",
           "sets": {
             "entry_ways": 2688
-          }
-        }
-      ]
-    },
-    {
-      "key": "ascension_state_scope",
-      "question": "Ways count changes when you change bet?",
-      "affects": "validity",
-      "options": [
-        {
-          "label": "Yes",
-          "sets": {
-            "state_per_bet": true
-          }
-        },
-        {
-          "label": "No",
-          "sets": {
-            "state_per_bet": false
           }
         }
       ]

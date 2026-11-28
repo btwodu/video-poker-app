@@ -94,8 +94,8 @@ describe('slot source discipline', () => {
   });
   it('slots rise under the state goal and pass under the others', () => {
     for (const g of SLOT_GAMES) {
-      // Rules read from a search extract only are graded one step lower.
-      expect(targetPreference(g, 'state').level).toBe(/Search extract/.test(g.source[g.ruleKeys[0]]) ? 'good' : 'preferred');
+      // Cash Falls is graded one step lower: its source calls the rule a starting point with no promises.
+      expect(targetPreference(g, 'state').level).toBe(g.id === 'cash-falls' ? 'good' : 'preferred');
       expect(targetPreference(g, 'preserve').level).toBe('pass');
     }
   });
@@ -224,12 +224,25 @@ describe('Cash Falls', () => {
   });
 });
 
-describe('titles added from research say how far the citation was checked', () => {
-  it('names the search extract in the rule source and in the origin note', () => {
+describe('titles added from research were checked on the live page', () => {
+  it('quotes the rule, dates the check, and says the exit event is the app\'s own', () => {
     for (const id of ['buffalo-ascension', 'cash-falls']) {
       const g = game(id);
-      expect(g.source[g.ruleKeys[0]]).toMatch(/Wizard of Odds.*Search extract; page not opened/);
-      expect(g.origin).toMatch(/exit event is this app's definition/);
+      expect(g.source[g.ruleKeys[0]]).toMatch(/Wizard of Odds: ".*Checked on the live page 2026-11-28/);
+      expect(g.source[g.ruleKeys[0]]).not.toMatch(/Search extract/);
+      expect(g.origin).toMatch(/gives no stopping rule/);
     }
+  });
+  it('Buffalo Ascension: the ways range follows from the published reel heights', () => {
+    const g = game('buffalo-ascension');
+    expect(g.fixed.ways_min).toBe(4 * 4 * 4 * 4 * 4);
+    expect(g.fixed.ways_max).toBe(4 * 7 * 7 * 7 * 4);
+    expect(g.fixed.entry_ways).toBe(4 * 7 * 7 * 4 * 4); // e.g. two reels at 7 and one at 4
+    expect(g.fixed.state_per_bet).toBe(true);
+  });
+  it('Cash Falls shows the published exceptions as context, not as a rule', () => {
+    const g = game('cash-falls');
+    expect(slotModule(g).fixedPanel(g, 1).join(' ')).toMatch(/Published exceptions, for judgement only/);
+    expect(evaluate('cash-falls', { missing: 2 }).status).toBe('PASS');
   });
 });

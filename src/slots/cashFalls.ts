@@ -16,7 +16,7 @@ export const cashFalls: SlotModule = {
       entry === null ? 'Entry rule not sourced'
         : `Entry: a reel missing ${entry === 1 ? 'one coin' : `${entry} coins or fewer`} from a full column`,
       `A coin stays for ${config.fixed.coin_lock_spins} spins; a new coin on that reel restarts the count`,
-      'Context only: jackpot coins on screen help; a reel of unusually low coin values is weaker.',
+      typeof config.fixed.exceptions === 'string' ? `Published exceptions, for judgement only: ${config.fixed.exceptions}` : 'No exceptions stored',
       config.fixed.state_per_bet === null
         ? 'Not verified whether coins are kept per bet — check on the cabinet.'
         : config.fixed.state_per_bet ? 'Coins are kept per bet.' : 'Coins are shared across bets.',
