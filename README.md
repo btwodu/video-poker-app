@@ -148,6 +148,11 @@ rule is not sourced and the game answers NO RULE. Input controls are chosen from
 12 or fewer values, a coarse slider with −/+ and typed entry for large counters, and dollar entry for
 jackpots (`widget: "currency"`).
 
+**Tune rules:** list a strategy parameter under `tunable` in the slot's config to let the player override
+it in the app (never physics facts such as the terminal or reset value). Overrides are stored on the
+device with a version and change history, and are labelled "Your override" wherever the value is shown.
+`nullable` parameters have an Off state, which is how a thesis with no sourced rule stays dormant.
+
 ## Local data
 
 Goal, entered paytables, trainer scores and the observation log are stored in `localStorage` on the

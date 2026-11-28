@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { SLOT_GAMES, findGame } from '../src/data';
 import { targetPreference } from '../src/games/preference';
 import { slotModule } from '../src/slots/registry';
-import { isExit, type Inputs, type SlotConfig } from '../src/slots/types';
+import { applyTuning, isTuned, setParam, tuningFor } from '../src/slots/tuning';
+import { isExit, type Inputs, type SlotConfig, type Tuning } from '../src/slots/types';
 
 const game = (id: string) => findGame(id) as SlotConfig;
 const evaluate = (id: string, inputs: Inputs, bet = 1, patch: Record<string, number | null> = {}) => {
@@ -94,6 +95,66 @@ describe('slot source discipline', () => {
     for (const g of SLOT_GAMES) {
       expect(targetPreference(g, 'state').level).toBe('preferred');
       expect(targetPreference(g, 'preserve').level).toBe('pass');
+    }
+  });
+});
+
+describe('Tune rules', () => {
+  const run = (id: string, tuning: Tuning, inputs: Inputs, bet = 3) => {
+    const config = applyTuning(game(id), tuning);
+    return slotModule(config).evaluate(inputs, config, bet);
+  };
+
+  it('Buffalo: an override changes the verdict, is labelled, and can be reset', () => {
+    const buffalo = game('buffalo-link');
+    let t: Tuning = setParam({}, buffalo, 'entry', 1450, 'bank C test');
+    expect(run('buffalo-link', t, { meter: 1400 }).status).toBe('PASS');
+    expect(applyTuning(buffalo, t).source.entry).toMatch(/^Your override \(v1, .*\): bank C test$/);
+    expect(isTuned(t, 'buffalo-link')).toBe(true);
+    t = setParam(t, buffalo, 'entry', undefined, '');
+    expect(run('buffalo-link', t, { meter: 1400 }).status).toBe('QUALIFIES');
+    expect(isTuned(t, 'buffalo-link')).toBe(false);
+    expect(applyTuning(buffalo, t).source.entry).toMatch(/Wizard of Odds/);
+    expect(tuningFor(t, 'buffalo-link')).toMatchObject({ version: 2 });
+    expect(tuningFor(t, 'buffalo-link').history.map((h) => [h.from, h.to, h.note])).toEqual([[1375, 1450, 'bank C test'], [1450, 1375, '']]);
+  });
+
+  it('a change that leaves the value as it was is not recorded', () => {
+    const buffalo = game('buffalo-link');
+    expect(setParam({}, buffalo, 'entry', 1375, 'no-op')).toEqual({});
+    const t = setParam({}, buffalo, 'entry', 1450, '');
+    expect(setParam(t, buffalo, 'entry', 1450, 'again')).toBe(t);
+  });
+
+  it('Hog Wild: dormant Yellow and Red theses can be switched on and off', () => {
+    const hog = game('piggies-hog-wild');
+    const state = { blue_free_spins: 17, yellow_mini: 120, yellow_minor: 200, red_wild_count: 15 };
+    expect(run('piggies-hog-wild', {}, state).status).toBe('PASS');
+
+    let t = setParam({}, hog, 'yellow_low_pair_entry_multiple', 100, '');
+    expect(run('piggies-hog-wild', t, state)).toMatchObject({ status: 'QUALIFIES', playUntil: 'Yellow triggers' });
+    const both = run('piggies-hog-wild', t, { ...state, blue_free_spins: 18 });
+    expect(both).toMatchObject({ status: 'QUALIFIES', playUntil: 'Blue triggers' });
+    expect(both.status === 'QUALIFIES' && both.others).toHaveLength(1);
+
+    t = setParam(t, hog, 'yellow_low_pair_entry_multiple', null, '');
+    t = setParam(t, hog, 'red_entry', 60, '');
+    expect(run('piggies-hog-wild', t, { ...state, red_wild_count: 60 })).toMatchObject({ status: 'QUALIFIES', playUntil: 'Red triggers' });
+    t = setParam(t, hog, 'red_entry', null, '');
+    expect(run('piggies-hog-wild', t, { ...state, red_wild_count: 60 }).status).toBe('PASS');
+    expect(tuningFor(t, 'piggies-hog-wild').version).toBe(4);
+  });
+
+  it('tuning one game leaves the others on their sourced rules', () => {
+    const t = setParam({}, game('buffalo-link'), 'entry', 1000, '');
+    expect(applyTuning(game('scarab'), t)).toBe(game('scarab'));
+  });
+
+  it('only strategy parameters are tunable, never the physics of the game', () => {
+    for (const g of SLOT_GAMES) {
+      const keys = (g.tunable ?? []).map((p) => p.key);
+      expect(keys.length, g.id).toBeGreaterThan(0);
+      for (const fixed of ['terminal', 'reset', 'cycle_length', 'blue_reset', 'blue_max', 'red_max']) expect(keys).not.toContain(fixed);
     }
   });
 });

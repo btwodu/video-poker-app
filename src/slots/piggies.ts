@@ -21,7 +21,7 @@ function derived(inputs: Inputs, config: SlotConfig, bet: Bet): string[] {
   const lowPair = (inputs.yellow_mini ?? 0) + (inputs.yellow_minor ?? 0);
   const lines = [`Mini + Minor: ${money(lowPair)} = ${(lowPair / bet).toFixed(1)}× bet`];
   if (num(config.fixed.yellow_low_pair_entry_multiple) === null && num(config.fixed.red_entry) === null) {
-    lines.push('Yellow and Red are tracked only: no sourced entry rule for either.');
+    lines.push('Yellow and Red are tracked only: no sourced entry rule for either. You can set your own in Tune rules.');
   }
   return lines;
 }
@@ -36,8 +36,8 @@ function fixedPanel(config: SlotConfig, bet: Bet, redLine: string): string[] {
     conservative === null ? 'No conservative Blue reference stored' : `Some players wait for about ${conservative} (context only)`,
     `State is saved by active bet option; current bet ${money(bet)}`,
     redLine,
-    yellowEntry === null ? 'Yellow: tracked only (no sourced rule)' : `Yellow qualifies at ${yellowEntry}× bet (Mini + Minor)`,
-    redEntry === null ? 'Red: tracked only (no sourced rule)' : `Red qualifies at ${redEntry}`,
+    yellowEntry === null ? 'Yellow: tracked only (off)' : `Yellow qualifies at ${yellowEntry}× bet (Mini + Minor)`,
+    redEntry === null ? 'Red: tracked only (off)' : `Red qualifies at ${redEntry}`,
   ];
 }
 
@@ -66,7 +66,7 @@ function evaluatePiggies(inputs: Inputs, config: SlotConfig, bet: Bet, redKey: s
   }
   return {
     status: 'PASS',
-    reason: `Blue ${blue} is below ${blueEntry}${yellowEntry === null && redEntry === null ? '; Yellow and Red have no sourced rule' : ''}`,
+    reason: `Blue ${blue} is below ${blueEntry}${yellowEntry === null && redEntry === null ? '; Yellow and Red are off' : ''}`,
   };
 }
 

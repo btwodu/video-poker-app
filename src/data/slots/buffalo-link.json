@@ -48,5 +48,16 @@
       "level": "pass",
       "reason": "Nothing to train: the decision is the entry check"
     }
-  }
+  },
+  "tunable": [
+    {
+      "key": "entry",
+      "label": "Buffalo entry",
+      "min": 1000,
+      "max": 1800,
+      "step": 5,
+      "coarseStep": 25,
+      "help": "Published range is 1,300–1,450. Lower = more sessions, thinner edge."
+    }
+  ]
 }

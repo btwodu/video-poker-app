@@ -22,7 +22,31 @@ export interface SlotConfig {
   /** Where this config came from and how far it has been checked. */
   origin: string;
   preference: GoalPreferences;
+  /** Strategy parameters the player may override in the app. Physics facts (terminal, reset, cycle) are not listed. */
+  tunable?: TunableParam[];
 }
+
+export interface TunableParam {
+  /** A key in `fixed`. */
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  step?: number;
+  coarseStep?: number;
+  choices?: InputChoice[];
+  /** true: an Off state sets the key to null, leaving that thesis dormant. */
+  nullable?: boolean;
+  help?: string;
+}
+
+export interface TuningChange { ts: string; key: string; from: FixedValue; to: FixedValue; note: string }
+
+/** One game's overrides: every change bumps the version and is kept in the history. */
+export interface GameTuning { version: number; values: Record<string, FixedValue>; history: TuningChange[] }
+
+/** Game id → tuning. */
+export type Tuning = Record<string, GameTuning>;
 
 export interface InputChoice { value: number; label: string }
 

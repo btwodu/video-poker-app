@@ -50,5 +50,28 @@
       "level": "pass",
       "reason": "Nothing to train: the decision is the entry check"
     }
-  }
+  },
+  "tunable": [
+    {
+      "key": "early_max_spin",
+      "label": "Last spin of the early band",
+      "min": 1,
+      "max": 9,
+      "step": 1
+    },
+    {
+      "key": "early_min_gold",
+      "label": "Gold needed on reels 1–3, early band",
+      "min": 0,
+      "max": 9,
+      "step": 1
+    },
+    {
+      "key": "late_min_gold",
+      "label": "Gold needed on reels 1–3, late band",
+      "min": 0,
+      "max": 9,
+      "step": 1
+    }
+  ]
 }

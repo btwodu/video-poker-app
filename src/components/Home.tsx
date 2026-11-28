@@ -3,6 +3,7 @@ import type { Game, GoalId, Level } from '../data/types';
 import { formatRtp, matchPaytable } from '../games/paytable';
 import { ADVICE, actualPreference, targetPreference } from '../games/preference';
 import { loadActualPays } from '../storage/store';
+import { isTuned, readTuning } from '../slots/tuning';
 import { Badge } from './common';
 
 const RANK: Level[] = ['preferred', 'good', 'situational', 'unknown', 'pass'];
@@ -17,7 +18,9 @@ function standing(game: Game, goal: GoalId) {
 
 function Tile({ game, goal }: { game: Game; goal: GoalId }) {
   const { pref, match } = standing(game, goal);
-  const detail = game.kind !== 'base' ? `${game.tileHeadline} · ${game.tileNote}`
+  const tuned = game.kind === 'slot' && isTuned(readTuning(), game.id);
+  const detail = tuned ? 'Your own rules are in effect'
+    : game.kind !== 'base' ? `${game.tileHeadline} · ${game.tileNote}`
     : match ? `Your machine: ${match.config ? match.config.label : 'table not in rulebook'}`
     : `${game.target.label} · ${game.target.volatility}`;
   const rtp = game.kind !== 'base' ? null : match ? (match.config ? formatRtp(match.config.rtp) : '?') : formatRtp(game.target.rtp);

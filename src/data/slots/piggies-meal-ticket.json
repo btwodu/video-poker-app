@@ -52,5 +52,60 @@
       "level": "pass",
       "reason": "Nothing to train: the decision is the entry check"
     }
-  }
+  },
+  "tunable": [
+    {
+      "key": "blue_entry",
+      "label": "Blue entry (free spins)",
+      "min": 9,
+      "max": 100,
+      "step": 1,
+      "coarseStep": 5,
+      "help": "Wizard of Odds 18; some players wait for 25."
+    },
+    {
+      "key": "yellow_low_pair_entry_multiple",
+      "label": "Yellow entry: (Mini + Minor) ÷ bet",
+      "min": 0,
+      "max": 300,
+      "step": 5,
+      "coarseStep": 20,
+      "nullable": true,
+      "help": "Off until you set it. Mini and Minor are entered in dollars; the app divides by bet."
+    },
+    {
+      "key": "red_entry",
+      "label": "Red entry (symbols removed)",
+      "min": 1,
+      "max": 6,
+      "step": 1,
+      "nullable": true,
+      "choices": [
+        {
+          "value": 1,
+          "label": "10"
+        },
+        {
+          "value": 2,
+          "label": "10 + J"
+        },
+        {
+          "value": 3,
+          "label": "+ Q"
+        },
+        {
+          "value": 4,
+          "label": "+ K"
+        },
+        {
+          "value": 5,
+          "label": "+ A"
+        },
+        {
+          "value": 6,
+          "label": "+ Gold"
+        }
+      ]
+    }
+  ]
 }
