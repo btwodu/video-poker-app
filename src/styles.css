@@ -192,3 +192,14 @@ select, .field input {
 
 .quick-card summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font: 600 11px var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
 .quick-card[open] summary { margin-bottom: 8px; border-bottom: 1px solid var(--rule); }
+
+.advice { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 6px; margin: 4px 0 10px; font-size: 14px; color: #f6f0df; background: #174f3b; }
+.advice strong { font: 400 24px var(--serif); letter-spacing: .03em; }
+.advice-situational { background: #7a5a12; }
+.advice-pass { background: #8f2f23; }
+.advice-unknown { background: #33506f; }
+.advice-text { background: none; }
+.advice-text.advice-preferred, .advice-text.advice-good { color: #1f6048; }
+.advice-text.advice-situational { color: #8a6a1e; }
+.advice-text.advice-pass { color: #a3382a; }
+.advice-text.advice-unknown { color: #3c5f86; }

@@ -5,10 +5,9 @@ import { formatRtp, knownConfigs } from '../games/paytable';
 import { targetPreference } from '../games/preference';
 import { evaluateState, exitText, totalWager } from '../state-engine/evaluate';
 import { load, save } from '../storage/store';
-import { Badge, Chips, Page, Section, SourceList, Stepper } from './common';
+import { Badge, Chips, DENOMINATIONS, formatDenomination, Page, Section, SourceList, Stepper } from './common';
 
-const DENOMINATIONS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5];
-const money = (v: number) => (v < 1 ? `${Math.round(v * 100)}¢` : `$${v}`);
+const money = formatDenomination;
 
 function Wager({ game }: { game: FeatureGame }) {
   const key = `wager.${game.id}`;
@@ -29,15 +28,15 @@ function Wager({ game }: { game: FeatureGame }) {
   return (
     <Section title="Total wager per deal">
       <p className="label">Denomination</p>
-      <Chips options={DENOMINATIONS} value={w.denomination} format={money} onChange={(d) => update({ ...w, denomination: d })} />
+      <Chips label="Denomination" options={DENOMINATIONS} value={w.denomination} format={money} onChange={(d) => update({ ...w, denomination: d })} />
       {game.wager.coinOptions && (
         <>
           <p className="label">Credits per hand</p>
-          <Chips options={game.wager.coinOptions} value={w.coins} onChange={(c) => update({ ...w, coins: c })} />
+          <Chips label="Credits per hand" options={game.wager.coinOptions} value={w.coins} onChange={(c) => update({ ...w, coins: c })} />
         </>
       )}
       <p className="label">Hands</p>
-      <Chips options={game.wager.handOptions} value={w.hands} onChange={(h) => update({ ...w, hands: h })} />
+      <Chips label="Hands" options={game.wager.handOptions} value={w.hands} onChange={(h) => update({ ...w, hands: h })} />
       <div className="verdict verdict-neutral">
         <strong>${total.toFixed(2)} per deal</strong>
         <span>{money(w.denomination)} × {coins} credit{coins > 1 ? 's' : ''} × {w.hands} hand{w.hands > 1 ? 's' : ''}</span>

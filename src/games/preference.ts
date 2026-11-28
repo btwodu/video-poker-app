@@ -27,3 +27,12 @@ export function actualPreference(game: BaseGame, goal: GoalId, match: MatchResul
   const level = ORDER[Math.max(ORDER.indexOf(rule.level), ORDER.indexOf(target.level))];
   return { level, reason: rule.reason };
 }
+
+/** Plain-language verdict for a preference level, used where the app must say yes or no. */
+export const ADVICE: Record<Level, string> = {
+  preferred: 'RECOMMENDED',
+  good: 'RECOMMENDED',
+  situational: 'USE WITH CAUTION',
+  pass: 'NOT RECOMMENDED',
+  unknown: 'CANNOT RECOMMEND',
+};

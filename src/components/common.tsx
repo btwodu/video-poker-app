@@ -82,11 +82,11 @@ export function Stepper({ value, onChange, min = 0, max = 9999, label }: {
   );
 }
 
-export function Chips<T extends string | number>({ options, value, onChange, format }: {
-  options: T[]; value: T | null; onChange: (v: T) => void; format?: (v: T) => string;
+export function Chips<T extends string | number>({ options, value, onChange, format, label }: {
+  options: T[]; value: T | null; onChange: (v: T) => void; format?: (v: T) => string; label?: string;
 }) {
   return (
-    <div className="chips">
+    <div className="chips" role="group" aria-label={label}>
       {options.map((o) => (
         <button type="button" key={String(o)} className={o === value ? 'chip on' : 'chip'} onClick={() => onChange(o)}>
           {format ? format(o) : String(o)}
@@ -95,3 +95,7 @@ export function Chips<T extends string | number>({ options, value, onChange, for
     </div>
   );
 }
+
+export const DENOMINATIONS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 25];
+export const formatDenomination = (v: number) => (v < 1 ? `${Math.round(v * 100)}¢` : `$${v}`);
+export const formatMoney = (v: number) => `$${Math.abs(v).toFixed(2)}`;

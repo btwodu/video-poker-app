@@ -1,16 +1,26 @@
 import { BASE_GAMES, FEATURE_GAMES, GOALS } from '../data';
 import type { Game, GoalId, Level } from '../data/types';
-import { formatRtp } from '../games/paytable';
-import { targetPreference } from '../games/preference';
+import { formatRtp, matchPaytable } from '../games/paytable';
+import { ADVICE, actualPreference, targetPreference } from '../games/preference';
+import { loadActualPays } from '../storage/store';
 import { Badge } from './common';
 
 const RANK: Level[] = ['preferred', 'good', 'situational', 'unknown', 'pass'];
 
+/** A base game's standing: for the paytable entered on the machine if there is one, else the benchmark. */
+function standing(game: Game, goal: GoalId) {
+  const actual = game.kind === 'base' ? loadActualPays(game.id) : null;
+  if (game.kind !== 'base' || !actual) return { pref: targetPreference(game, goal), match: null };
+  const match = matchPaytable(game, actual);
+  return { pref: actualPreference(game, goal, match), match };
+}
+
 function Tile({ game, goal }: { game: Game; goal: GoalId }) {
-  const pref = targetPreference(game, goal);
-  const detail = game.kind === 'base'
-    ? `${game.target.label} · ${game.target.volatility}`
-    : `${game.tileHeadline} · ${game.tileNote}`;
+  const { pref, match } = standing(game, goal);
+  const detail = game.kind !== 'base' ? `${game.tileHeadline} · ${game.tileNote}`
+    : match ? `Your machine: ${match.config ? match.config.label : 'table not in rulebook'}`
+    : `${game.target.label} · ${game.target.volatility}`;
+  const rtp = game.kind !== 'base' ? null : match ? (match.config ? formatRtp(match.config.rtp) : '?') : formatRtp(game.target.rtp);
   return (
     <a className={`tile tile-${pref.level}`} href={`#/game/${game.id}`}>
       <span className="tile-main">
@@ -18,17 +28,20 @@ function Tile({ game, goal }: { game: Game; goal: GoalId }) {
         <span className="tile-line">{detail}</span>
       </span>
       <span className="tile-side">
-        {game.kind === 'base' && <span className="tile-rtp">{formatRtp(game.target.rtp)}</span>}
+        {rtp && <span className="tile-rtp">{rtp}</span>}
         <Badge pref={pref} showReason={false} />
       </span>
-      <span className="tile-reason">{pref.reason}</span>
+      <span className="tile-reason">
+        {match && <strong className={`advice-text advice-${pref.level}`}>{ADVICE[pref.level]} at this paytable. </strong>}
+        {pref.reason}
+      </span>
     </a>
   );
 }
 
 export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => void }) {
   const byPreference = (games: Game[]) =>
-    [...games].sort((a, b) => RANK.indexOf(targetPreference(a, goal).level) - RANK.indexOf(targetPreference(b, goal).level));
+    [...games].sort((a, b) => RANK.indexOf(standing(a, goal).pref.level) - RANK.indexOf(standing(b, goal).pref.level));
   const stateGames = FEATURE_GAMES.filter((g) => g.state);
   const videoPoker = [...BASE_GAMES, ...FEATURE_GAMES.filter((g) => !g.state)];
 
@@ -59,7 +72,7 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
           <a href="#/sources">Sources</a>
         </nav>
         <p className="muted small pad">
-          Badges grade the benchmark paytable for your goal. They are not a prediction and never a guarantee of
+          Badges grade the benchmark paytable for your goal, or the paytable you entered for that game. They are not a prediction and never a guarantee of
           profit; returns assume optimal strategy over the long run.
         </p>
       </main>

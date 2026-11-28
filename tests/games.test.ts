@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BASE_GAMES, FEATURE_GAMES, GAMES, GOALS, SOURCES, findGame } from '../src/data';
 import type { BaseGame, FeatureGame } from '../src/data/types';
 import { cardFit, costPer100, formatRtp, knownConfigs, matchPaytable, strategyFor } from '../src/games/paytable';
-import { actualPreference, targetPreference } from '../src/games/preference';
+import { ADVICE, actualPreference, targetPreference } from '../src/games/preference';
 import { evaluateState, exitText, totalWager } from '../src/state-engine/evaluate';
 
 const jacks = findGame('jacks-or-better') as BaseGame;
@@ -103,6 +103,14 @@ describe('game preference by goal', () => {
     expect(actualPreference(jacks, 'preserve', weak).level).toBe('pass');
     const unknown = matchPaytable(jacks, { ...jacks.target.pays, straight: 5 });
     expect(actualPreference(jacks, 'preserve', unknown).level).toBe('unknown');
+  });
+  it('says in plain words when a paytable is no longer recommended', () => {
+    const at = (pays: Record<string, number>) => ADVICE[actualPreference(jacks, 'preserve', matchPaytable(jacks, pays)).level];
+    expect(at({ ...jacks.target.pays })).toBe('RECOMMENDED');
+    expect(at({ ...jacks.target.pays, fullHouse: 8, flush: 5 })).toBe('NOT RECOMMENDED');
+    expect(at({ ...jacks.target.pays, fullHouse: 8, flush: 5, royal: 250 })).toBe('NOT RECOMMENDED');
+    expect(at({ ...jacks.target.pays, royal: 250 })).toBe('NOT RECOMMENDED'); // 9/6 at one credit: 98.37%
+    expect(at({ ...jacks.target.pays, straight: 5 })).toBe('CANNOT RECOMMEND');
   });
   it('a lesser table never grades above the target table', () => {
     const nsud = matchPaytable(deuces, knownConfigs(deuces)[1].pays);

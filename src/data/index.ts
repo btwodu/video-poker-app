@@ -22,3 +22,4 @@ export const VARIANT_LEVELS = preferenceRules.variantLevels as { minRtp: number;
 
 export const findGame = (id: string): Game | undefined => GAMES.find((g) => g.id === id);
 export const CARD_MAX_COST = preferenceRules.cardMaxCost as number;
+export const BET_CALCULATOR = preferenceRules.betCalculator as { hands: number[]; maxCoins: number };
