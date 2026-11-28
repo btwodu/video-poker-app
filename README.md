@@ -90,8 +90,8 @@ strategy-card return, at max coins and at short coin, and `npm test` re-verifies
 
 **Short-coin play:** every paytable is also known at fewer than max coins, where the royal pays
 `shortCoin.royal` per coin. Entering that royal value (or tapping "1–4" coins) resolves to the
-short-coin table. A game can carry its own short-coin card in `shortCoin.strategy`; Jacks or Better
-does. A card line may set `minPay` (for example `{ "flush": 6 }`) to apply only on tables that pay at
+short-coin table. Each game carries its own short-coin card in `shortCoin.strategy`; audit one with
+`npx tsx scripts/card-audit.ts <game-id> short`. A card line may set `minPay` (for example `{ "flush": 6 }`) to apply only on tables that pay at
 least that much.
 
 **A new game that uses existing hand ranks** (for example another Jacks-style bonus game): copy

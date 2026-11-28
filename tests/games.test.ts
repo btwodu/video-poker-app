@@ -61,6 +61,14 @@ describe('strategy card availability by paytable', () => {
       expect(strategyFor(jacks, c).title).toContain('1–4 coins');
     }
   });
+  it('every game has a short-coin card that fits its benchmark table at 1-4 coins', () => {
+    for (const game of BASE_GAMES) {
+      const short = config(game, `${game.target.id}-short`);
+      expect(game.shortCoin.strategy, game.id).toBeDefined();
+      expect(cardFit(short).usable, short.id).toBe(true);
+      expect(strategyFor(game, short).title).toContain('1–4 coins');
+    }
+  });
   it('a line tied to the flush payout is dropped on flush-5 tables', () => {
     const lines = (id: string) => strategyFor(jacks, config(jacks, id)).lines.map((l) => l.rule);
     expect(lines('jacks-96-short')).toContain('flush:3:h>=2');

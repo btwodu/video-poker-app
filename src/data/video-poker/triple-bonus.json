@@ -84,7 +84,7 @@
     "short": {
       "rtp": 0.988652,
       "variance": 33.0747,
-      "cardRtp": 0.988338
+      "cardRtp": 0.988508
     }
   },
   "variants": [
@@ -101,11 +101,11 @@
         "solver",
         "woo-triple-bonus"
       ],
-      "cardRtp": 0.994197,
+      "cardRtp": 0.994212,
       "short": {
         "rtp": 0.985044,
         "variance": 33.4375,
-        "cardRtp": 0.983317
+        "cardRtp": 0.983418
       }
     },
     {
@@ -120,11 +120,11 @@
         "solver",
         "woo-triple-bonus"
       ],
-      "cardRtp": 0.983591,
+      "cardRtp": 0.983607,
       "short": {
         "rtp": 0.974336,
         "variance": 33.2582,
-        "cardRtp": 0.972712
+        "cardRtp": 0.972797
       }
     },
     {
@@ -140,11 +140,11 @@
         "solver",
         "woo-triple-bonus"
       ],
-      "cardRtp": 0.972986,
+      "cardRtp": 0.973002,
       "short": {
         "rtp": 0.963634,
         "variance": 33.0695,
-        "cardRtp": 0.962106
+        "cardRtp": 0.962177
       }
     }
   ],
@@ -403,9 +403,250 @@
         }
       }
     ],
-    "cardRtp": 0.999218
+    "cardRtp": 0.999232
   },
   "shortCoin": {
-    "royal": 250
+    "royal": 250,
+    "strategy": {
+      "title": "Triple Bonus at 1–4 coins — hold order",
+      "note": "For play at fewer than five coins, where the royal pays 250 per coin. Play the first line that fits your hand. Only kings and aces are high cards.",
+      "sources": [
+        "solver"
+      ],
+      "lines": [
+        {
+          "text": "Four of a kind, straight flush, royal flush",
+          "rule": "made:royal,sf,quads",
+          "example": {
+            "hand": "Tc Jc Qc Kc Ac",
+            "hold": "Tc Jc Qc Kc Ac"
+          }
+        },
+        {
+          "text": "Four to a royal — even breaking a made flush",
+          "rule": "royal:4",
+          "example": {
+            "hand": "8c Td Jd Qd Kd",
+            "hold": "Td Jd Qd Kd"
+          }
+        },
+        {
+          "text": "Three aces — break aces-full to draw for four aces",
+          "rule": "kind:3:A",
+          "example": {
+            "hand": "2c 3c Ac Ad Ah",
+            "hold": "Ac Ad Ah"
+          }
+        },
+        {
+          "text": "Full house, flush, straight, three of a kind",
+          "rule": "made:fullhouse,flush,straight|kind:3",
+          "example": {
+            "hand": "2c 3c 4c 7c 8c",
+            "hold": "2c 3c 4c 7c 8c"
+          }
+        },
+        {
+          "text": "Four to a straight flush",
+          "rule": "sf:4",
+          "example": {
+            "hand": "2c 3c 4c 5c 7d",
+            "hold": "2c 3c 4c 5c"
+          }
+        },
+        {
+          "text": "Pair of aces — break two pair",
+          "rule": "pair:A",
+          "example": {
+            "hand": "2c 3c 4c Ad Ah",
+            "hold": "Ad Ah"
+          }
+        },
+        {
+          "text": "Two pair",
+          "rule": "twopair",
+          "example": {
+            "hand": "2c 2d 3c 3d 4c",
+            "hold": "2c 2d 3c 3d"
+          }
+        },
+        {
+          "text": "Pair of kings — over four to a flush",
+          "rule": "pair:K",
+          "example": {
+            "hand": "2c 3c 4c Kd Kh",
+            "hold": "Kd Kh"
+          }
+        },
+        {
+          "text": "Four to a flush — over three to a royal",
+          "rule": "flush:4",
+          "example": {
+            "hand": "2c 3c 4d 7c 8c",
+            "hold": "2c 3c 7c 8c"
+          }
+        },
+        {
+          "text": "Pair of 2s, 3s or 4s — over four to a straight",
+          "rule": "pair:234",
+          "example": {
+            "hand": "2c 2d 3c 4c 6d",
+            "hold": "2c 2d"
+          }
+        },
+        {
+          "text": "Four to an outside straight — over any other low pair, queens included",
+          "rule": "straight:4:out",
+          "example": {
+            "hand": "3c 4d 5h 6s Tc",
+            "hold": "3c 4d 5h 6s"
+          }
+        },
+        {
+          "text": "Three to a royal with no ace — over a low pair",
+          "rule": "royal:3:hi<=K",
+          "example": {
+            "hand": "5c 7d Th Jh Qh",
+            "hold": "Th Jh Qh"
+          }
+        },
+        {
+          "text": "Low pair (5s through queens)",
+          "rule": "pair:low",
+          "example": {
+            "hand": "2c 3c 4c 6d 6h",
+            "hold": "6d 6h"
+          }
+        },
+        {
+          "text": "Three to a royal with an ace",
+          "rule": "royal:3",
+          "example": {
+            "hand": "2c 3c Td Kd Ad",
+            "hold": "Td Kd Ad"
+          }
+        },
+        {
+          "text": "Three to a straight flush with at most one gap",
+          "rule": "sf:3:t>=-1",
+          "example": {
+            "hand": "3c 6d 7d 8d Jh",
+            "hold": "6d 7d 8d"
+          }
+        },
+        {
+          "text": "Four to an inside straight with an ace or king",
+          "rule": "straight:4:in:h>=1",
+          "example": {
+            "hand": "2c Tc Jd Kh Ad",
+            "hold": "Tc Jd Kh Ad"
+          }
+        },
+        {
+          "text": "Three to a flush with an ace or king",
+          "rule": "flush:3:h>=1",
+          "example": {
+            "hand": "2c 3d Tc Jd Kc",
+            "hold": "2c Tc Kc"
+          }
+        },
+        {
+          "text": "Suited A-K",
+          "rule": "ranks:s:AK",
+          "example": {
+            "hand": "2c 3c 6d Kh Ah",
+            "hold": "Kh Ah"
+          }
+        },
+        {
+          "text": "Any other three to a straight flush",
+          "rule": "sf:3",
+          "example": {
+            "hand": "3c 4d 6h 8h Th",
+            "hold": "6h 8h Th"
+          }
+        },
+        {
+          "text": "Ace and king",
+          "rule": "ranks:a:AK",
+          "example": {
+            "hand": "2c 3d 6c Kh Ad",
+            "hold": "Kh Ad"
+          }
+        },
+        {
+          "text": "One ace",
+          "rule": "ranks:a:A",
+          "example": {
+            "hand": "6c 7c Td Jh As",
+            "hold": "As"
+          }
+        },
+        {
+          "text": "Any other four to an inside straight",
+          "rule": "straight:4:in",
+          "example": {
+            "hand": "3c 4d 6h 7s Tc",
+            "hold": "3c 4d 6h 7s"
+          }
+        },
+        {
+          "text": "King with a suited Q, J or 10",
+          "rule": "ranks:s:KQ,KJ,KT",
+          "example": {
+            "hand": "2c 3c 4d Th Kh",
+            "hold": "Th Kh"
+          }
+        },
+        {
+          "text": "One king",
+          "rule": "ranks:a:K",
+          "example": {
+            "hand": "2c 5c 6d 8d Kh",
+            "hold": "Kh"
+          }
+        },
+        {
+          "text": "Three to a flush",
+          "rule": "flush:3",
+          "example": {
+            "hand": "3c 4d 6d 9h Td",
+            "hold": "4d 6d Td"
+          }
+        },
+        {
+          "text": "Two suited cards, ten or higher",
+          "rule": "royal:2",
+          "example": {
+            "hand": "3c 5d 6h Ts Js",
+            "hold": "Ts Js"
+          }
+        },
+        {
+          "text": "Three touching cards of any suits, 5-6-7 or higher",
+          "rule": "straight:3:g<=0:lo>=5",
+          "example": {
+            "hand": "3c 4d 8h 9d Ts",
+            "hold": "8h 9d Ts"
+          }
+        },
+        {
+          "text": "Two suited cards, touching or one apart",
+          "rule": "sf:2:g<=1:lo>=3:top",
+          "example": {
+            "hand": "4c 5c 9d Th Qs",
+            "hold": "4c 5c"
+          }
+        },
+        {
+          "text": "Otherwise discard everything",
+          "rule": "discard",
+          "example": {
+            "hand": "2c 5d 7c 9d Qh",
+            "hold": ""
+          }
+        }
+      ]
+    }
   }
 }

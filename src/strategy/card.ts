@@ -142,7 +142,7 @@ function compile(rule: string, rules: GameRules): Compiled {
   const parts = rule.split(':');
   const name = parts[0];
   // Trailing options such as h>=2.
-  const opt = { h: 0, g: 9, t: -9, lo: 0, hi: 99, top: false };
+  const opt = { h: 0, g: 99, t: -99, lo: 0, hi: 99, top: false };
   while (parts.length > 1 && /^(h>=|g<=|t>=|lo>=|hi<=|top$)/.test(parts[parts.length - 1])) {
     const o = parts.pop()!;
     if (o === 'top') opt.top = true;

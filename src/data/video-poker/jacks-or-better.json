@@ -73,7 +73,7 @@
     "short": {
       "rtp": 0.983735,
       "variance": 4.9268,
-      "cardRtp": 0.983699
+      "cardRtp": 0.983707
     }
   },
   "variants": [
@@ -112,7 +112,7 @@
       "short": {
         "rtp": 0.972233,
         "variance": 4.7723,
-        "cardRtp": 0.972199
+        "cardRtp": 0.972207
       }
     },
     {
