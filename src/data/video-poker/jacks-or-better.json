@@ -69,7 +69,12 @@
     "sources": [
       "solver",
       "woo-job"
-    ]
+    ],
+    "short": {
+      "rtp": 0.983735,
+      "variance": 4.9268,
+      "cardRtp": 0.983699
+    }
   },
   "variants": [
     {
@@ -84,7 +89,12 @@
         "solver",
         "woo-job"
       ],
-      "cardRtp": 0.984456
+      "cardRtp": 0.984456,
+      "short": {
+        "rtp": 0.972156,
+        "variance": 4.8345,
+        "cardRtp": 0.972069
+      }
     },
     {
       "id": "jacks-86",
@@ -98,7 +108,12 @@
         "solver",
         "woo-job"
       ],
-      "cardRtp": 0.983913
+      "cardRtp": 0.983913,
+      "short": {
+        "rtp": 0.972233,
+        "variance": 4.7723,
+        "cardRtp": 0.972199
+      }
     },
     {
       "id": "jacks-85",
@@ -113,7 +128,12 @@
         "solver",
         "woo-job"
       ],
-      "cardRtp": 0.972944
+      "cardRtp": 0.972944,
+      "short": {
+        "rtp": 0.960635,
+        "variance": 4.6637,
+        "cardRtp": 0.960553
+      }
     },
     {
       "id": "jacks-75",
@@ -128,7 +148,12 @@
         "solver",
         "woo-job"
       ],
-      "cardRtp": 0.961432
+      "cardRtp": 0.961432,
+      "short": {
+        "rtp": 0.949117,
+        "variance": 4.5131,
+        "cardRtp": 0.949037
+      }
     },
     {
       "id": "jacks-65",
@@ -143,7 +168,12 @@
         "solver",
         "woo-job"
       ],
-      "cardRtp": 0.949921
+      "cardRtp": 0.949921,
+      "short": {
+        "rtp": 0.9376,
+        "variance": 4.3854,
+        "cardRtp": 0.937522
+      }
     }
   ],
   "tileNote": "Bankroll Preservation",
@@ -370,5 +400,220 @@
       }
     ],
     "cardRtp": 0.995425
+  },
+  "shortCoin": {
+    "royal": 250,
+    "strategy": {
+      "title": "Jacks or Better at 1–4 coins — hold order",
+      "note": "For play at fewer than five coins, where the royal pays 250 per coin. Play the first line that fits your hand.",
+      "sources": [
+        "solver"
+      ],
+      "lines": [
+        {
+          "text": "Four of a kind, straight flush, royal flush",
+          "rule": "made:royal,sf,quads",
+          "example": {
+            "hand": "Tc Jc Qc Kc Ac",
+            "hold": "Tc Jc Qc Kc Ac"
+          }
+        },
+        {
+          "text": "Four to a royal — even breaking a made flush",
+          "rule": "royal:4",
+          "example": {
+            "hand": "2c Td Jd Qd Kd",
+            "hold": "Td Jd Qd Kd"
+          }
+        },
+        {
+          "text": "Three of a kind, straight, flush, full house",
+          "rule": "made:fullhouse,flush,straight|kind:3",
+          "example": {
+            "hand": "2c 3c 4c 7c 8c",
+            "hold": "2c 3c 4c 7c 8c"
+          }
+        },
+        {
+          "text": "Four to a straight flush",
+          "rule": "sf:4",
+          "example": {
+            "hand": "2c 3c 4c 5c 7d",
+            "hold": "2c 3c 4c 5c"
+          }
+        },
+        {
+          "text": "Two pair",
+          "rule": "twopair",
+          "example": {
+            "hand": "2c 2d 3c 3d 4c",
+            "hold": "2c 2d 3c 3d"
+          }
+        },
+        {
+          "text": "High pair (jacks or better) — over four to a flush",
+          "rule": "pair:high",
+          "example": {
+            "hand": "2c 3c 4c Jc Jd",
+            "hold": "Jc Jd"
+          }
+        },
+        {
+          "text": "Four to a flush — over three to a royal",
+          "rule": "flush:4",
+          "example": {
+            "hand": "4c 5c 6d 9c Tc",
+            "hold": "4c 5c 9c Tc"
+          }
+        },
+        {
+          "text": "Three to a royal",
+          "rule": "royal:3",
+          "example": {
+            "hand": "2c 8c Jd Qd Kd",
+            "hold": "Jd Qd Kd"
+          }
+        },
+        {
+          "text": "K-Q-J-10 of any suits — over a pair of tens",
+          "rule": "straight:4:out:h>=3",
+          "example": {
+            "hand": "2c Tc Jc Qd Kh",
+            "hold": "Tc Jc Qd Kh"
+          }
+        },
+        {
+          "text": "Low pair — over four to a straight",
+          "rule": "pair:low",
+          "example": {
+            "hand": "2c 2d 3c 4c 6d",
+            "hold": "2c 2d"
+          }
+        },
+        {
+          "text": "Four to an outside straight",
+          "rule": "straight:4:out",
+          "example": {
+            "hand": "5c 6d 7h 8s Tc",
+            "hold": "5c 6d 7h 8s"
+          }
+        },
+        {
+          "text": "Unsuited A-K-Q-J — hold all four",
+          "rule": "ranks:a:AKQJ",
+          "example": {
+            "hand": "2c Jc Qd Kh As",
+            "hold": "Jc Qd Kh As"
+          }
+        },
+        {
+          "text": "Three to a straight flush — touching cards (3-4-5 or higher), or containing two high cards",
+          "rule": "sf:3:t>=0:lo>=3",
+          "example": {
+            "hand": "4c 5c 6c 9d Th",
+            "hold": "4c 5c 6c"
+          }
+        },
+        {
+          "text": "Suited Q-J, K-Q or K-J",
+          "rule": "ranks:s:QJ,KQ,KJ",
+          "example": {
+            "hand": "2c 3c 7c Jd Qd",
+            "hold": "Jd Qd"
+          }
+        },
+        {
+          "text": "Three to a flush with two high cards (only when a flush pays 6)",
+          "rule": "flush:3:h>=2",
+          "example": {
+            "hand": "2c 3d Jc Qd Ac",
+            "hold": "2c Jc Ac"
+          },
+          "minPay": {
+            "flush": 6
+          }
+        },
+        {
+          "text": "Suited ace with K, Q or J",
+          "rule": "ranks:s:AK,AQ,AJ",
+          "example": {
+            "hand": "2c 3c 9c Kd Ad",
+            "hold": "Kd Ad"
+          }
+        },
+        {
+          "text": "Three to a straight flush with one gap",
+          "rule": "sf:3:t>=-1",
+          "example": {
+            "hand": "4c 5c 7c 9d Th",
+            "hold": "4c 5c 7c"
+          }
+        },
+        {
+          "text": "Four to an inside straight with three high cards",
+          "rule": "straight:4:in:h>=3",
+          "example": {
+            "hand": "9c Tc Jd Kh Ac",
+            "hold": "Tc Jd Kh Ac"
+          }
+        },
+        {
+          "text": "Unsuited K-Q-J — hold all three",
+          "rule": "ranks:a:KQJ",
+          "example": {
+            "hand": "2c 8c Jc Qd Kh",
+            "hold": "Jc Qd Kh"
+          }
+        },
+        {
+          "text": "Unsuited Q-J or K-Q",
+          "rule": "ranks:a:QJ,KQ",
+          "example": {
+            "hand": "2c 3d 7c Jc Qd",
+            "hold": "Jc Qd"
+          }
+        },
+        {
+          "text": "Unsuited K-J, A-K, A-Q or A-J",
+          "rule": "ranks:a:KJ,AK,AQ,AJ",
+          "example": {
+            "hand": "2c 7d 8c Jc Kd",
+            "hold": "Jc Kd"
+          }
+        },
+        {
+          "text": "Suited J-10",
+          "rule": "ranks:s:JT",
+          "example": {
+            "hand": "2c 3c 4d Th Jh",
+            "hold": "Th Jh"
+          }
+        },
+        {
+          "text": "One high card",
+          "rule": "ranks:a:J,Q,K,A",
+          "example": {
+            "hand": "2c 4c 5d 6h Js",
+            "hold": "Js"
+          }
+        },
+        {
+          "text": "Any other three to a straight flush",
+          "rule": "sf:3",
+          "example": {
+            "hand": "4c 5c 8c 9d Th",
+            "hold": "4c 5c 8c"
+          }
+        },
+        {
+          "text": "Otherwise discard everything",
+          "rule": "discard",
+          "example": {
+            "hand": "2c 3d 6h 7d 8h",
+            "hold": ""
+          }
+        }
+      ]
+    }
   }
 }

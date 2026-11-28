@@ -3,19 +3,32 @@
  * each hold with the exact solver.
  *
  *   npx tsx scripts/card-audit.ts <game-id>           report cost and the costliest disagreements
- *   npx tsx scripts/card-audit.ts <game-id> --write   also store cardRtp and fill in missing examples
+ *   npx tsx scripts/card-audit.ts <game-id> --write   also fill in missing examples
+ *   add config=<variant-id> to audit against a lesser paytable (report only)
+ *   add "short" as a last argument to audit the short-coin card (royal at its 1-4 coin pay)
+ * Afterwards run scripts/measure-configs.ts to refresh the stored returns.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cardLabel, cardsInMask, parseHand, holdMask, RANK_CHARS, SUIT_CHARS } from '../src/engine/cards';
 import { describeHold } from '../src/engine/describe';
 import { forEachHand, TOTAL_HANDS } from '../src/engine/rtp';
-import { compileCard } from '../src/strategy/card';
+import { compileCard, lineApplies } from '../src/strategy/card';
 
-const [id, flag] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const id = args[0];
+const flag = args.includes('--write') ? '--write' : '';
+const short = args.includes('short');
 const file = new URL(`../src/data/video-poker/${id}.json`, import.meta.url);
 const game = JSON.parse(readFileSync(file, 'utf8'));
-const lines = game.strategy.lines as { text: string; rule: string; deuces?: number; example?: { hand: string; hold: string } }[];
-const card = compileCard(game.rules, lines);
+const strategy = short ? game.shortCoin.strategy : game.strategy;
+// Optional config=<variant-id> audits the card against a lesser paytable instead of the benchmark.
+const variantId = args.find((a) => a.startsWith('config='))?.slice(7);
+const variant = variantId ? game.variants.find((v: { id: string }) => v.id === variantId) : null;
+if (variantId && !variant) throw new Error(`Unknown variant ${variantId}`);
+const basePays = { ...game.target.pays, ...(variant?.diff ?? {}) };
+const pays = short ? { ...basePays, royal: game.shortCoin.royal } : basePays;
+const lines = strategy.lines as { text: string; rule: string; deuces?: number; minPay?: Record<string, number>; example?: { hand: string; hold: string } }[];
+const card = compileCard(game.rules, lines, pays);
 const text = (cards: number[]) => cards.map((c) => RANK_CHARS[c >> 2] + SUIT_CHARS[c & 3]).join(' ');
 
 let optimal = 0, played = 0, wrong = 0;
@@ -23,7 +36,7 @@ const used = new Array(lines.length + 1).fill(0);
 const groups = new Map<string, { cost: number; count: number; worst: number; hand: string; card: string; best: string }>();
 const examples = lines.map(() => ({ margin: -1, hand: '', hold: '' }));
 
-forEachHand(game.rules, game.target.pays, (hand, evs) => {
+forEachHand(game.rules, pays, (hand, evs) => {
   let best = 0;
   for (let m = 1; m < 32; m++) if (evs[m] > evs[best] + 1e-9) best = m;
   const { mask, line } = card.play(hand);
@@ -50,8 +63,8 @@ forEachHand(game.rules, game.target.pays, (hand, evs) => {
 });
 
 const pct = (v: number) => ((v / TOTAL_HANDS) * 100).toFixed(4) + '%';
-console.log(`${game.name} ${game.target.label}: optimal ${pct(optimal)}  card ${pct(played)}  cost ${pct(optimal - played)}  wrong holds ${wrong} (${((wrong / TOTAL_HANDS) * 100).toFixed(2)}% of deals)`);
-lines.forEach((l, i) => { if (used[i] === 0) console.log(`  NEVER USED: ${i + 1}. ${l.text}`); });
+console.log(`${game.name} ${variant?.label ?? game.target.label}${short ? ' short coin' : ''}: optimal ${pct(optimal)}  card ${pct(played)}  cost ${pct(optimal - played)}  wrong holds ${wrong} (${((wrong / TOTAL_HANDS) * 100).toFixed(2)}% of deals)`);
+lines.forEach((l, i) => { if (used[i] === 0 && lineApplies(l, pays)) console.log(`  NEVER USED: ${i + 1}. ${l.text}`); });
 [...groups.entries()].sort((a, b) => b[1].cost - a[1].cost).slice(0, Number(process.env.TOP ?? 14)).forEach(([key, g]) =>
   console.log(`  ${pct(g.cost)} x${g.count}  ${key}\n      e.g. ${g.hand}: card ${g.card}, best ${g.best} (-${g.worst.toFixed(4)})`));
 
@@ -66,7 +79,6 @@ if (flag === '--write') {
     }
     if (!ok && examples[i].margin >= 0) l.example = { hand: examples[i].hand, hold: examples[i].hold };
   });
-  game.strategy.cardRtp = Number((played / TOTAL_HANDS).toFixed(6));
   writeFileSync(file, JSON.stringify(game, null, 2) + '\n');
   console.log('written');
 }

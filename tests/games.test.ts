@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_GAMES, FEATURE_GAMES, GAMES, GOALS, SOURCES, findGame } from '../src/data';
 import type { BaseGame, FeatureGame } from '../src/data/types';
-import { cardFit, costPer100, formatRtp, knownConfigs, matchPaytable } from '../src/games/paytable';
+import { cardFit, costPer100, formatRtp, knownConfigs, matchPaytable, strategyFor } from '../src/games/paytable';
 import { actualPreference, targetPreference } from '../src/games/preference';
 import { evaluateState, exitText, totalWager } from '../src/state-engine/evaluate';
 
@@ -46,6 +46,25 @@ describe('strategy card availability by paytable', () => {
   it('the full-pay Deuces card is not shown for Not So Ugly Ducks', () => {
     expect(cardFit(config(deuces, 'deuces-nsud')).usable).toBe(false);
     expect(cardFit(config(deuces, 'deuces-full-pay')).usable).toBe(true);
+  });
+  it('8/5 Jacks with the royal at 250 resolves to the short-coin table', () => {
+    const m = matchPaytable(jacks, { ...jacks.target.pays, fullHouse: 8, flush: 5, royal: 250 });
+    expect(m.config?.id).toBe('jacks-85-short');
+    expect(m.status).toBe('below-target');
+    expect(formatRtp(m.config!.rtp)).toBe('96.06%');
+    expect(costPer100(m.config!.rtp)).toContain('$3.94 per $100');
+    expect(actualPreference(jacks, 'preserve', m).level).toBe('pass');
+  });
+  it('Jacks has a short-coin card that fits every short-coin Jacks table', () => {
+    for (const c of knownConfigs(jacks).filter((k) => k.short)) {
+      expect(cardFit(c).usable, c.id).toBe(true);
+      expect(strategyFor(jacks, c).title).toContain('1–4 coins');
+    }
+  });
+  it('a line tied to the flush payout is dropped on flush-5 tables', () => {
+    const lines = (id: string) => strategyFor(jacks, config(jacks, id)).lines.map((l) => l.rule);
+    expect(lines('jacks-96-short')).toContain('flush:3:h>=2');
+    expect(lines('jacks-85-short')).not.toContain('flush:3:h>=2');
   });
   it('states long-run cost per $100', () => {
     expect(costPer100(config(jacks, 'jacks-85').rtp)).toContain('$2.70 per $100');
@@ -132,6 +151,7 @@ describe('Bonus Streak threshold logic', () => {
 
 describe('wager exposure', () => {
   it('quarter Ten Play at max coins is $12.50 a deal', () => expect(totalWager(0.25, 5, 10)).toBe(12.5));
+  it('quarter 50-play at one credit is also $12.50 a deal', () => expect(totalWager(0.25, 1, 50)).toBe(12.5));
   it('Bonus Streak costs 10 credits a hand', () => expect(totalWager(0.25, streak.wager.coinsPerHand, 10)).toBe(25));
 });
 

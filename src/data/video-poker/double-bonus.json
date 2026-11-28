@@ -80,7 +80,12 @@
     "sources": [
       "solver",
       "woo-double-bonus"
-    ]
+    ],
+    "short": {
+      "rtp": 0.991079,
+      "variance": 16.0347,
+      "cardRtp": 0.98989
+    }
   },
   "variants": [
     {
@@ -95,7 +100,12 @@
         "solver",
         "woo-double-bonus"
       ],
-      "cardRtp": 0.990385
+      "cardRtp": 0.990385,
+      "short": {
+        "rtp": 0.980422,
+        "variance": 16.3221,
+        "cardRtp": 0.97869
+      }
     },
     {
       "id": "double-bonus-965",
@@ -110,7 +120,12 @@
         "solver",
         "woo-double-bonus"
       ],
-      "cardRtp": 0.97524
+      "cardRtp": 0.97524,
+      "short": {
+        "rtp": 0.966635,
+        "variance": 16.2267,
+        "cardRtp": 0.963545
+      }
     }
   ],
   "tileNote": "Excellent Return",
@@ -401,5 +416,8 @@
       }
     ],
     "cardRtp": 1.001585
+  },
+  "shortCoin": {
+    "royal": 250
   }
 }

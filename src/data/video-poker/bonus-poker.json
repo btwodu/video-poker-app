@@ -79,7 +79,12 @@
     "sources": [
       "solver",
       "woo-bonus"
-    ]
+    ],
+    "short": {
+      "rtp": 0.979315,
+      "variance": 6.2769,
+      "cardRtp": 0.977854
+    }
   },
   "variants": [
     {
@@ -93,7 +98,12 @@
       "sources": [
         "solver"
       ],
-      "cardRtp": 0.980115
+      "cardRtp": 0.980115,
+      "short": {
+        "rtp": 0.967795,
+        "variance": 6.1213,
+        "cardRtp": 0.966342
+      }
     },
     {
       "id": "bonus-65",
@@ -106,7 +116,12 @@
       "sources": [
         "solver"
       ],
-      "cardRtp": 0.968603
+      "cardRtp": 0.968603,
+      "short": {
+        "rtp": 0.956329,
+        "variance": 6.0218,
+        "cardRtp": 0.954831
+      }
     }
   ],
   "tileNote": "Steady, Jacks-style play",
@@ -333,5 +348,8 @@
       }
     ],
     "cardRtp": 0.991627
+  },
+  "shortCoin": {
+    "royal": 250
   }
 }

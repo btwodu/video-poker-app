@@ -50,6 +50,11 @@ const shots = process.argv[2];
     assert.ok(await page.locator('.strategy li').count() > 20, 'strategy card shown for a known lesser table');
     assert.match(await page.locator('.verdict').innerText(), /\$2\.70 per \$100/);
     await shot('jacks-below-target');
+    await page.getByRole('button', { name: '1–4', exact: true }).click();
+    assert.match(await page.locator('.verdict').innerText(), /96\.06%[\s\S]*Royal Flush: 250 instead of 800[\s\S]*\$3\.94 per \$100/);
+    assert.ok(await page.locator('.strategy li').count() > 20, 'short-coin strategy card shown');
+    await shot('jacks-short-coin');
+    await page.getByRole('button', { name: '5 (max)', exact: true }).click();
     await page.getByRole('button', { name: 'Increase Straight', exact: true }).click();
     const unknown = await page.locator('.verdict').innerText();
     assert.match(unknown, /UNKNOWN TABLE/);
@@ -97,7 +102,12 @@ const shots = process.argv[2];
     step('persistent state: qualifies with exit, and NO RULE when unsourced');
 
     await page.goto(URL + '#/game/ten-play');
-    assert.match(await page.locator('.card', { hasText: 'Total wager' }).innerText(), /\$12\.50 per deal/);
+    const wager = page.locator('.card', { hasText: 'Total wager' });
+    assert.match(await wager.innerText(), /\$12\.50 per deal/);
+    await wager.getByRole('button', { name: '1', exact: true }).click();
+    await wager.getByRole('button', { name: '50', exact: true }).click();
+    await wager.locator('select').selectOption('jacks-85');
+    assert.match(await wager.innerText(), /\$12\.50 per deal[\s\S]*ABOUT \$0\.49 PER DEAL[\s\S]*\$49\.21 per 100 deals/);
     await shot('ten-play');
     step('Ten Play shows total wager exposure');
 

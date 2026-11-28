@@ -76,7 +76,12 @@
     "sources": [
       "solver",
       "woo-deuces"
-    ]
+    ],
+    "short": {
+      "rtp": 0.995734,
+      "variance": 13.0456,
+      "cardRtp": 0.995437
+    }
   },
   "variants": [
     {
@@ -95,7 +100,12 @@
         "solver",
         "woo-deuces"
       ],
-      "cardRtp": 0.987802
+      "cardRtp": 0.987802,
+      "short": {
+        "rtp": 0.985018,
+        "variance": 12.4281,
+        "cardRtp": 0.975701
+      }
     },
     {
       "id": "deuces-44",
@@ -110,7 +120,12 @@
       "sources": [
         "solver"
       ],
-      "cardRtp": 0.980394
+      "cardRtp": 0.980394,
+      "short": {
+        "rtp": 0.976864,
+        "variance": 12.2548,
+        "cardRtp": 0.968294
+      }
     }
   ],
   "tileNote": "Wild-card strategy · rare table",
@@ -455,5 +470,8 @@
       }
     ],
     "cardRtp": 1.007538
+  },
+  "shortCoin": {
+    "royal": 250
   }
 }

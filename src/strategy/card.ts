@@ -23,7 +23,16 @@
 import { RANK_CHARS, type Card } from '../engine/cards';
 import { D, J, evaluatorFor, type GameRules } from '../engine/evaluate';
 
-export interface RuleLine { rule: string; deuces?: number }
+export interface RuleLine {
+  rule: string;
+  deuces?: number;
+  /** The line only applies when the paytable pays at least this much on the named rows. */
+  minPay?: Record<string, number>;
+}
+
+/** True when a line applies to the given paytable. */
+export const lineApplies = (line: RuleLine, pays: Record<string, number>): boolean =>
+  Object.entries(line.minPay ?? {}).every(([row, min]) => (pays[row] ?? 0) >= min);
 
 const ACE = 12, TEN = 8;
 const SIZE_MASKS: number[][] = [[], [], [], [], [], []];
@@ -246,14 +255,14 @@ export interface CardPlayer {
   play(hand: Card[]): { mask: number; line: number };
 }
 
-export function compileCard(rules: GameRules, lines: RuleLine[]): CardPlayer {
+export function compileCard(rules: GameRules, lines: RuleLine[], pays: Record<string, number>): CardPlayer {
   const ctx = new Ctx(rules);
-  const compiled = lines.map((l) => ({ run: compile(l.rule, rules), deuces: l.deuces }));
+  const compiled = lines.map((l) => ({ run: compile(l.rule, rules), deuces: l.deuces, active: lineApplies(l, pays) }));
   return {
     play(hand) {
       ctx.set(hand);
       for (let i = 0; i < compiled.length; i++) {
-        if (compiled[i].deuces !== undefined && compiled[i].deuces !== ctx.deuces) continue;
+        if (!compiled[i].active || (compiled[i].deuces !== undefined && compiled[i].deuces !== ctx.deuces)) continue;
         const mask = compiled[i].run(ctx);
         if (mask >= 0) return { mask, line: i };
       }

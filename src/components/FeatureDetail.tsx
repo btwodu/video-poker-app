@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { BASE_GAMES } from '../data';
 import type { FeatureGame, GoalId } from '../data/types';
+import { formatRtp, knownConfigs } from '../games/paytable';
 import { targetPreference } from '../games/preference';
 import { evaluateState, exitText, totalWager } from '../state-engine/evaluate';
 import { load, save } from '../storage/store';
@@ -10,20 +12,56 @@ const money = (v: number) => (v < 1 ? `${Math.round(v * 100)}¢` : `$${v}`);
 
 function Wager({ game }: { game: FeatureGame }) {
   const key = `wager.${game.id}`;
-  const [w, setW] = useState(() => load(key, { denomination: 0.25, hands: game.wager.defaultHands }));
+  const defaults = { denomination: 0.25, hands: game.wager.defaultHands, coins: game.wager.coinsPerHand, table: BASE_GAMES[0].target.id };
+  const [w, setW] = useState(() => ({ ...defaults, ...load<Partial<typeof defaults>>(key, {}) }));
   const update = (next: typeof w) => { setW(next); save(key, next); };
-  const total = totalWager(w.denomination, game.wager.coinsPerHand, w.hands);
+  const coins = game.wager.coinOptions ? w.coins : game.wager.coinsPerHand;
+  const total = totalWager(w.denomination, coins, w.hands);
+
+  // Session estimate: the chosen paytable, at max or short coin depending on credits per hand.
+  const short = coins < game.wager.coinsPerHand;
+  const tables = BASE_GAMES.flatMap((base) =>
+    knownConfigs(base).filter((c) => c.short === short).map((config) => ({ base, config })));
+  const chosen = tables.find((t) => t.config.baseId === w.table) ?? tables[0];
+  const perDeal = total * (1 - chosen.config.rtp);
+  const result = (amount: number) => `$${Math.abs(amount).toFixed(2)}`;
+
   return (
     <Section title="Total wager per deal">
       <p className="label">Denomination</p>
       <Chips options={DENOMINATIONS} value={w.denomination} format={money} onChange={(d) => update({ ...w, denomination: d })} />
+      {game.wager.coinOptions && (
+        <>
+          <p className="label">Credits per hand</p>
+          <Chips options={game.wager.coinOptions} value={w.coins} onChange={(c) => update({ ...w, coins: c })} />
+        </>
+      )}
       <p className="label">Hands</p>
       <Chips options={game.wager.handOptions} value={w.hands} onChange={(h) => update({ ...w, hands: h })} />
       <div className="verdict verdict-neutral">
         <strong>${total.toFixed(2)} per deal</strong>
-        <span>{money(w.denomination)} × {game.wager.coinsPerHand} credits × {w.hands} hand{w.hands > 1 ? 's' : ''}</span>
-        <span>{game.wager.coinsNote}</span>
+        <span>{money(w.denomination)} × {coins} credit{coins > 1 ? 's' : ''} × {w.hands} hand{w.hands > 1 ? 's' : ''}</span>
+        {!game.wager.coinOptions && <span>{game.wager.coinsNote}</span>}
       </div>
+
+      {game.wager.estimate && (
+        <>
+          <p className="label">Paytable on the machine</p>
+          <select aria-label="Paytable" value={chosen.config.baseId} onChange={(e) => update({ ...w, table: e.target.value })}>
+            {tables.map(({ base, config }) => (
+              <option key={config.id} value={config.baseId}>{base.name} {config.label} — {formatRtp(config.rtp)}</option>
+            ))}
+          </select>
+          <div className={perDeal > 0 ? 'verdict verdict-pass' : 'verdict verdict-play'}>
+            <strong>{perDeal > 0 ? 'COSTS' : 'RETURNS'} ABOUT {result(perDeal)} PER DEAL</strong>
+            <span>About {result(perDeal * 100)} per 100 deals, on {result(total * 100)} wagered.</span>
+            <span>
+              Theoretical long-run average with perfect play ({formatRtp(chosen.config.rtp)}
+              {short ? ', royal at its lower 1–4 coin pay' : ''}). A single session can land far above or below it.
+            </span>
+          </div>
+        </>
+      )}
     </Section>
   );
 }
@@ -122,6 +160,7 @@ export function FeatureDetail({ game, goal }: { game: FeatureGame; goal: GoalId 
   return (
     <Page title={game.name}>
       {game.state && <StateCheck game={game} />}
+      {!game.state && <Wager game={game} />}
       <Section title="What this is">
         <p>{game.summary}</p>
         <Badge pref={targetPreference(game, goal)} />
@@ -135,7 +174,7 @@ export function FeatureDetail({ game, goal }: { game: FeatureGame; goal: GoalId 
         </dl>
         <SourceList ids={[...new Set(game.facts.flatMap((f) => f.sources))]} />
       </Section>
-      <Wager game={game} />
+      {game.state && <Wager game={game} />}
     </Page>
   );
 }

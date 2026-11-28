@@ -1,13 +1,14 @@
 import type { BaseGame, PaytableConfig } from '../data/types';
-import { cardFit, formatRtp } from '../games/paytable';
+import { cardFit, formatRtp, strategyFor } from '../games/paytable';
 
 /** The game's hold order, with what it measures to on the given paytable. */
 export function StrategyCard({ game, config }: { game: BaseGame; config: PaytableConfig }) {
-  const lines = game.strategy.lines;
+  const strategy = strategyFor(game, config);
+  const lines = strategy.lines;
   const { cost } = cardFit(config);
   return (
     <>
-      <p className="muted small">{game.strategy.note}</p>
+      <p className="muted small">{strategy.note}</p>
       <ol className="strategy">
         {lines.map((line, i) => (
           <li key={i}>

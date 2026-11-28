@@ -80,7 +80,12 @@
     "sources": [
       "solver",
       "woo-triple-bonus"
-    ]
+    ],
+    "short": {
+      "rtp": 0.988652,
+      "variance": 33.0747,
+      "cardRtp": 0.988338
+    }
   },
   "variants": [
     {
@@ -96,7 +101,12 @@
         "solver",
         "woo-triple-bonus"
       ],
-      "cardRtp": 0.994197
+      "cardRtp": 0.994197,
+      "short": {
+        "rtp": 0.985044,
+        "variance": 33.4375,
+        "cardRtp": 0.983317
+      }
     },
     {
       "id": "triple-bonus-1074",
@@ -110,7 +120,12 @@
         "solver",
         "woo-triple-bonus"
       ],
-      "cardRtp": 0.983591
+      "cardRtp": 0.983591,
+      "short": {
+        "rtp": 0.974336,
+        "variance": 33.2582,
+        "cardRtp": 0.972712
+      }
     },
     {
       "id": "triple-bonus-974",
@@ -125,7 +140,12 @@
         "solver",
         "woo-triple-bonus"
       ],
-      "cardRtp": 0.972986
+      "cardRtp": 0.972986,
+      "short": {
+        "rtp": 0.963634,
+        "variance": 33.0695,
+        "cardRtp": 0.962106
+      }
     }
   ],
   "tileNote": "Kings or better · not Triple Double Bonus",
@@ -384,5 +404,8 @@
       }
     ],
     "cardRtp": 0.999218
+  },
+  "shortCoin": {
+    "royal": 250
   }
 }

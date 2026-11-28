@@ -24,7 +24,7 @@ It does not predict outcomes. Returns are long-run theoretical figures that assu
 ```bash
 npm install
 npm run dev          # local dev server
-npm test             # unit tests (about one minute: every return is recomputed exactly)
+npm test             # unit tests (about eight minutes: every return and card is recomputed over all deals)
 npm run build        # type-check and production build into dist/
 npm run preview      # serve dist/ on http://localhost:4173
 npm run test:offline # end-to-end + offline check against the build (needs Playwright with Chromium)
@@ -84,8 +84,15 @@ state configurations get NO RULE.
 ## Adding a video poker config
 
 **A new paytable for an existing game:** add an entry to `variants` in the game's JSON with an `id`,
-`label` and `diff` (only the rows that differ from the target). Put any number in `rtp` and `variance`,
-run `npm test`, and copy the exact values from the failing `rtp.test.ts` output. Add `sources`.
+`label`, `diff` (only the rows that differ from the target) and `sources`, then run
+`npx tsx scripts/measure-configs.ts <game-id>`. It computes and stores the exact return, variance and
+strategy-card return, at max coins and at short coin, and `npm test` re-verifies them.
+
+**Short-coin play:** every paytable is also known at fewer than max coins, where the royal pays
+`shortCoin.royal` per coin. Entering that royal value (or tapping "1–4" coins) resolves to the
+short-coin table. A game can carry its own short-coin card in `shortCoin.strategy`; Jacks or Better
+does. A card line may set `minPay` (for example `{ "flush": 6 }`) to apply only on tables that pay at
+least that much.
 
 **A new game that uses existing hand ranks** (for example another Jacks-style bonus game): copy
 `bonus-poker.json`, edit `rows`, `target`, `preference` and `strategy`, and add the import to

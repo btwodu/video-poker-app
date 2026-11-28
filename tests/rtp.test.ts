@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exactReturn, forEachHand, TOTAL_HANDS } from '../src/engine/rtp';
 import { compileCard } from '../src/strategy/card';
 import { BASE_GAMES } from '../src/data';
-import { cardFit, knownConfigs } from '../src/games/paytable';
+import { cardFit, knownConfigs, strategyFor } from '../src/games/paytable';
 
 // Recomputes every return and variance in the data files from scratch
 // (2,598,960 deals x 32 holds each). Slow by design: about 3 s per paytable.
@@ -25,15 +25,20 @@ describe('benchmark returns match the published figures', () => {
   };
   for (const game of BASE_GAMES) {
     it(game.name, () => expect(+(game.target.rtp * 100).toFixed(2)).toBe(published[game.target.id]));
+    it(`${game.name}: short-coin play always returns less`, () => {
+      for (const c of knownConfigs(game).filter((k) => k.short)) {
+        expect(c.rtp).toBeLessThan(knownConfigs(game).find((k) => k.id === c.baseId)!.rtp);
+      }
+    });
   }
 });
 
 // Plays all 2,598,960 deals by each strategy card, on every known paytable, and compares with perfect play.
 describe('strategy cards, played line by line over every deal', () => {
   for (const game of BASE_GAMES) {
-    const card = compileCard(game.rules, game.strategy.lines);
     for (const config of knownConfigs(game)) {
       it(`${game.name} ${config.label}: measured card return matches the data`, () => {
+        const card = compileCard(game.rules, strategyFor(game, config).lines, config.pays);
         let total = 0;
         forEachHand(game.rules, config.pays, (hand, evs) => { total += evs[card.play(hand).mask]; });
         const cardRtp = total / TOTAL_HANDS;

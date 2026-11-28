@@ -25,6 +25,10 @@ export interface PaytableConfig {
   variance: number;
   /** Exact return of playing the game's strategy card line by line on this paytable. */
   cardRtp: number;
+  /** True for play at fewer than max coins, where the royal pays its lower per-coin amount. */
+  short: boolean;
+  /** Id of the same paytable at max coins. */
+  baseId: string;
   sources: string[];
 }
 
@@ -35,9 +39,14 @@ export interface StrategyLine {
   rule: string;
   /** In wild games, the number of deuces dealt that this line applies to. */
   deuces?: number;
+  /** The line only applies when the paytable pays at least this much on the named rows. */
+  minPay?: Pays;
   /** A hand where this line is the first that fits and is the correct play; verified in tests. */
   example: { hand: string; hold: string };
 }
+
+export interface Strategy { title: string; note: string; sources: string[]; lines: StrategyLine[] }
+export interface ShortCoinNumbers { rtp: number; variance: number; cardRtp: number }
 
 export interface BaseGame {
   id: string;
@@ -46,18 +55,14 @@ export interface BaseGame {
   rules: GameRules;
   rows: { key: string; label: string }[];
   keyRows: string[];
-  target: Omit<PaytableConfig, 'cardRtp'> & { volatility: string; volatilityNote: string };
-  variants: { id: string; label: string; diff: Pays; rtp: number; variance: number; cardRtp: number; sources: string[] }[];
+  target: { id: string; label: string; pays: Pays; rtp: number; variance: number; short: ShortCoinNumbers; sources: string[]; volatility: string; volatilityNote: string };
+  variants: { id: string; label: string; diff: Pays; rtp: number; variance: number; cardRtp: number; short: ShortCoinNumbers; sources: string[] }[];
+  /** Play at fewer than max coins: the royal's per-coin pay, and a strategy card for it where one exists. */
+  shortCoin: { royal: number; strategy?: Strategy };
   tileNote: string;
   preference: GoalPreferences;
-  strategy: {
-    title: string;
-    note: string;
-    /** Exact return of playing the card line by line, over every possible deal. */
-    cardRtp: number;
-    sources: string[];
-    lines: StrategyLine[];
-  };
+  /** Max-coin strategy card; `cardRtp` is its exact return on the benchmark table over every possible deal. */
+  strategy: Strategy & { cardRtp: number };
 }
 
 export interface StateRule { input: string; gte: number; deals: number }
@@ -71,7 +76,16 @@ export interface FeatureGame {
   tileNote: string;
   summary: string;
   facts: { label: string; value: string; sources: string[] }[];
-  wager: { coinsPerHand: number; coinsNote: string; handOptions: number[]; defaultHands: number };
+  wager: {
+    coinsPerHand: number;
+    coinsNote: string;
+    handOptions: number[];
+    defaultHands: number;
+    /** When present the player can choose credits per hand (multi-hand games without a feature bet). */
+    coinOptions?: number[];
+    /** Show a session cost estimate for a chosen base paytable. */
+    estimate?: boolean;
+  };
   preference: GoalPreferences;
   state?: {
     fixedPrompt: string;

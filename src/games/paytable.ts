@@ -1,16 +1,33 @@
 /** Paytable matching: resolve what the cabinet shows to a known configuration, or say it is unknown. */
 import { CARD_MAX_COST } from '../data';
-import type { BaseGame, Pays, PaytableConfig } from '../data/types';
+import type { BaseGame, Pays, PaytableConfig, Strategy } from '../data/types';
+import { lineApplies } from '../strategy/card';
 
-/** Every known configuration of a game, target first, with full pay rows. */
+/**
+ * Every known configuration of a game with full pay rows: the max-coin tables
+ * (target first), then the same tables at fewer than max coins.
+ */
 export function knownConfigs(game: BaseGame): PaytableConfig[] {
-  return [
-    { ...game.target, cardRtp: game.strategy.cardRtp },
-    ...game.variants.map((v) => ({
-      id: v.id, label: v.label, pays: { ...game.target.pays, ...v.diff },
-      rtp: v.rtp, variance: v.variance, cardRtp: v.cardRtp, sources: v.sources,
-    })),
+  const tables = [
+    { ...game.target, diff: {} as Pays, cardRtp: game.strategy.cardRtp },
+    ...game.variants,
   ];
+  const max: PaytableConfig[] = tables.map((t) => ({
+    id: t.id, baseId: t.id, label: t.label, short: false, pays: { ...game.target.pays, ...t.diff },
+    rtp: t.rtp, variance: t.variance, cardRtp: t.cardRtp, sources: t.sources,
+  }));
+  const short: PaytableConfig[] = tables.map((t) => ({
+    id: `${t.id}-short`, baseId: t.id, label: `${t.label} · 1–4 coins`, short: true,
+    pays: { ...game.target.pays, ...t.diff, royal: game.shortCoin.royal },
+    rtp: t.short.rtp, variance: t.short.variance, cardRtp: t.short.cardRtp, sources: ['solver'],
+  }));
+  return [...max, ...short];
+}
+
+/** The strategy card that goes with a configuration, limited to the lines that apply to its paytable. */
+export function strategyFor(game: BaseGame, config: PaytableConfig): Strategy {
+  const strategy = (config.short && game.shortCoin.strategy) || game.strategy;
+  return { ...strategy, lines: strategy.lines.filter((line) => lineApplies(line, config.pays)) };
 }
 
 export interface RowDiff { key: string; label: string; actual: number; target: number }

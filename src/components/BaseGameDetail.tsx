@@ -39,6 +39,9 @@ export function BaseGameDetail({ game, goal }: { game: BaseGame; goal: GoalId })
   const [actual, setActualState] = useState<Pays | null>(() => loadActualPays(game.id));
   const setActual = (pays: Pays | null) => { setActualState(pays); saveActualPays(game.id, pays); };
   const target = game.target;
+  const shortCoin = actual?.royal === game.shortCoin.royal;
+  const setCoins = (short: boolean) =>
+    setActual({ ...(actual ?? target.pays), royal: short ? game.shortCoin.royal : target.pays.royal });
   const match = actual ? matchPaytable(game, actual) : null;
   const pref = match ? actualPreference(game, goal, match) : targetPreference(game, goal);
   // The card to show: for the table on the machine if one is entered and recognized, else the benchmark.
@@ -71,14 +74,23 @@ export function BaseGameDetail({ game, goal }: { game: BaseGame; goal: GoalId })
       <Section title="This machine">
         <p className="muted small">Tap the version on the cabinet, or adjust single rows.</p>
         <div className="chips">
-          {knownConfigs(game).map((c) => (
+          {knownConfigs(game).filter((c) => !c.short).map((c) => (
             <button
               type="button" key={c.id}
-              className={match?.config?.id === c.id ? 'chip on' : 'chip'}
-              onClick={() => setActual({ ...c.pays })}
+              className={match?.config?.baseId === c.id ? 'chip on' : 'chip'}
+              onClick={() => setActual({ ...c.pays, royal: shortCoin ? game.shortCoin.royal : c.pays.royal })}
             >{c.label}</button>
           ))}
         </div>
+        <p className="label">Coins bet per hand</p>
+        <div className="chips">
+          <button type="button" className={actual && !shortCoin ? 'chip on' : 'chip'} onClick={() => setCoins(false)}>5 (max)</button>
+          <button type="button" className={shortCoin ? 'chip on' : 'chip'} onClick={() => setCoins(true)}>1–4</button>
+        </div>
+        <p className="muted small">
+          Below max coins the royal pays {game.shortCoin.royal} per coin instead of {target.pays.royal}, which lowers
+          the return by more than a point.
+        </p>
         {actual && (
           <div className="rows">
             {game.rows.map((row) => (
