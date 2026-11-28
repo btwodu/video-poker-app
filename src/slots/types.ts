@@ -22,9 +22,31 @@ export interface SlotConfig {
   /** Where this config came from and how far it has been checked. */
   origin: string;
   preference: GoalPreferences;
+  /** Questions that confirm which cabinet this is. Each one changes something or is logged only. */
+  identify?: IdentifyQuestion[];
   /** Strategy parameters the player may override in the app. Physics facts (terminal, reset, cycle) are not listed. */
   tunable?: TunableParam[];
 }
+
+/** One tappable identification answer: switch to another game, or set fixed values on this one. */
+export interface IdentifyOption {
+  label: string;
+  /** Switch to this game id. */
+  selects?: string;
+  /** Override fixed keys on the current config. */
+  sets?: Record<string, FixedValue>;
+}
+
+export interface IdentifyQuestion {
+  key: string;
+  question: string;
+  options: IdentifyOption[];
+  /** Why this is asked; shown next to the question. */
+  affects: 'rule' | 'threshold' | 'validity' | 'log_only';
+}
+
+/** Question key → chosen option label. */
+export type Identity = Record<string, string>;
 
 export interface TunableParam {
   /** A key in `fixed`. */

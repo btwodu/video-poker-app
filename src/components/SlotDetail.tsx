@@ -4,17 +4,21 @@ import { Currency, SlotInput } from './SlotInput';
 import { TuneRules } from './TuneRules';
 import type { GoalId } from '../data/types';
 import { targetPreference } from '../games/preference';
+import { affectsLabel, applyIdentity, currentAnswer, identityFor, readIdentity, writeIdentity } from '../slots/identity';
 import { appendLog, rulesSnapshot } from '../slots/log';
 import { slotModule } from '../slots/registry';
-import { isExit, type Inputs, type SlotConfig, type Tuning, type Verdict } from '../slots/types';
+import {
+  isExit, type Identity, type IdentifyOption, type IdentifyQuestion, type Inputs, type SlotConfig, type Tuning, type Verdict,
+} from '../slots/types';
 import { load, save } from '../storage/store';
 import { Badge, Page, Section } from './common';
 
 export function SlotDetail({ game: sourced, goal }: { game: SlotConfig; goal: GoalId }) {
   const [tuning, setTuningState] = useState<Tuning>(readTuning);
   const [tuneOpen, setTuneOpen] = useState(false);
-  // Sourced config with the player's overrides applied on top.
-  const game = useMemo(() => applyTuning(sourced, tuning), [sourced, tuning]);
+  const [identity, setIdentityState] = useState<Identity>(readIdentity);
+  // Precedence: sourced config, then cabinet answers, then the player's overrides.
+  const game = useMemo(() => applyTuning(applyIdentity(sourced, identity), tuning), [sourced, identity, tuning]);
   const tuned = isTuned(tuning, sourced.id);
   const module = slotModule(game);
   const fields = useMemo(() => module.inputs(game), [module, game]);
@@ -35,8 +39,13 @@ export function SlotDetail({ game: sourced, goal }: { game: SlotConfig; goal: Go
     if (game.fixed.state_per_bet !== false) { setInputs(blank()); setAfterEvent(false); }
   };
   const setInput = (key: string, value: number) => { setInputs({ ...inputs, [key]: value }); setVerdict(null); };
+  const answer = (question: IdentifyQuestion, option: IdentifyOption) => {
+    const next = { ...identity, [question.key]: option.label };
+    setIdentityState(next); writeIdentity(next); setVerdict(null);
+    if (option.selects && option.selects !== sourced.id) window.location.hash = `#/game/${option.selects}`;
+  };
   const log = (v: Verdict | null, event?: string) => appendLog({
-    ts: new Date().toISOString(), game: sourced.id, bet, inputs: { ...inputs },
+    ts: new Date().toISOString(), game: sourced.id, bet, inputs: { ...inputs }, identity: identityFor(sourced, identity),
     verdict: v?.status ?? 'PASS', thesis: v?.status === 'QUALIFIES' ? v.thesis : undefined,
     event, afterEvent, rules: rulesSnapshot(sourced, tuning),
   });
@@ -52,6 +61,26 @@ export function SlotDetail({ game: sourced, goal }: { game: SlotConfig; goal: Go
 
   return (
     <Page title={game.name}>
+      {(sourced.identify?.length ?? 0) > 0 && (
+        <Section title="Confirm the cabinet">
+          {sourced.identify!.map((q) => (
+            <div key={q.key} className="slot-field">
+              <p className="label">{q.question} <span className="small">({affectsLabel(q.affects)})</span></p>
+              <div className="chips" role="radiogroup" aria-label={q.question}>
+                {q.options.map((o) => {
+                  const on = currentAnswer(sourced, q, identity) === o.label;
+                  return (
+                    <button type="button" key={o.label} role="radio" aria-checked={on} className={on ? 'chip on' : 'chip'} onClick={() => answer(q, o)}>
+                      {o.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </Section>
+      )}
+
       <Section title="1 · Fixed">
         <ul className="plain">
           {module.fixedPanel(game, bet).map((line) => <li key={line}>{line}</li>)}

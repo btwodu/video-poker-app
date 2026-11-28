@@ -153,19 +153,6 @@ const shots = process.argv[2];
     assert.match(await page.locator('.verdict-play').innerText(), /QUALIFIES[\s\S]*published rule/);
     step('Tune rules: override, label, history and reset');
 
-    // Evaluation log and export: the steps above logged evaluations, an exit event and tuned-rule entries.
-    await page.goto(URL + '#/log');
-    const slotLog = page.locator('.card', { hasText: 'Slot evaluations' });
-    assert.match(await slotLog.innerText(), /Tapped: Feature hit/);
-    assert.match(await slotLog.innerText(), /PASS[\s\S]*meter 1400[\s\S]*rules v1/);
-    assert.match(await slotLog.innerText(), /QUALIFIES \(Buffalo meter 1375 ≥ 1375\)/);
-    await shot('slot-log');
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export JSON' }).click()]);
-    const exported = JSON.parse(require('fs').readFileSync(await download.path(), 'utf8'));
-    assert.ok(exported.log.length >= 5 && exported.exported && Array.isArray(exported.observations));
-    assert.equal(exported.tuning['buffalo-link'].history[0].note, 'bank C test');
-    assert.ok(exported.log.some((e) => e.rules.version === 1 && e.rules.values.entry === 1450));
-    step('slot evaluation log and JSON export');
 
     await page.goto(URL + '#/game/piggies-hog-wild');
     await page.getByLabel('Bet per spin').fill('3');
@@ -183,7 +170,32 @@ const shots = process.argv[2];
     await page.getByRole('group', { name: 'Gold on reel 2' }).getByRole('button', { name: '1', exact: true }).click();
     await page.getByRole('button', { name: 'Evaluate' }).click();
     assert.match(await page.locator('.verdict-play').innerText(), /QUALIFIES[\s\S]*2 gold/);
-    step('slots: Buffalo Link, Piggies and Scarab evaluate, with exit flow');
+    assert.match(await page.locator('.card', { hasText: '1 · Fixed' }).innerText(), /Not verified whether gold positions change/);
+    await page.getByRole('radiogroup', { name: /Gold positions change/ }).getByRole('radio', { name: 'No' }).click();
+    assert.match(await page.locator('.card', { hasText: '1 · Fixed' }).innerText(), /shared across bets/);
+    await page.getByRole('button', { name: 'Evaluate' }).click();
+    await shot('scarab-identify');
+    await page.goto(URL + '#/game/piggies-meal-ticket');
+    await page.getByRole('radiogroup', { name: 'Version' }).getByRole('radio', { name: 'Hog Wild' }).click();
+    await page.waitForSelector('text=Red wilds');
+    assert.equal(await page.getByRole('radiogroup', { name: 'Version' }).getByRole('radio', { name: 'Hog Wild' }).getAttribute('aria-checked'), 'true');
+    step('slots: Buffalo Link, Piggies and Scarab evaluate, with exit flow and cabinet questions');
+
+    // Evaluation log and export: the steps above logged evaluations, an exit event and tuned-rule entries.
+    await page.goto(URL + '#/log');
+    const slotLog = page.locator('.card', { hasText: 'Slot evaluations' });
+    assert.match(await slotLog.innerText(), /Tapped: Feature hit/);
+    assert.match(await slotLog.innerText(), /PASS[\s\S]*meter 1400[\s\S]*rules v1/);
+    assert.match(await slotLog.innerText(), /QUALIFIES \(Buffalo meter 1375 ≥ 1375\)/);
+    await shot('slot-log');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export JSON' }).click()]);
+    const exported = JSON.parse(require('fs').readFileSync(await download.path(), 'utf8'));
+    assert.ok(exported.log.length >= 5 && exported.exported && Array.isArray(exported.observations));
+    assert.equal(exported.tuning['buffalo-link'].history[0].note, 'bank C test');
+    assert.equal(exported.identity.scarab_state_scope, 'No');
+    assert.ok(exported.log.some((e) => e.game === 'scarab' && e.identity.scarab_state_scope === 'No'));
+    assert.ok(exported.log.some((e) => e.rules.version === 1 && e.rules.values.entry === 1450));
+    step('slot evaluation log and JSON export');
 
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');

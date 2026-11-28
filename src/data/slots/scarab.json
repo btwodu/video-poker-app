@@ -73,5 +73,26 @@
       "max": 9,
       "step": 1
     }
+  ],
+  "identify": [
+    {
+      "key": "scarab_state_scope",
+      "question": "Gold positions change when you change bet?",
+      "affects": "validity",
+      "options": [
+        {
+          "label": "Yes",
+          "sets": {
+            "state_per_bet": true
+          }
+        },
+        {
+          "label": "No",
+          "sets": {
+            "state_per_bet": false
+          }
+        }
+      ]
+    }
   ]
 }

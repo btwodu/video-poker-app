@@ -5,13 +5,16 @@
  */
 import { load, loadObservations, save } from '../storage/store';
 import { readTuning, tuningFor } from './tuning';
-import type { Bet, FixedValue, Inputs, SlotConfig, Tuning, Verdict } from './types';
+import { readIdentity } from './identity';
+import type { Bet, FixedValue, Identity, Inputs, SlotConfig, Tuning, Verdict } from './types';
 
 export interface LogEntry {
   ts: string;
   game: string;
   bet: Bet;
   inputs: Inputs;
+  /** Answers to the cabinet questions that applied to this game. */
+  identity: Identity;
   verdict: Verdict['status'];
   thesis?: string;
   /** Exit event tapped, if this entry records a tap. */
@@ -36,11 +39,12 @@ export function rulesSnapshot(sourced: SlotConfig, tuning: Tuning): LogEntry['ru
   return { version: game.version, values };
 }
 
-/** Everything worth taking off the device: evaluations, rule overrides with history, and the diary. */
+/** Everything worth taking off the device: evaluations, rule overrides with history, cabinet answers, and the diary. */
 export const buildExport = (now = new Date()) => ({
   exported: now.toISOString(),
   log: readLog(),
   tuning: readTuning(),
+  identity: readIdentity(),
   observations: loadObservations(),
 });
 

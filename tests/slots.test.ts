@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SLOT_GAMES, findGame } from '../src/data';
 import { targetPreference } from '../src/games/preference';
 import { slotModule } from '../src/slots/registry';
+import { applyIdentity, currentAnswer, identityFor } from '../src/slots/identity';
 import { applyTuning, isTuned, setParam, tuningFor } from '../src/slots/tuning';
 import { isExit, type Inputs, type SlotConfig, type Tuning } from '../src/slots/types';
 
@@ -156,5 +157,40 @@ describe('Tune rules', () => {
       expect(keys.length, g.id).toBeGreaterThan(0);
       for (const fixed of ['terminal', 'reset', 'cycle_length', 'blue_reset', 'blue_max', 'red_max']) expect(keys).not.toContain(fixed);
     }
+  });
+});
+
+describe('Confirm the cabinet', () => {
+  const scarabGame = game('scarab');
+  it('Scarab: the bet-scope answer sets a fixed value; unanswered leaves it unknown', () => {
+    expect(applyIdentity(scarabGame, {})).toBe(scarabGame);
+    expect(scarabGame.fixed.state_per_bet).toBeNull();
+    expect(applyIdentity(scarabGame, { scarab_state_scope: 'Yes' }).fixed.state_per_bet).toBe(true);
+    expect(applyIdentity(scarabGame, { scarab_state_scope: 'No' }).fixed.state_per_bet).toBe(false);
+    const lines = (answer: string) => slotModule(scarabGame).fixedPanel(applyIdentity(scarabGame, { scarab_state_scope: answer }), 0.75).join(' ');
+    expect(lines('No')).toContain('shared across bets');
+    expect(lines('Yes')).toContain('kept per bet');
+  });
+  it('an answer never changes the entry rule itself', () => {
+    const answered = applyIdentity(scarabGame, { scarab_state_scope: 'No' });
+    for (const key of scarabGame.ruleKeys) expect(answered.fixed[key]).toBe(scarabGame.fixed[key]);
+  });
+  it('Piggies: the version question switches between the two games and is answered by the open one', () => {
+    const meal = game('piggies-meal-ticket'), hog = game('piggies-hog-wild');
+    const question = meal.identify![0];
+    expect(question.options.map((o) => o.selects)).toEqual(['piggies-meal-ticket', 'piggies-hog-wild']);
+    for (const o of question.options) expect(findGame(o.selects!), o.selects).toBeDefined();
+    // A stale stored answer does not win over the game that is actually open.
+    expect(currentAnswer(hog, hog.identify![0], { piggies_version: 'Meal Ticket' })).toBe('Hog Wild');
+    expect(identityFor(meal, {})).toEqual({ piggies_version: 'Meal Ticket' });
+  });
+  it('only the answers that belong to a game are logged with it', () => {
+    expect(identityFor(scarabGame, { scarab_state_scope: 'Yes', piggies_version: 'Hog Wild' })).toEqual({ scarab_state_scope: 'Yes' });
+    expect(identityFor(game('buffalo-link'), { scarab_state_scope: 'Yes' })).toEqual({});
+  });
+  it('tuning is applied after the cabinet answers', () => {
+    const t = setParam({}, scarabGame, 'late_min_gold', 2, '');
+    const config = applyTuning(applyIdentity(scarabGame, { scarab_state_scope: 'No' }), t);
+    expect(config.fixed).toMatchObject({ state_per_bet: false, late_min_gold: 2 });
   });
 });

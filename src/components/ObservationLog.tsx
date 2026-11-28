@@ -35,7 +35,7 @@ function SlotLog() {
       <button type="button" className="btn" onClick={() => { exportBundle().catch(() => { /* share sheet dismissed */ }); }}>
         Export JSON
       </button>
-      <p className="muted small">The export holds this log, your rule overrides with their history, and the diary below.</p>
+      <p className="muted small">The export holds this log, your rule overrides with their history, your cabinet answers, and the diary below.</p>
       {entries.length > 0 && <button type="button" className="btn ghost" onClick={clear}>Clear slot log</button>}
       {[...entries].reverse().map((e, i) => (
         <div className="observation" key={`${e.ts}-${i}`}>
@@ -50,7 +50,9 @@ function SlotLog() {
           <p className="small muted">
             Bet ${e.bet.toFixed(2)} · {Object.entries(e.inputs).map(([k, v]) => `${k} ${v}`).join(', ')}
           </p>
-          <p className="small muted">rules v{e.rules.version}</p>
+          <p className="small muted">
+            rules v{e.rules.version}{Object.values(e.identity ?? {}).length > 0 ? ` · ${Object.values(e.identity).join(', ')}` : ''}
+          </p>
         </div>
       ))}
     </Section>

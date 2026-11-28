@@ -148,6 +148,10 @@ rule is not sourced and the game answers NO RULE. Input controls are chosen from
 12 or fewer values, a coarse slider with −/+ and typed entry for large counters, and dollar entry for
 jackpots (`widget: "currency"`).
 
+**Confirm the cabinet:** a slot config may list `identify` questions. An option either `selects` another
+game (the two Piggies versions) or `sets` fixed values on this one (Scarab's bet scope). Answers are
+stored on the device, logged with each evaluation, and applied before the player's overrides.
+
 **Tune rules:** list a strategy parameter under `tunable` in the slot's config to let the player override
 it in the app (never physics facts such as the terminal or reset value). Overrides are stored on the
 device with a version and change history, and are labelled "Your override" wherever the value is shown.
@@ -158,4 +162,5 @@ device with a version and change history, and are labelled "Your override" where
 Goal, entered paytables, trainer scores, slot rule overrides, the slot evaluation log and the diary are
 stored in `localStorage` on the device under keys starting `crb.v1.`. Every slot Evaluate and exit-event
 tap is logged with the rules version in effect. The Log screen's Export JSON button shares or downloads
-one file holding the evaluation log, the rule overrides with their history, and the diary. Nothing is sent anywhere. Observations never change the rules.
+one file holding the evaluation log, the rule overrides with their history, the cabinet answers, and
+the diary. Nothing is sent anywhere. Observations never change the rules.

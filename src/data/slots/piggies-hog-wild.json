@@ -111,5 +111,22 @@
         }
       ]
     }
+  ],
+  "identify": [
+    {
+      "key": "piggies_version",
+      "question": "Version",
+      "affects": "rule",
+      "options": [
+        {
+          "label": "Meal Ticket",
+          "selects": "piggies-meal-ticket"
+        },
+        {
+          "label": "Hog Wild",
+          "selects": "piggies-hog-wild"
+        }
+      ]
+    }
   ]
 }
