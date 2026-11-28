@@ -52,12 +52,16 @@ describe('strategy card availability by paytable', () => {
     }
     expect(strategyFor(deuces, config(deuces, 'deuces-nsud')).title).toContain('Not So Ugly Ducks');
   });
-  it('a table without its own card falls back to the benchmark card and may not be usable', () => {
-    const tripleBonus = findGame('triple-bonus') as BaseGame;
-    const lesser = config(tripleBonus, 'triple-bonus-1074');
-    expect(ownStrategy(tripleBonus, lesser)).toBeUndefined();
-    expect(strategyFor(tripleBonus, lesser).title).toBe(tripleBonus.strategy.title);
-    expect(cardFit(lesser).usable).toBe(false);
+  it('every known paytable of every game has a usable strategy card, at max and short coin', () => {
+    for (const game of BASE_GAMES) for (const c of knownConfigs(game)) {
+      expect(cardFit(c).usable, c.id).toBe(true);
+    }
+  });
+  it('a table without its own card uses the benchmark card for the same bet size', () => {
+    const lesser = config(jacks, 'jacks-85');
+    expect(ownStrategy(jacks, lesser)).toBeUndefined();
+    expect(strategyFor(jacks, lesser).title).toBe(jacks.strategy.title);
+    expect(strategyFor(jacks, config(jacks, 'jacks-85-short')).title).toBe(jacks.shortCoin.strategy!.title);
   });
   it('8/5 Jacks with the royal at 250 resolves to the short-coin table', () => {
     const m = matchPaytable(jacks, { ...jacks.target.pays, fullHouse: 8, flush: 5, royal: 250 });

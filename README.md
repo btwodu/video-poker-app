@@ -94,7 +94,7 @@ short-coin table. Each game carries its own short-coin card in `shortCoin.strate
 `npx tsx scripts/card-audit.ts <game-id> short`.
 
 **Cards for lesser paytables:** a variant can carry its own `strategy` and `shortStrategy` when the
-benchmark cards do not fit it (the lesser Double Bonus and Deuces Wild tables do). Audit one with
+benchmark cards do not fit it (the lesser Double Bonus, Triple Bonus and Deuces Wild tables do). Audit one with
 `npx tsx scripts/card-audit.ts <game-id> config=<variant-id> [short]`. A variant without its own card
 falls back to the benchmark card, which is shown only if it stays within the cost limit on that table. A card line may set `minPay` (for example `{ "flush": 6 }`) to apply only on tables that pay at
 least that much.
