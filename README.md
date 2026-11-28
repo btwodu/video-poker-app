@@ -155,5 +155,7 @@ device with a version and change history, and are labelled "Your override" where
 
 ## Local data
 
-Goal, entered paytables, trainer scores and the observation log are stored in `localStorage` on the
-device under keys starting `crb.v1.`. Nothing is sent anywhere. Observations never change the rules.
+Goal, entered paytables, trainer scores, slot rule overrides, the slot evaluation log and the diary are
+stored in `localStorage` on the device under keys starting `crb.v1.`. Every slot Evaluate and exit-event
+tap is logged with the rules version in effect. The Log screen's Export JSON button shares or downloads
+one file holding the evaluation log, the rule overrides with their history, and the diary. Nothing is sent anywhere. Observations never change the rules.

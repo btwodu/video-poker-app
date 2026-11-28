@@ -4,6 +4,7 @@ import { Currency, SlotInput } from './SlotInput';
 import { TuneRules } from './TuneRules';
 import type { GoalId } from '../data/types';
 import { targetPreference } from '../games/preference';
+import { appendLog, rulesSnapshot } from '../slots/log';
 import { slotModule } from '../slots/registry';
 import { isExit, type Inputs, type SlotConfig, type Tuning, type Verdict } from '../slots/types';
 import { load, save } from '../storage/store';
@@ -34,7 +35,13 @@ export function SlotDetail({ game: sourced, goal }: { game: SlotConfig; goal: Go
     if (game.fixed.state_per_bet !== false) { setInputs(blank()); setAfterEvent(false); }
   };
   const setInput = (key: string, value: number) => { setInputs({ ...inputs, [key]: value }); setVerdict(null); };
-  const exitEvent = () => { setAfterEvent(true); setVerdict(null); };
+  const log = (v: Verdict | null, event?: string) => appendLog({
+    ts: new Date().toISOString(), game: sourced.id, bet, inputs: { ...inputs },
+    verdict: v?.status ?? 'PASS', thesis: v?.status === 'QUALIFIES' ? v.thesis : undefined,
+    event, afterEvent, rules: rulesSnapshot(sourced, tuning),
+  });
+  const evaluate = () => { const v = module.evaluate(inputs, game, bet); setVerdict(v); log(v); };
+  const exitEvent = (event: string) => { log(verdict, event); setAfterEvent(true); setVerdict(null); };
   const reset = () => { setInputs(blank()); setVerdict(null); setAfterEvent(false); };
   // New rules mean a fresh evaluation, not the tail of an earlier thesis.
   const setTuning = (next: Tuning) => { setTuningState(next); writeTuning(next); setVerdict(null); setAfterEvent(false); };
@@ -86,7 +93,7 @@ export function SlotDetail({ game: sourced, goal }: { game: SlotConfig; goal: Go
           </div>
         ))}
         {derived.map((line) => <p key={line} className="muted small">{line}</p>)}
-        <button type="button" className="btn" onClick={() => setVerdict(module.evaluate(inputs, game, bet))}>Evaluate</button>
+        <button type="button" className="btn" onClick={evaluate}>Evaluate</button>
 
         {verdict?.status === 'QUALIFIES' && (
           <div className="verdict verdict-play">
@@ -116,7 +123,7 @@ export function SlotDetail({ game: sourced, goal }: { game: SlotConfig; goal: Go
           </div>
           <div className="options">
             {module.exitEvents.map((event) => (
-              <button type="button" key={event} className="option" onClick={exitEvent}>{event}</button>
+              <button type="button" key={event} className="option" onClick={() => exitEvent(event)}>{event}</button>
             ))}
           </div>
         </Section>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { GAMES } from '../data';
 import { loadObservations, saveObservations, type Observation } from '../storage/store';
+import { clearLog, exportBundle, readLog } from '../slots/log';
 import { Page, Section } from './common';
 
 const FIELDS: { key: keyof Observation; label: string; placeholder: string }[] = [
@@ -18,6 +19,44 @@ const blank = () => ({
   game: GAMES[0].name, casino: '', machine: '', denomination: '', bet: '', paytable: '', state: '', outcome: '', notes: '',
 });
 
+/** Automatic record of slot evaluations and exit events, newest first, with export. */
+function SlotLog() {
+  const [entries, setEntries] = useState(readLog);
+  const name = (id: string) => GAMES.find((g) => g.id === id)?.name ?? id;
+  const clear = () => {
+    if (window.confirm(`Delete all ${entries.length} slot log entries? Export first if you want them.`)) { clearLog(); setEntries([]); }
+  };
+  return (
+    <Section title={`Slot evaluations (${entries.length})`}>
+      <p className="muted small">
+        Added automatically each time you evaluate a slot or tap an exit event, with the rules version in effect.
+        Stored only on this device.
+      </p>
+      <button type="button" className="btn" onClick={() => { exportBundle().catch(() => { /* share sheet dismissed */ }); }}>
+        Export JSON
+      </button>
+      <p className="muted small">The export holds this log, your rule overrides with their history, and the diary below.</p>
+      {entries.length > 0 && <button type="button" className="btn ghost" onClick={clear}>Clear slot log</button>}
+      {[...entries].reverse().map((e, i) => (
+        <div className="observation" key={`${e.ts}-${i}`}>
+          <div className="observation-head">
+            <strong>{name(e.game)}</strong>
+            <span className="muted small">{new Date(e.ts).toLocaleString()}</span>
+          </div>
+          <p className="small">
+            {e.event ? `Tapped: ${e.event}` : e.verdict.replace('_', ' ')}
+            {e.thesis && !e.event ? ` (${e.thesis})` : ''}{e.afterEvent && !e.event ? ' after event' : ''}
+          </p>
+          <p className="small muted">
+            Bet ${e.bet.toFixed(2)} · {Object.entries(e.inputs).map(([k, v]) => `${k} ${v}`).join(', ')}
+          </p>
+          <p className="small muted">rules v{e.rules.version}</p>
+        </div>
+      ))}
+    </Section>
+  );
+}
+
 export function ObservationLog() {
   const [list, setList] = useState<Observation[]>(loadObservations);
   const [draft, setDraft] = useState(blank);
@@ -29,7 +68,8 @@ export function ObservationLog() {
   };
 
   return (
-    <Page title="Observation log">
+    <Page title="Log">
+      <SlotLog />
       <Section title="Record what you saw">
         <p className="muted small">
           Stored only on this device. Observations are a diary — they never change the app's rules or recommendations.

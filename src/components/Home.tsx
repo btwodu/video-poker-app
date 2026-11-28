@@ -73,7 +73,7 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
         </p>
 
         <nav className="footer-nav">
-          <a href="#/log">Observation log</a>
+          <a href="#/log">Log and export</a>
           <a href="#/sources">Sources</a>
         </nav>
         <p className="muted small pad">
