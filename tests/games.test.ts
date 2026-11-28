@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_GAMES, FEATURE_GAMES, GAMES, GOALS, SOURCES, findGame } from '../src/data';
 import type { BaseGame, FeatureGame } from '../src/data/types';
-import { cardFit, costPer100, formatRtp, knownConfigs, matchPaytable, strategyFor } from '../src/games/paytable';
+import { cardFit, costPer100, formatRtp, knownConfigs, matchPaytable, ownStrategy, strategyFor } from '../src/games/paytable';
 import { ADVICE, actualPreference, targetPreference } from '../src/games/preference';
 import { evaluateState, exitText, totalWager } from '../src/state-engine/evaluate';
 
@@ -43,9 +43,21 @@ describe('strategy card availability by paytable', () => {
   it('the Jacks card is shown for every known Jacks table', () => {
     for (const c of knownConfigs(jacks)) expect(cardFit(c).usable, c.id).toBe(true);
   });
-  it('the full-pay Deuces card is not shown for Not So Ugly Ducks', () => {
-    expect(cardFit(config(deuces, 'deuces-nsud')).usable).toBe(false);
-    expect(cardFit(config(deuces, 'deuces-full-pay')).usable).toBe(true);
+  it('the lesser Double Bonus and Deuces tables have their own cards, at max and short coin', () => {
+    for (const game of [doubleBonus, deuces]) {
+      for (const c of knownConfigs(game)) {
+        expect(ownStrategy(game, c), c.id).toBeDefined();
+        expect(cardFit(c).usable, c.id).toBe(true);
+      }
+    }
+    expect(strategyFor(deuces, config(deuces, 'deuces-nsud')).title).toContain('Not So Ugly Ducks');
+  });
+  it('a table without its own card falls back to the benchmark card and may not be usable', () => {
+    const tripleBonus = findGame('triple-bonus') as BaseGame;
+    const lesser = config(tripleBonus, 'triple-bonus-1074');
+    expect(ownStrategy(tripleBonus, lesser)).toBeUndefined();
+    expect(strategyFor(tripleBonus, lesser).title).toBe(tripleBonus.strategy.title);
+    expect(cardFit(lesser).usable).toBe(false);
   });
   it('8/5 Jacks with the royal at 250 resolves to the short-coin table', () => {
     const m = matchPaytable(jacks, { ...jacks.target.pays, fullHouse: 8, flush: 5, royal: 250 });

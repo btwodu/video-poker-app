@@ -100,11 +100,789 @@
         "solver",
         "woo-deuces"
       ],
-      "cardRtp": 0.987802,
+      "cardRtp": 0.997098,
       "short": {
         "rtp": 0.985018,
         "variance": 12.4281,
-        "cardRtp": 0.97565
+        "cardRtp": 0.98482
+      },
+      "strategy": {
+        "title": "Not So Ugly Ducks — hold order",
+        "note": "Find your number of deuces, then play the first line that fits. Never discard a deuce.",
+        "sources": [
+          "solver"
+        ],
+        "lines": [
+          {
+            "group": "Four deuces",
+            "text": "Hold the four deuces",
+            "rule": "deuces",
+            "deuces": 4,
+            "example": {
+              "hand": "2c 2d 2h 2s 7c",
+              "hold": "2c 2d 2h 2s"
+            }
+          },
+          {
+            "group": "Three deuces",
+            "text": "Wild royal or any five of a kind: keep all five",
+            "rule": "made:wildroyal,five",
+            "deuces": 3,
+            "example": {
+              "hand": "2c 2d 2h Tc Jc",
+              "hold": "2c 2d 2h Tc Jc"
+            }
+          },
+          {
+            "group": "Three deuces",
+            "text": "Otherwise the three deuces alone",
+            "rule": "deuces",
+            "deuces": 3,
+            "example": {
+              "hand": "2c 2d 2h 3c 4d",
+              "hold": "2c 2d 2h"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Wild royal, five of a kind or straight flush: keep all five",
+            "rule": "made:wildroyal,five,sf",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d Tc Kc Ac",
+              "hold": "2c 2d Tc Kc Ac"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Four of a kind: hold the four",
+            "rule": "kind:4",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 3c 3d 4c",
+              "hold": "2c 2d 3c 3d"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Four to a wild royal",
+            "rule": "royal:4",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 6c Td Jd",
+              "hold": "2c 2d Td Jd"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Two suited cards from 4 to king, touching or one apart",
+            "rule": "sf:4:g<=1:lo>=4:hi<=K",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 9c Tc Ad",
+              "hold": "2c 2d 9c Tc"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Otherwise the two deuces alone",
+            "rule": "deuces",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 3c 4d 5h",
+              "hold": "2c 2d"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Wild royal, five of a kind or straight flush: keep all five",
+            "rule": "made:wildroyal,five,sf",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 3h 3s",
+              "hold": "2c 3c 3d 3h 3s"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Four of a kind: hold the four",
+            "rule": "kind:4",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 3h 4c",
+              "hold": "2c 3c 3d 3h"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Four to a wild royal",
+            "rule": "royal:4",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c Td Jd Qd",
+              "hold": "2c Td Jd Qd"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Full house",
+            "rule": "made:fullhouse",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 4c 4d",
+              "hold": "2c 3c 3d 4c 4d"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Flush",
+            "rule": "made:flush",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 4c 6c 9c Qc",
+              "hold": "2c 4c 6c 9c Qc"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Deuce with three suited cards from 4 to king, at most one gap",
+            "rule": "sf:4:g<=1:lo>=4:hi<=K",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 5c 6c 7c Td",
+              "hold": "2c 5c 6c 7c"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Straight",
+            "rule": "made:straight",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 7c 8d Th Js",
+              "hold": "2c 7c 8d Th Js"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Any other four to a straight flush without an ace",
+            "rule": "sf:4:hi<=K",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 4c 5c Td",
+              "hold": "2c 3c 4c 5c"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Three of a kind",
+            "rule": "kind:3",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 4c 5d",
+              "hold": "2c 3c 3d"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Four to a straight flush with an ace",
+            "rule": "sf:4",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 4c 5c Td Ac",
+              "hold": "2c 4c 5c Ac"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Three to a wild royal",
+            "rule": "royal:3",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 5c 6d Th Jh",
+              "hold": "2c Th Jh"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Deuce with two suited cards from 5 to king, touching or one apart",
+            "rule": "sf:3:g<=1:lo>=5:hi<=K",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 6c 7c Jd Qh",
+              "hold": "2c 6c 7c"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Otherwise the deuce alone",
+            "rule": "deuces",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 4d Kc Ad",
+              "hold": "2c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Natural royal flush",
+            "rule": "made:natroyal",
+            "deuces": 0,
+            "example": {
+              "hand": "Tc Jc Qc Kc Ac",
+              "hold": "Tc Jc Qc Kc Ac"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to a royal — even breaking a straight flush",
+            "rule": "royal:4",
+            "deuces": 0,
+            "example": {
+              "hand": "Tc Jc Qc Kc Kd",
+              "hold": "Tc Jc Qc Kc"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four of a kind: hold the four — a deuce makes five",
+            "rule": "kind:4",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 3d 3h 3s 4c",
+              "hold": "3c 3d 3h 3s"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Any made three of a kind or better",
+            "rule": "made:sf,fullhouse,flush,straight|kind:3",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4c 5c 6c 7c",
+              "hold": "3c 4c 5c 6c 7c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to a straight flush",
+            "rule": "sf:4",
+            "deuces": 0,
+            "example": {
+              "hand": "4c 5c 6c 7c 9d",
+              "hold": "4c 5c 6c 7c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Three to a royal",
+            "rule": "royal:3",
+            "deuces": 0,
+            "example": {
+              "hand": "6c 7d Th Jh Qh",
+              "hold": "Th Jh Qh"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Two pair — keep both",
+            "rule": "twopair",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 3d 4c 4d 5c",
+              "hold": "3c 3d 4c 4d"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to a flush",
+            "rule": "flush:4",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4c 5c 6d Ac",
+              "hold": "3c 4c 5c Ac"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Three touching suited cards, 5-6-7 or higher",
+            "rule": "sf:3:g<=0:lo>=5",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 6c 7c Td Jh",
+              "hold": "5c 6c 7c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "One pair",
+            "rule": "pair:any",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 3d 4c 5d 6h",
+              "hold": "3c 3d"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Three to a straight flush with at most one gap, 4 or higher",
+            "rule": "sf:3:g<=1:lo>=4",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 6c 8c Td Jh",
+              "hold": "5c 6c 8c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to an outside straight",
+            "rule": "straight:4:out",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 8d 9h Tc Js",
+              "hold": "8d 9h Tc Js"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Any other three to a straight flush",
+            "rule": "sf:3",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4c 5c 9d Th",
+              "hold": "3c 4c 5c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Suited J-10, Q-J or Q-10",
+            "rule": "royal:2:hi<=Q",
+            "deuces": 0,
+            "example": {
+              "hand": "4c 5d 6h Ts Js",
+              "hold": "Ts Js"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to an inside straight",
+            "rule": "straight:4:in",
+            "deuces": 0,
+            "example": {
+              "hand": "6c 7d 8h Ts Jc",
+              "hold": "7d 8h Ts Jc"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Suited king with 10, J or Q",
+            "rule": "royal:2:hi<=K",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 7d 8h Ts Ks",
+              "hold": "Ts Ks"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Otherwise discard everything — high cards have no value",
+            "rule": "discard",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4d 5d Kd Ac",
+              "hold": ""
+            }
+          }
+        ]
+      },
+      "shortStrategy": {
+        "title": "Not So Ugly Ducks at 1–4 coins — hold order",
+        "note": "For play at fewer than five coins, where the natural royal pays 250 per coin. Find your number of deuces, then play the first line that fits.",
+        "sources": [
+          "solver"
+        ],
+        "lines": [
+          {
+            "group": "Four deuces",
+            "text": "Hold the four deuces",
+            "rule": "deuces",
+            "deuces": 4,
+            "example": {
+              "hand": "2c 2d 2h 2s 7c",
+              "hold": "2c 2d 2h 2s"
+            }
+          },
+          {
+            "group": "Three deuces",
+            "text": "Wild royal or any five of a kind: keep all five",
+            "rule": "made:wildroyal,five",
+            "deuces": 3,
+            "example": {
+              "hand": "2c 2d 2h Tc Jc",
+              "hold": "2c 2d 2h Tc Jc"
+            }
+          },
+          {
+            "group": "Three deuces",
+            "text": "Otherwise the three deuces alone",
+            "rule": "deuces",
+            "deuces": 3,
+            "example": {
+              "hand": "2c 2d 2h 3c 4d",
+              "hold": "2c 2d 2h"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Wild royal, five of a kind or straight flush: keep all five",
+            "rule": "made:wildroyal,five,sf",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d Tc Kc Ac",
+              "hold": "2c 2d Tc Kc Ac"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Four of a kind: hold the four",
+            "rule": "kind:4",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 3c 3d 4c",
+              "hold": "2c 2d 3c 3d"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Four to a wild royal",
+            "rule": "royal:4",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 6c Td Jd",
+              "hold": "2c 2d Td Jd"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Two suited cards from 4 to king, touching or one apart",
+            "rule": "sf:4:g<=1:lo>=4:hi<=K",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 9c Tc Ad",
+              "hold": "2c 2d 9c Tc"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Otherwise the two deuces alone",
+            "rule": "deuces",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 3c 4d 5h",
+              "hold": "2c 2d"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Wild royal, five of a kind or straight flush: keep all five",
+            "rule": "made:wildroyal,five,sf",
+            "deuces": 1,
+            "example": {
+              "hand": "2c Tc Jc Qc Ac",
+              "hold": "2c Tc Jc Qc Ac"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Four of a kind: hold the four",
+            "rule": "kind:4",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 3h 4c",
+              "hold": "2c 3c 3d 3h"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Four to a wild royal",
+            "rule": "royal:4",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 7c Td Jd Qd",
+              "hold": "2c Td Jd Qd"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Full house",
+            "rule": "made:fullhouse",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 4c 4d",
+              "hold": "2c 3c 3d 4c 4d"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Flush",
+            "rule": "made:flush",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 4c 6c 9c Qc",
+              "hold": "2c 4c 6c 9c Qc"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Deuce with three suited cards from 4 to king, at most one gap",
+            "rule": "sf:4:g<=1:lo>=4:hi<=K",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 5c 6c 7c Td",
+              "hold": "2c 5c 6c 7c"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Straight",
+            "rule": "made:straight",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 7c 8d Th Js",
+              "hold": "2c 7c 8d Th Js"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Any other four to a straight flush without an ace",
+            "rule": "sf:4:hi<=K",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 4c 5c Td",
+              "hold": "2c 3c 4c 5c"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Three of a kind",
+            "rule": "kind:3",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 4c 5d",
+              "hold": "2c 3c 3d"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Four to a straight flush with an ace",
+            "rule": "sf:4",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 4c 5c Td Ac",
+              "hold": "2c 4c 5c Ac"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Three to a wild royal, no ace",
+            "rule": "royal:3:hi<=K",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 5c 6d Th Jh",
+              "hold": "2c Th Jh"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Deuce with two suited cards from 5 to king, touching or one apart",
+            "rule": "sf:3:g<=1:lo>=5:hi<=K",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 6c 7c Jd Qh",
+              "hold": "2c 6c 7c"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Three to a wild royal with an ace",
+            "rule": "royal:3",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 7c 8d Th Ah",
+              "hold": "2c Th Ah"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Otherwise the deuce alone",
+            "rule": "deuces",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 4d Kc Ad",
+              "hold": "2c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Natural royal flush",
+            "rule": "made:natroyal",
+            "deuces": 0,
+            "example": {
+              "hand": "Tc Jc Qc Kc Ac",
+              "hold": "Tc Jc Qc Kc Ac"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to a royal — even breaking a straight flush",
+            "rule": "royal:4",
+            "deuces": 0,
+            "example": {
+              "hand": "Tc Jc Qc Kc Kd",
+              "hold": "Tc Jc Qc Kc"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four of a kind: hold the four — a deuce makes five",
+            "rule": "kind:4",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 3d 3h 3s 4c",
+              "hold": "3c 3d 3h 3s"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Any made three of a kind or better",
+            "rule": "made:sf,fullhouse,flush,straight|kind:3",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4c 5c 6c 7c",
+              "hold": "3c 4c 5c 6c 7c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to a straight flush",
+            "rule": "sf:4",
+            "deuces": 0,
+            "example": {
+              "hand": "4c 5c 6c 7c 9d",
+              "hold": "4c 5c 6c 7c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Three to a royal",
+            "rule": "royal:3",
+            "deuces": 0,
+            "example": {
+              "hand": "6c 7d Th Jh Qh",
+              "hold": "Th Jh Qh"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Two pair — keep both",
+            "rule": "twopair",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 3d 4c 4d 5c",
+              "hold": "3c 3d 4c 4d"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to a flush",
+            "rule": "flush:4",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4c 5c 6d Ac",
+              "hold": "3c 4c 5c Ac"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Three touching suited cards, 5-6-7 or higher",
+            "rule": "sf:3:g<=0:lo>=5",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 6c 7c Td Jh",
+              "hold": "5c 6c 7c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "One pair",
+            "rule": "pair:any",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 3d 4c 5d 6h",
+              "hold": "3c 3d"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Three to a straight flush with at most one gap, 4 or higher",
+            "rule": "sf:3:g<=1:lo>=4",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 6c 8c Td Jh",
+              "hold": "5c 6c 8c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to an outside straight",
+            "rule": "straight:4:out",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 8d 9h Tc Js",
+              "hold": "8d 9h Tc Js"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Any other three to a straight flush",
+            "rule": "sf:3",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4c 5c 9d Th",
+              "hold": "3c 4c 5c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to an inside straight",
+            "rule": "straight:4:in",
+            "deuces": 0,
+            "example": {
+              "hand": "6c 7d 8h Ts Jc",
+              "hold": "7d 8h Ts Jc"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Suited J-10, Q-J or Q-10",
+            "rule": "royal:2:hi<=Q",
+            "deuces": 0,
+            "example": {
+              "hand": "4c 5d 6h Ts Js",
+              "hold": "Ts Js"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Otherwise discard everything — high cards have no value",
+            "rule": "discard",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4d 5d Kd Ac",
+              "hold": ""
+            }
+          }
+        ]
       }
     },
     {
@@ -120,11 +898,759 @@
       "sources": [
         "solver"
       ],
-      "cardRtp": 0.980394,
+      "cardRtp": 0.988971,
       "short": {
         "rtp": 0.976864,
         "variance": 12.2548,
-        "cardRtp": 0.968259
+        "cardRtp": 0.976682
+      },
+      "strategy": {
+        "title": "25/15/9/4/4/3 Deuces Wild — hold order",
+        "note": "Find your number of deuces, then play the first line that fits. Never discard a deuce.",
+        "sources": [
+          "solver"
+        ],
+        "lines": [
+          {
+            "group": "Four deuces",
+            "text": "Hold the four deuces",
+            "rule": "deuces",
+            "deuces": 4,
+            "example": {
+              "hand": "2c 2d 2h 2s 7c",
+              "hold": "2c 2d 2h 2s"
+            }
+          },
+          {
+            "group": "Three deuces",
+            "text": "Wild royal or any five of a kind: keep all five",
+            "rule": "made:wildroyal,five",
+            "deuces": 3,
+            "example": {
+              "hand": "2c 2d 2h Tc Jc",
+              "hold": "2c 2d 2h Tc Jc"
+            }
+          },
+          {
+            "group": "Three deuces",
+            "text": "Otherwise the three deuces alone",
+            "rule": "deuces",
+            "deuces": 3,
+            "example": {
+              "hand": "2c 2d 2h 3c 4c",
+              "hold": "2c 2d 2h"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Wild royal, five of a kind or straight flush: keep all five",
+            "rule": "made:wildroyal,five,sf",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d Tc Kc Ac",
+              "hold": "2c 2d Tc Kc Ac"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Four of a kind: hold the four",
+            "rule": "kind:4",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 3c 3d 4c",
+              "hold": "2c 2d 3c 3d"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Four to a wild royal",
+            "rule": "royal:4",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 6c Td Jd",
+              "hold": "2c 2d Td Jd"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Two suited cards from 5 to king, touching or one apart",
+            "rule": "sf:4:g<=1:lo>=5:hi<=K",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 9c Tc Ad",
+              "hold": "2c 2d 9c Tc"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Otherwise the two deuces alone",
+            "rule": "deuces",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 3c 4d 5h",
+              "hold": "2c 2d"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Wild royal, five of a kind or straight flush: keep all five",
+            "rule": "made:wildroyal,five,sf",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 3h 3s",
+              "hold": "2c 3c 3d 3h 3s"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Four of a kind: hold the four",
+            "rule": "kind:4",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 3h 4c",
+              "hold": "2c 3c 3d 3h"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Four to a wild royal",
+            "rule": "royal:4",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c Td Jd Qd",
+              "hold": "2c Td Jd Qd"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Full house",
+            "rule": "made:fullhouse",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 4c 4d",
+              "hold": "2c 3c 3d 4c 4d"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Flush",
+            "rule": "made:flush",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 4c 6c 9c Jc",
+              "hold": "2c 4c 6c 9c Jc"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Deuce with three suited cards from 4 to king, at most one gap",
+            "rule": "sf:4:g<=1:lo>=4:hi<=K",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 5c 6c 7c Td",
+              "hold": "2c 5c 6c 7c"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Straight",
+            "rule": "made:straight",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 7c 8d Th Js",
+              "hold": "2c 7c 8d Th Js"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Three of a kind",
+            "rule": "kind:3",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 4c 5d",
+              "hold": "2c 3c 3d"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Any other four to a straight flush",
+            "rule": "sf:4",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 4c 5c Td",
+              "hold": "2c 3c 4c 5c"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Three to a wild royal",
+            "rule": "royal:3",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 5c 6d Th Jh",
+              "hold": "2c Th Jh"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Deuce with two suited cards from 5 to king, touching or one apart",
+            "rule": "sf:3:g<=1:lo>=5:hi<=K",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 6c 7c Jd Qh",
+              "hold": "2c 6c 7c"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Otherwise the deuce alone",
+            "rule": "deuces",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 4d Kc Ad",
+              "hold": "2c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Natural royal flush",
+            "rule": "made:natroyal",
+            "deuces": 0,
+            "example": {
+              "hand": "Tc Jc Qc Kc Ac",
+              "hold": "Tc Jc Qc Kc Ac"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to a royal — even breaking a straight flush",
+            "rule": "royal:4",
+            "deuces": 0,
+            "example": {
+              "hand": "Tc Jc Qc Kc Kd",
+              "hold": "Tc Jc Qc Kc"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four of a kind: hold the four — a deuce makes five",
+            "rule": "kind:4",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 3d 3h 3s 4c",
+              "hold": "3c 3d 3h 3s"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Any made three of a kind or better",
+            "rule": "made:sf,fullhouse,flush,straight|kind:3",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4c 5c 6c 7c",
+              "hold": "3c 4c 5c 6c 7c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to a straight flush",
+            "rule": "sf:4",
+            "deuces": 0,
+            "example": {
+              "hand": "4c 5c 6c 7c 9d",
+              "hold": "4c 5c 6c 7c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Three to a royal",
+            "rule": "royal:3",
+            "deuces": 0,
+            "example": {
+              "hand": "6c 7d Th Jh Qh",
+              "hold": "Th Jh Qh"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Two pair — keep both",
+            "rule": "twopair",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 3d 4c 4d 5c",
+              "hold": "3c 3d 4c 4d"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to a flush",
+            "rule": "flush:4",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4c 5c 6d Ac",
+              "hold": "3c 4c 5c Ac"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Three touching suited cards, 5-6-7 or higher",
+            "rule": "sf:3:g<=0:lo>=5",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 6c 7c Td Jh",
+              "hold": "5c 6c 7c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "One pair",
+            "rule": "pair:any",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 3d 4c 5d 6h",
+              "hold": "3c 3d"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to an outside straight",
+            "rule": "straight:4:out",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 8d 9h Tc Js",
+              "hold": "8d 9h Tc Js"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Three to a straight flush with at most one gap, 4 or higher",
+            "rule": "sf:3:g<=1:lo>=4",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 6c 8c Td Jh",
+              "hold": "5c 6c 8c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Any other three to a straight flush",
+            "rule": "sf:3",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4c 5c 9d Th",
+              "hold": "3c 4c 5c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Suited J-10, Q-J or Q-10",
+            "rule": "royal:2:hi<=Q",
+            "deuces": 0,
+            "example": {
+              "hand": "4c 5d 6h Ts Js",
+              "hold": "Ts Js"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to an inside straight",
+            "rule": "straight:4:in",
+            "deuces": 0,
+            "example": {
+              "hand": "6c 7d 8h Ts Jc",
+              "hold": "7d 8h Ts Jc"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Suited king with 10, J or Q",
+            "rule": "royal:2:hi<=K",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 7d 8h Ts Ks",
+              "hold": "Ts Ks"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Otherwise discard everything — high cards have no value",
+            "rule": "discard",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4d 5d Kd Ac",
+              "hold": ""
+            }
+          }
+        ]
+      },
+      "shortStrategy": {
+        "title": "25/15/9/4/4/3 Deuces Wild at 1–4 coins — hold order",
+        "note": "For play at fewer than five coins, where the natural royal pays 250 per coin. Find your number of deuces, then play the first line that fits.",
+        "sources": [
+          "solver"
+        ],
+        "lines": [
+          {
+            "group": "Four deuces",
+            "text": "Hold the four deuces",
+            "rule": "deuces",
+            "deuces": 4,
+            "example": {
+              "hand": "2c 2d 2h 2s 7c",
+              "hold": "2c 2d 2h 2s"
+            }
+          },
+          {
+            "group": "Three deuces",
+            "text": "Wild royal or any five of a kind: keep all five",
+            "rule": "made:wildroyal,five",
+            "deuces": 3,
+            "example": {
+              "hand": "2c 2d 2h Tc Jc",
+              "hold": "2c 2d 2h Tc Jc"
+            }
+          },
+          {
+            "group": "Three deuces",
+            "text": "Otherwise the three deuces alone",
+            "rule": "deuces",
+            "deuces": 3,
+            "example": {
+              "hand": "2c 2d 2h 3c 4c",
+              "hold": "2c 2d 2h"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Wild royal, five of a kind or straight flush: keep all five",
+            "rule": "made:wildroyal,five,sf",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d Tc Kc Ac",
+              "hold": "2c 2d Tc Kc Ac"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Four of a kind: hold the four",
+            "rule": "kind:4",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 3c 3d 4c",
+              "hold": "2c 2d 3c 3d"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Four to a wild royal",
+            "rule": "royal:4",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 6c Td Jd",
+              "hold": "2c 2d Td Jd"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Two suited cards from 5 to king, touching or one apart",
+            "rule": "sf:4:g<=1:lo>=5:hi<=K",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 9c Tc Ad",
+              "hold": "2c 2d 9c Tc"
+            }
+          },
+          {
+            "group": "Two deuces",
+            "text": "Otherwise the two deuces alone",
+            "rule": "deuces",
+            "deuces": 2,
+            "example": {
+              "hand": "2c 2d 3c 4d 5h",
+              "hold": "2c 2d"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Wild royal, five of a kind or straight flush: keep all five",
+            "rule": "made:wildroyal,five,sf",
+            "deuces": 1,
+            "example": {
+              "hand": "2c Tc Jc Qc Ac",
+              "hold": "2c Tc Jc Qc Ac"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Four of a kind: hold the four",
+            "rule": "kind:4",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 3h 4c",
+              "hold": "2c 3c 3d 3h"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Four to a wild royal",
+            "rule": "royal:4",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 7c Td Jd Qd",
+              "hold": "2c Td Jd Qd"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Full house",
+            "rule": "made:fullhouse",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 4c 4d",
+              "hold": "2c 3c 3d 4c 4d"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Flush",
+            "rule": "made:flush",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 4c 6c 9c Jc",
+              "hold": "2c 4c 6c 9c Jc"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Deuce with three suited cards from 4 to king, at most one gap",
+            "rule": "sf:4:g<=1:lo>=4:hi<=K",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 5c 6c 7c Td",
+              "hold": "2c 5c 6c 7c"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Straight",
+            "rule": "made:straight",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 7c 8d Th Js",
+              "hold": "2c 7c 8d Th Js"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Three of a kind",
+            "rule": "kind:3",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 3d 4c 5d",
+              "hold": "2c 3c 3d"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Any other four to a straight flush",
+            "rule": "sf:4",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 4c 5c Td",
+              "hold": "2c 3c 4c 5c"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Three to a wild royal",
+            "rule": "royal:3",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 5c 6d Th Jh",
+              "hold": "2c Th Jh"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Deuce with two suited cards from 5 to king, touching or one apart",
+            "rule": "sf:3:g<=1:lo>=5:hi<=K",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 6c 7c Jd Qh",
+              "hold": "2c 6c 7c"
+            }
+          },
+          {
+            "group": "One deuce",
+            "text": "Otherwise the deuce alone",
+            "rule": "deuces",
+            "deuces": 1,
+            "example": {
+              "hand": "2c 3c 4d Kc Ad",
+              "hold": "2c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Natural royal flush",
+            "rule": "made:natroyal",
+            "deuces": 0,
+            "example": {
+              "hand": "Tc Jc Qc Kc Ac",
+              "hold": "Tc Jc Qc Kc Ac"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to a royal — even breaking a straight flush",
+            "rule": "royal:4",
+            "deuces": 0,
+            "example": {
+              "hand": "Tc Jc Qc Kc Kd",
+              "hold": "Tc Jc Qc Kc"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four of a kind: hold the four — a deuce makes five",
+            "rule": "kind:4",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 3d 3h 3s 4c",
+              "hold": "3c 3d 3h 3s"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Any made three of a kind or better",
+            "rule": "made:sf,fullhouse,flush,straight|kind:3",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4c 5c 6c 7c",
+              "hold": "3c 4c 5c 6c 7c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to a straight flush",
+            "rule": "sf:4",
+            "deuces": 0,
+            "example": {
+              "hand": "4c 5c 6c 7c 9d",
+              "hold": "4c 5c 6c 7c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Three to a royal",
+            "rule": "royal:3",
+            "deuces": 0,
+            "example": {
+              "hand": "6c 7d Th Jh Qh",
+              "hold": "Th Jh Qh"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Two pair — keep both",
+            "rule": "twopair",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 3d 4c 4d 5c",
+              "hold": "3c 3d 4c 4d"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to a flush",
+            "rule": "flush:4",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4c 5c 6d Ac",
+              "hold": "3c 4c 5c Ac"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Three touching suited cards, 5-6-7 or higher",
+            "rule": "sf:3:g<=0:lo>=5",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 6c 7c Td Jh",
+              "hold": "5c 6c 7c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "One pair",
+            "rule": "pair:any",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 3d 4c 5d 6h",
+              "hold": "3c 3d"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to an outside straight",
+            "rule": "straight:4:out",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 8d 9h Tc Js",
+              "hold": "8d 9h Tc Js"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Three to a straight flush with at most one gap, 4 or higher",
+            "rule": "sf:3:g<=1:lo>=4",
+            "deuces": 0,
+            "example": {
+              "hand": "5c 6c 8c Td Jh",
+              "hold": "5c 6c 8c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Any other three to a straight flush",
+            "rule": "sf:3",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4c 5c 9d Th",
+              "hold": "3c 4c 5c"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Four to an inside straight",
+            "rule": "straight:4:in",
+            "deuces": 0,
+            "example": {
+              "hand": "6c 7d 8h Ts Jc",
+              "hold": "7d 8h Ts Jc"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Suited J-10, Q-J or Q-10",
+            "rule": "royal:2:hi<=Q",
+            "deuces": 0,
+            "example": {
+              "hand": "4c 5d 6h Ts Js",
+              "hold": "Ts Js"
+            }
+          },
+          {
+            "group": "No deuces",
+            "text": "Otherwise discard everything — high cards have no value",
+            "rule": "discard",
+            "deuces": 0,
+            "example": {
+              "hand": "3c 4d 5c Kd Ah",
+              "hold": ""
+            }
+          }
+        ]
       }
     }
   ],

@@ -4,8 +4,8 @@ import { D, J, evalDeuces, evalJacks } from '../src/engine/evaluate';
 import { isOptimalHold, solveHand } from '../src/engine/solver';
 import { describeHold } from '../src/engine/describe';
 import { BASE_GAMES } from '../src/data';
-import { compileCard } from '../src/strategy/card';
-import { knownConfigs } from '../src/games/paytable';
+import { compileCard, lineApplies } from '../src/strategy/card';
+import { knownConfigs, ownStrategy } from '../src/games/paytable';
 
 const ev = (fn: typeof evalJacks, text: string) => { const h = parseHand(text); return fn(h[0], h[1], h[2], h[3], h[4]); };
 
@@ -40,12 +40,13 @@ describe('hand evaluators', () => {
 
 describe('strategy card examples', () => {
   for (const game of BASE_GAMES) {
-    for (const config of knownConfigs(game).filter((c) => c.baseId === game.target.id)) {
-      // The benchmark table at max coins, and at short coin where the game has its own short-coin card.
-      if (config.short && !game.shortCoin.strategy) continue;
-      const lines = (config.short ? game.shortCoin.strategy! : game.strategy).lines;
+    for (const config of knownConfigs(game)) {
+      // Every card is checked on the table it was written for.
+      const lines = ownStrategy(game, config)?.lines;
+      if (!lines) continue;
       const card = compileCard(game.rules, lines, config.pays);
       lines.forEach((line, index) => {
+        if (!lineApplies(line, config.pays)) return;
         it(`${game.name} ${config.label}: ${line.text} (${line.example.hand})`, () => {
           const hand = parseHand(line.example.hand).sort((x, y) => x - y);
           const held = holdMask(hand, line.example.hold ? parseHand(line.example.hold) : []);

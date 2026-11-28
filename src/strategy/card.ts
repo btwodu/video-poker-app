@@ -185,10 +185,11 @@ function compile(rule: string, rules: GameRules): Compiled {
     }
     case 'twopair':
       return (c) => {
-        if (c.code !== J.TWO_PAIR || rules.family !== 'jacks') return -1;
+        // Exactly two natural pairs and no wild card.
+        if (c.deuces) return -1;
         let mask = 0;
         for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (i !== j && c.rank[i] === c.rank[j]) mask |= 1 << i;
-        return mask;
+        return SIZE_MASKS[4].includes(mask) && !c.distinct[mask] && c.nn[mask] === 4 && c.bits[mask] !== (c.bits[mask] & -c.bits[mask]) ? mask : -1;
       };
     case 'pair': {
       const minHigh = rules.minHighPair === 'K' ? 11 : 9;

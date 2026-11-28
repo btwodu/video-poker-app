@@ -56,7 +56,13 @@ export interface BaseGame {
   rows: { key: string; label: string }[];
   keyRows: string[];
   target: { id: string; label: string; pays: Pays; rtp: number; variance: number; short: ShortCoinNumbers; sources: string[]; volatility: string; volatilityNote: string };
-  variants: { id: string; label: string; diff: Pays; rtp: number; variance: number; cardRtp: number; short: ShortCoinNumbers; sources: string[] }[];
+  variants: {
+    id: string; label: string; diff: Pays; rtp: number; variance: number; cardRtp: number;
+    short: ShortCoinNumbers; sources: string[];
+    /** This paytable's own cards, where the benchmark cards do not fit it. */
+    strategy?: Strategy;
+    shortStrategy?: Strategy;
+  }[];
   /** Play at fewer than max coins: the royal's per-coin pay, and a strategy card for it where one exists. */
   shortCoin: { royal: number; strategy?: Strategy };
   tileNote: string;

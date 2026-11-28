@@ -4,7 +4,7 @@
  *
  *   npx tsx scripts/card-audit.ts <game-id>           report cost and the costliest disagreements
  *   npx tsx scripts/card-audit.ts <game-id> --write   also fill in missing examples
- *   add config=<variant-id> to audit against a lesser paytable (report only)
+ *   add config=<variant-id> to audit a lesser paytable (its own card if it has one)
  *   add "short" as a last argument to audit the short-coin card (royal at its 1-4 coin pay)
  * Afterwards run scripts/measure-configs.ts to refresh the stored returns.
  */
@@ -20,11 +20,13 @@ const flag = args.includes('--write') ? '--write' : '';
 const short = args.includes('short');
 const file = new URL(`../src/data/video-poker/${id}.json`, import.meta.url);
 const game = JSON.parse(readFileSync(file, 'utf8'));
-const strategy = short ? game.shortCoin.strategy : game.strategy;
-// Optional config=<variant-id> audits the card against a lesser paytable instead of the benchmark.
+// Optional config=<variant-id> audits a lesser paytable: its own card if it has one, else the benchmark card.
 const variantId = args.find((a) => a.startsWith('config='))?.slice(7);
 const variant = variantId ? game.variants.find((v: { id: string }) => v.id === variantId) : null;
 if (variantId && !variant) throw new Error(`Unknown variant ${variantId}`);
+const own = variant ? (short ? variant.shortStrategy : variant.strategy) : undefined;
+const strategy = own ?? (short ? game.shortCoin.strategy : game.strategy);
+if (variant && !own) console.log('(no card of its own: auditing the benchmark card against this table)');
 const basePays = { ...game.target.pays, ...(variant?.diff ?? {}) };
 const pays = short ? { ...basePays, royal: game.shortCoin.royal } : basePays;
 const lines = strategy.lines as { text: string; rule: string; deuces?: number; minPay?: Record<string, number>; example?: { hand: string; hold: string } }[];
@@ -68,7 +70,8 @@ lines.forEach((l, i) => { if (used[i] === 0 && lineApplies(l, pays)) console.log
 [...groups.entries()].sort((a, b) => b[1].cost - a[1].cost).slice(0, Number(process.env.TOP ?? 14)).forEach(([key, g]) =>
   console.log(`  ${pct(g.cost)} x${g.count}  ${key}\n      e.g. ${g.hand}: card ${g.card}, best ${g.best} (-${g.worst.toFixed(4)})`));
 
-if (flag === '--write') {
+if (flag === '--write' && variant && !own) console.log('not written: this table has no card of its own');
+else if (flag === '--write') {
   lines.forEach((l, i) => {
     let ok = false;
     if (l.example) {

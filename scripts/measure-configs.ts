@@ -30,10 +30,10 @@ for (const name of readdirSync(dir)) {
 
   for (const config of [game.target, ...game.variants]) {
     const pays = { ...game.target.pays, ...(config.diff ?? {}) };
-    const max = measure(pays, game.strategy.lines);
+    const max = measure(pays, (config.strategy ?? game.strategy).lines);
     config.rtp = max.rtp; config.variance = max.variance;
     if (config === game.target) game.strategy.cardRtp = max.cardRtp; else config.cardRtp = max.cardRtp;
-    config.short = measure({ ...pays, royal: game.shortCoin.royal }, shortLines);
+    config.short = measure({ ...pays, royal: game.shortCoin.royal }, (config.shortStrategy ?? { lines: shortLines }).lines);
     console.log(`${config.id}: ${(max.rtp * 100).toFixed(4)}% (card ${(max.cardRtp * 100).toFixed(4)}%)  short coin ${(config.short.rtp * 100).toFixed(4)}% (card ${(config.short.cardRtp * 100).toFixed(4)}%)`);
   }
   writeFileSync(file, JSON.stringify(game, null, 2) + '\n');

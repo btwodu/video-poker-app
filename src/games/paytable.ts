@@ -24,9 +24,20 @@ export function knownConfigs(game: BaseGame): PaytableConfig[] {
   return [...max, ...short];
 }
 
-/** The strategy card that goes with a configuration, limited to the lines that apply to its paytable. */
+/** The card written specifically for a configuration, if there is one. */
+export function ownStrategy(game: BaseGame, config: PaytableConfig): Strategy | undefined {
+  if (config.baseId === game.target.id) return config.short ? game.shortCoin.strategy : game.strategy;
+  const variant = game.variants.find((v) => v.id === config.baseId);
+  return config.short ? variant?.shortStrategy : variant?.strategy;
+}
+
+/**
+ * The strategy card that goes with a configuration: its own if it has one, else
+ * the benchmark table's card for the same bet size. Limited to the lines that
+ * apply to its paytable.
+ */
 export function strategyFor(game: BaseGame, config: PaytableConfig): Strategy {
-  const strategy = (config.short && game.shortCoin.strategy) || game.strategy;
+  const strategy = ownStrategy(game, config) ?? (config.short ? game.shortCoin.strategy : undefined) ?? game.strategy;
   return { ...strategy, lines: strategy.lines.filter((line) => lineApplies(line, config.pays)) };
 }
 
