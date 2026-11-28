@@ -35,6 +35,7 @@ export function Section({ title, children, felt = false }: { title: string; chil
 
 const STRENGTH: Record<string, string> = {
   computed: 'Computed in-app',
+  published: 'Published (page checked)',
   'published-extract': 'Published (search extract)',
 };
 

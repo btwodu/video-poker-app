@@ -174,9 +174,37 @@ describe('Bonus Streak threshold logic', () => {
   it('an unlisted configuration has no rule, whatever the state', () => {
     expect(evaluateState(null, { next1: 99, next2: 99, next3: 99 }).verdict).toBe('no-rule');
   });
-  it('plain Ultimate X has no sourced rule', () => {
-    const ux = findGame('ultimate-x') as FeatureGame;
-    expect(ux.state!.configs).toHaveLength(0);
+  it('3-play Double Double Bonus 6/5 uses the published 7 / 10 thresholds', () => {
+    const three = cfg('ddb-65-3play');
+    expect(evaluateState(three, { next1: 7 }).verdict).toBe('play');
+    expect(evaluateState(three, { next1: 6, next2: 10 })).toMatchObject({ verdict: 'play', deals: 2 });
+    expect(evaluateState(three, { next1: 6, next2: 9 }).verdict).toBe('pass');
+  });
+  it('the 10-play Deuces thresholds are labelled with the pay table the source assumed', () => {
+    expect(cfg('dw-10play').label).toContain('25/16/13/4/3/2/2');
+    expect(cfg('dw-5play').label).toContain('25/15/10/4/3/2/2');
+  });
+});
+
+describe('plain Ultimate X', () => {
+  const ux = findGame('ultimate-x') as FeatureGame;
+  const play = (hands: number) => ux.state!.configs.find((c) => c.hands === hands)!;
+  it('qualifies as soon as any line shows a multiplier above 1', () => {
+    expect(evaluateState(play(10), { next1: 10 }).verdict).toBe('pass'); // ten lines at 1x: nothing left behind
+    expect(evaluateState(play(10), { next1: 11 })).toMatchObject({ verdict: 'play', deals: 1 });
+    expect(evaluateState(play(3), { next1: 4 }).verdict).toBe('play');
+    expect(evaluateState(play(5), { next1: 5 }).verdict).toBe('pass');
+  });
+  it('tells the player to bet five coins, not the ten-coin feature bet, and leave', () => {
+    for (const c of ux.state!.configs) {
+      expect(c.exit).toMatch(/one deal at five coins per line/);
+      expect(c.exit).toMatch(/then leave/);
+    }
+  });
+  it('rises under the state goal now that the rule is published', () => {
+    expect(targetPreference(ux, 'state').level).toBe('preferred');
+  });
+  it('an unlisted hand count still has no rule', () => {
     expect(evaluateState(null, { next1: 40 }).verdict).toBe('no-rule');
   });
 });
@@ -200,6 +228,14 @@ describe('source discipline', () => {
   });
   it('every state threshold config cites a known source', () => {
     for (const game of FEATURE_GAMES) for (const c of game.state?.configs ?? []) check(c.sources, c.id);
+  });
+  it('every published source was read on the live page, with a date', () => {
+    for (const [id, source] of Object.entries(SOURCES)) {
+      if (id === 'solver') continue;
+      expect(source.strength, id).toBe('published');
+      expect(source.lastVerified, id).toBe('2026-11-28');
+      expect(source.url, id).toMatch(/^https:\/\/wizardofodds\.com\//);
+    }
   });
   it('feature facts only cite known sources', () => {
     for (const game of FEATURE_GAMES) for (const f of game.facts) for (const id of f.sources) expect(SOURCES[id]).toBeDefined();

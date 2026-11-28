@@ -15,8 +15,8 @@ It does not predict outcomes. Returns are long-run theoretical figures that assu
 |---|---|---|
 | Video poker, full support | Jacks or Better, Bonus Poker, Double Bonus, Deuces Wild, Triple Bonus | Paytable check, strategy card, exact trainer |
 | Reference | Super Times Pay, Ten Play | Facts with sources; Ten Play links to each base game's bet calculator |
-| Persistent state | Ultimate X Bonus Streak | Sourced entry thresholds for five configurations, exit rule |
-| Persistent state | Ultimate X | Accepts state, always answers NO RULE (no published threshold found) |
+| Persistent state | Ultimate X Bonus Streak | Published entry thresholds for six configurations, exit rule |
+| Persistent state | Ultimate X | Published rule: any abandoned multiplier is worth one hand at five coins per line |
 | Persistent-state slots | Buffalo Link, Scarab, Rich Little Piggies (Meal Ticket, Hog Wild) | Fixed → Current → Exit check with cited entry rules, carried over from the slot-strategy-app project |
 | Persistent-state slots | Buffalo Ascension, Cash Falls | Same flow; rules checked against the live Wizard of Odds pages on 2026-11-28 |
 
@@ -75,9 +75,10 @@ scripts/                offline check and icon generation
   2,598,960 deals by the card ("first line that fits") and require the result to be within 0.02% of
   perfect play. The measured return is stored as `strategy.cardRtp` and shown in the app. Each line also
   carries an example hand that must be decided by that line and agree with the solver.
-- **Bonus Streak thresholds, Super Times Pay figures and game rules** are published figures. They were
-  read from search-engine extracts of the cited pages, not from the pages themselves; `sources.json`
-  marks them `published-extract`. Re-check them against the live pages when you can.
+- **Bonus Streak thresholds, the Ultimate X vulturing rule, Super Times Pay figures, slot entry rules
+  and game rules** are published figures from Wizard of Odds. They were read on the live pages on
+  2026-11-28; `sources.json` marks them `published` with the date, and the slot configs quote the
+  wording. The Light & Wonder help files cited for Rich Little Piggies could not be re-checked.
 
 Rule: no citation, no recommendation. Unknown paytables get no return from the list, and unlisted
 state configurations get NO RULE.

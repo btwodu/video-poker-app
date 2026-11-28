@@ -88,14 +88,15 @@ describe('slot source discipline', () => {
       expect(g.ruleKeys.length, g.id).toBeGreaterThan(0);
       for (const key of g.ruleKeys) {
         expect(g.fixed[key], `${g.id}.${key}`).not.toBeNull();
-        expect(g.source[key], `${g.id}.${key}`).toMatch(/Wizard of Odds/);
+        expect(g.source[key], `${g.id}.${key}`).toMatch(/Wizard of Odds: ".*Checked on the live page 2026-11-28/);
       }
     }
   });
   it('slots rise under the state goal and pass under the others', () => {
     for (const g of SLOT_GAMES) {
-      // Cash Falls is graded one step lower: its source calls the rule a starting point with no promises.
-      expect(targetPreference(g, 'state').level).toBe(g.id === 'cash-falls' ? 'good' : 'preferred');
+      // One step lower where the source itself hedges: Cash Falls ("no promises") and Piggies (divided player opinion).
+      const hedged = ['cash-falls', 'piggies-meal-ticket', 'piggies-hog-wild'].includes(g.id);
+      expect(targetPreference(g, 'state').level).toBe(hedged ? 'good' : 'preferred');
       expect(targetPreference(g, 'preserve').level).toBe('pass');
     }
   });

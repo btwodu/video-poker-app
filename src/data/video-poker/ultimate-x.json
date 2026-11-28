@@ -3,27 +3,143 @@
   "kind": "feature",
   "name": "Ultimate X",
   "tileHeadline": "State opportunity",
-  "tileNote": "No sourced entry rule yet",
+  "tileNote": "Any abandoned multiplier",
   "summary": "Multi-hand video poker where a winning hand leaves a multiplier on the same line for the next deal. Multipliers left by a previous player are visible on screen.",
   "facts": [
-    { "label": "Feature bet", "value": "10 coins per hand turns the feature on", "sources": ["woo-ultimate-x"] },
-    { "label": "Persistent state", "value": "A paying hand earns a multiplier for the next hand in the same position", "sources": ["woo-ultimate-x"] },
-    { "label": "Entry threshold", "value": "No published threshold table found. Forum rules of thumb exist but are not used here.", "sources": [] }
+    {
+      "label": "Feature bet",
+      "value": "10 coins per hand turns the feature on",
+      "sources": [
+        "woo-ultimate-x"
+      ]
+    },
+    {
+      "label": "Persistent state",
+      "value": "A paying hand earns a multiplier for the next hand in the same position",
+      "sources": [
+        "woo-ultimate-x"
+      ]
+    },
+    {
+      "label": "Using a multiplier",
+      "value": "You do not have to pay for the feature to use a multiplier that is already there",
+      "sources": [
+        "woo-ultimate-x"
+      ]
+    },
+    {
+      "label": "Entry rule",
+      "value": "If a game is abandoned with multipliers, play one hand at five coins per line, then leave",
+      "sources": [
+        "woo-ultimate-x"
+      ]
+    },
+    {
+      "label": "Your own play",
+      "value": "Never leave multipliers behind: wait for a losing hand on all lines, or bet five credits per line on your last hand",
+      "sources": [
+        "woo-ultimate-x"
+      ]
+    },
+    {
+      "label": "Edge",
+      "value": "The source calls it a huge advantage but gives no figure. Exact edge unknown.",
+      "sources": [
+        "woo-ultimate-x"
+      ]
+    }
   ],
-  "wager": { "coinsPerHand": 10, "coinsNote": "10 coins per hand with the feature on", "handOptions": [3, 5, 10], "defaultHands": 10 },
+  "wager": {
+    "coinsPerHand": 10,
+    "coinsNote": "10 coins per hand with the feature on",
+    "handOptions": [
+      3,
+      5,
+      10
+    ],
+    "defaultHands": 10
+  },
   "preference": {
-    "preserve": { "level": "pass", "reason": "Double bet per hand and large swings" },
-    "return": { "level": "unknown", "reason": "Return depends on the base paytable; not in the rulebook" },
-    "state": { "level": "unknown", "reason": "Visible state, but no sourced entry rule yet" },
-    "rewards": { "level": "situational", "reason": "Double coin-in per hand — check total wager" },
-    "practice": { "level": "pass", "reason": "No trainer for the multiplier strategy" }
+    "preserve": {
+      "level": "pass",
+      "reason": "Double bet per hand and large swings"
+    },
+    "return": {
+      "level": "unknown",
+      "reason": "Return depends on the base paytable; not in the rulebook"
+    },
+    "state": {
+      "level": "preferred",
+      "reason": "Published: any abandoned multiplier is worth one hand at five coins"
+    },
+    "rewards": {
+      "level": "situational",
+      "reason": "Double coin-in per hand — check total wager"
+    },
+    "practice": {
+      "level": "pass",
+      "reason": "No trainer for the multiplier strategy"
+    }
   },
   "state": {
-    "fixedPrompt": "Which machine is this?",
+    "fixedPrompt": "How many hands does this machine play?",
     "inputs": [
-      { "key": "next1", "label": "Next hand — total of all multipliers showing", "help": "Add the multiplier on every line. A line with no multiplier counts as 1." }
+      {
+        "key": "next1",
+        "label": "Total of all multipliers showing",
+        "help": "Add the multiplier on every line. A line with no multiplier counts as 1."
+      }
     ],
-    "configs": [],
-    "noRuleText": "No sourced entry rule exists for any Ultimate X configuration yet, so the app cannot say whether this state justifies playing."
+    "configs": [
+      {
+        "id": "ux-3play",
+        "label": "3-play · any game",
+        "hands": 3,
+        "rules": [
+          {
+            "input": "next1",
+            "gte": 4,
+            "deals": 1
+          }
+        ],
+        "exit": "Play one deal at five coins per line — the multipliers still apply without paying for the feature — then leave. Do not bet ten coins: that buys new multipliers at the full feature price.",
+        "sources": [
+          "woo-ultimate-x"
+        ]
+      },
+      {
+        "id": "ux-5play",
+        "label": "5-play · any game",
+        "hands": 5,
+        "rules": [
+          {
+            "input": "next1",
+            "gte": 6,
+            "deals": 1
+          }
+        ],
+        "exit": "Play one deal at five coins per line — the multipliers still apply without paying for the feature — then leave. Do not bet ten coins: that buys new multipliers at the full feature price.",
+        "sources": [
+          "woo-ultimate-x"
+        ]
+      },
+      {
+        "id": "ux-10play",
+        "label": "10-play · any game",
+        "hands": 10,
+        "rules": [
+          {
+            "input": "next1",
+            "gte": 11,
+            "deals": 1
+          }
+        ],
+        "exit": "Play one deal at five coins per line — the multipliers still apply without paying for the feature — then leave. Do not bet ten coins: that buys new multipliers at the full feature price.",
+        "sources": [
+          "woo-ultimate-x"
+        ]
+      }
+    ],
+    "noRuleText": "The published advice covers 3-, 5- and 10-play Ultimate X. For another hand count, the same idea applies only if a line shows a multiplier above 1; the app does not evaluate it."
   }
 }

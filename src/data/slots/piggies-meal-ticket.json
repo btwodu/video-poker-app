@@ -21,16 +21,16 @@
   },
   "source": {
     "state_per_bet": "Light & Wonder help file: accumulation of enhancements changes with bet option. https://cms.rationalcdn.com/v3/assets/blteecf9626d9a38b03/blt9ba0e1cd1ea7cfa5/660e637f071375d13ec43ad6/Rich_Little_Piggies_Meal_Ticket_EN.pdf",
-    "blue_reset": "Light & Wonder help file: Blue resets to 9 after a Blue-triggered feature.",
-    "blue_max": "Light & Wonder help file: Blue meter maximum is 100 free spins.",
-    "blue_entry": "Wizard of Odds: published advice is to play at 18+ Blue free spins. https://wizardofodds.com/games/slots/rich-little-piggies/",
-    "blue_conservative_reference": "Wizard of Odds reports some advantage players prefer about 25; stored as context only, not the active Phase 3 rule.",
-    "yellow_low_pair_entry_multiple": "No sourced numeric Yellow entry threshold accepted yet; tracking only.",
-    "red_entry": "No sourced numeric Red entry threshold accepted yet; tracking only.",
+    "blue_reset": "Wizard of Odds: \"The number of free spins in the Blue bonus resets to 9 and has a maximum of 100.\" (Checked on the live page 2026-11-28.)",
+    "blue_max": "Wizard of Odds: \"The number of free spins in the Blue bonus resets to 9 and has a maximum of 100.\" (Checked on the live page 2026-11-28.)",
+    "blue_entry": "Wizard of Odds: \"Play if the Blue piggy bank has at least 18 free spins. Some advantage players have said that is not enough and the right number is more like 25.\" The advice is \"based on the collective opinion of such players\", who disagree sharply about this game. https://wizardofodds.com/games/slots/rich-little-piggies/ (Checked on the live page 2026-11-28.)",
+    "blue_conservative_reference": "Wizard of Odds: \"the right number is more like 25. The right entry point number is probably in that range somewhere.\" Context only. (Checked on the live page 2026-11-28.)",
+    "yellow_low_pair_entry_multiple": "No sourced numeric Yellow entry threshold. Wizard of Odds: \"Advanced players might consider the Yellow and Red in borderline cases.\" (Checked on the live page 2026-11-28.)",
+    "red_entry": "No sourced numeric Red entry threshold. Wizard of Odds: \"Advanced players might consider the Yellow and Red in borderline cases.\" (Checked on the live page 2026-11-28.)",
     "red_display": "Light & Wonder help file: active symbols are removed in order TEN, JACK, QUEEN, KING, ACE, GOLD BARS; after Red resolves TEN is the only symbol marked X.",
     "manual_bet": "Floor input only: enter the exact total wager shown on the cabinet so jackpot dollars can be normalized to bet multiples."
   },
-  "origin": "Carried over from the slot-strategy-app project (Phase 4). The citations are that project's; they were not re-checked in this build.",
+  "origin": "Carried over from the slot-strategy-app project. The Wizard of Odds citations were checked against the live page on 2026-11-28; the Light & Wonder help-file citations (Red behaviour, bet scope) could not be re-checked because those hosts are not reachable from the build environment.",
   "preference": {
     "preserve": {
       "level": "pass",
@@ -41,8 +41,8 @@
       "reason": "No published return; only the entry rule is sourced"
     },
     "state": {
-      "level": "preferred",
-      "reason": "Published play point for the Blue free-spin meter"
+      "level": "good",
+      "reason": "Published advice, but based on player opinion that is sharply divided"
     },
     "rewards": {
       "level": "pass",

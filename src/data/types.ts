@@ -12,8 +12,8 @@ export interface Source {
   title: string;
   citation: string;
   url: string | null;
-  /** computed = reproduced by this app; published-extract = seen in a search extract of the page. */
-  strength: 'computed' | 'published-extract';
+  /** computed = reproduced by this app; published = read on the live page; published-extract = seen only in a search extract. */
+  strength: 'computed' | 'published' | 'published-extract';
   lastVerified: string;
   notes: string;
 }
@@ -73,7 +73,11 @@ export interface BaseGame {
 }
 
 export interface StateRule { input: string; gte: number; deals: number }
-export interface StateConfig { id: string; label: string; hands: number; rules: StateRule[]; sources: string[] }
+export interface StateConfig {
+  id: string; label: string; hands: number; rules: StateRule[]; sources: string[];
+  /** Exit instruction for this configuration, when it differs from the default for the game. */
+  exit?: string;
+}
 
 export interface FeatureGame {
   id: string;

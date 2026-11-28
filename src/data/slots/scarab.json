@@ -20,15 +20,15 @@
     "manual_bet": true
   },
   "source": {
-    "cycle_length": "Wizard of Odds: game uses 10-spin cycles. https://wizardofodds.com/games/slots/scarab/",
+    "cycle_length": "Wizard of Odds: \"The game goes in 10-spin cycles.\" https://wizardofodds.com/games/slots/scarab/ (Checked on the live page 2026-11-28.)",
     "rows": "Three visible rows on the reviewed version; verify cabinet layout.",
-    "early_max_spin": "Wizard of Odds: after games 1–4, require two wild/gold positions in the first three reels.",
-    "early_min_gold": "Wizard of Odds: 2 in first three reels after games 1–4. https://wizardofodds.com/games/slots/scarab/",
-    "late_min_gold": "Wizard of Odds: 3 in first three reels after games 5–9. https://wizardofodds.com/games/slots/scarab/",
+    "early_max_spin": "Wizard of Odds: \"After game 1 to 4 — Two wilds in first three reels.\" (Checked on the live page 2026-11-28.)",
+    "early_min_gold": "Wizard of Odds: \"After game 1 to 4 — Two wilds in first three reels.\" https://wizardofodds.com/games/slots/scarab/ (Checked on the live page 2026-11-28.)",
+    "late_min_gold": "Wizard of Odds: \"After game 5 to 9 — Three wilds in first three reels.\" The author's simple strategy ignores reels 4 and 5. https://wizardofodds.com/games/slots/scarab/ (Checked on the live page 2026-11-28.)",
     "state_per_bet": "Unknown until verified on the installed cabinet.",
     "manual_bet": "Floor input only; wager does not alter the published Phase 3 Scarab entry rule."
   },
-  "origin": "Carried over from the slot-strategy-app project (Phase 4). The citations are that project's; they were not re-checked in this build.",
+  "origin": "Carried over from the slot-strategy-app project. The Wizard of Odds citations were checked against the live page on 2026-11-28; the row count and bet scope are floor notes to verify on the cabinet.",
   "preference": {
     "preserve": {
       "level": "pass",

@@ -130,7 +130,7 @@ function StateCheck({ game }: { game: FeatureGame }) {
         <Section title="3 · Exit">
           <div className="verdict verdict-neutral">
             <strong>STOP AFTER {decision.deals} DEAL{decision.deals > 1 ? 'S' : ''}</strong>
-            <span>{exitText(decision.deals)}</span>
+            <span>{config?.exit ?? exitText(decision.deals)}</span>
           </div>
           <p className="muted small">
             Multipliers you earn yourself while playing are new state: re-check them against the same rule, and

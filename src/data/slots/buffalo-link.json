@@ -18,15 +18,15 @@
     "state_per_bet": true
   },
   "source": {
-    "terminal": "Wizard of Odds: Free Feature must occur before the Buffalo counter reaches 1,800. https://wizardofodds.com/games/slots/buffalo-link/",
-    "reset": "Wizard of Odds: Buffalo counter resets to 100. https://wizardofodds.com/games/slots/buffalo-link/",
-    "entry": "Wizard of Odds: published advice is 1,300–1,450; if one number is required, 1,375. Phase 3 uses 1,375. https://wizardofodds.com/games/slots/buffalo-link/",
+    "terminal": "Wizard of Odds: \"A free feature MUST be won before the counter reaches 1,800.\" https://wizardofodds.com/games/slots/buffalo-link/ (Checked on the live page 2026-11-28.)",
+    "reset": "Wizard of Odds: \"The counter starts at 100.\" https://wizardofodds.com/games/slots/buffalo-link/ (Checked on the live page 2026-11-28.)",
+    "entry": "Wizard of Odds: \"My advice is to play only if the number of buffalo in the meter is at least 1,300 to 1,450. The greater the bet required, the fewer the buffalo you need. If you must have just a single number, then I would go with 1,375.\" https://wizardofodds.com/games/slots/buffalo-link/ (Checked on the live page 2026-11-28.)",
     "published_range_low": "Wizard of Odds published play-point range, lower end.",
     "published_range_high": "Wizard of Odds published play-point range, upper end.",
-    "state_per_bet": "Wizard of Odds: separate Buffalo counters are kept for each credit value and credits-bet combination (25 counters).",
+    "state_per_bet": "Wizard of Odds: \"A separate counter of buffalo heads is kept for all five credit values and credits bet, for a total of 25 counters.\" (Checked on the live page 2026-11-28.)",
     "manual_bet": "Floor input only; total dollar wager is logged but does not alter the Phase 3 1,375 rule."
   },
-  "origin": "Carried over from the slot-strategy-app project (Phase 4). The citations are that project's; they were not re-checked in this build.",
+  "origin": "Carried over from the slot-strategy-app project. The Wizard of Odds citations were checked against the live page on 2026-11-28; every sourced value on this game comes from that page.",
   "preference": {
     "preserve": {
       "level": "pass",
