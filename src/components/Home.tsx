@@ -1,4 +1,4 @@
-import { BASE_GAMES, FEATURE_GAMES, GOALS } from '../data';
+import { BASE_GAMES, FEATURE_GAMES, GOALS, SLOT_GAMES } from '../data';
 import type { Game, GoalId, Level } from '../data/types';
 import { formatRtp, matchPaytable } from '../games/paytable';
 import { ADVICE, actualPreference, targetPreference } from '../games/preference';
@@ -63,8 +63,10 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
 
         <h2 className="section-title">Persistent State</h2>
         <div className="tiles">{byPreference(stateGames).map((g) => <Tile key={g.id} game={g} goal={goal} />)}</div>
+        <h2 className="section-title">Persistent-State Slots</h2>
+        <div className="tiles">{byPreference(SLOT_GAMES).map((g) => <Tile key={g.id} game={g} goal={goal} />)}</div>
         <p className="muted small pad">
-          Slot machines appear here only once their entry condition has a citation. None are in the rulebook yet.
+          A slot appears here only when its entry condition has a citation.
         </p>
 
         <nav className="footer-nav">

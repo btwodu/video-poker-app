@@ -5,6 +5,7 @@ import { loadGoal, saveGoal } from './storage/store';
 import { Home } from './components/Home';
 import { BaseGameDetail } from './components/BaseGameDetail';
 import { FeatureDetail } from './components/FeatureDetail';
+import { SlotDetail } from './components/SlotDetail';
 import { Trainer } from './components/Trainer';
 import { ObservationLog } from './components/ObservationLog';
 import { SourcesPage } from './components/Sources';
@@ -26,9 +27,9 @@ export function App() {
   const game = id ? findGame(id) : undefined;
 
   if (page === 'game' && game) {
-    return game.kind === 'base'
-      ? <BaseGameDetail key={game.id} game={game} goal={goal} />
-      : <FeatureDetail key={game.id} game={game} goal={goal} />;
+    if (game.kind === 'base') return <BaseGameDetail key={game.id} game={game} goal={goal} />;
+    if (game.kind === 'slot') return <SlotDetail key={game.id} game={game} goal={goal} />;
+    return <FeatureDetail key={game.id} game={game} goal={goal} />;
   }
   if (page === 'train' && game?.kind === 'base') return <Trainer key={game.id} game={game} />;
   if (page === 'log') return <ObservationLog />;

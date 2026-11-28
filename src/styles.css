@@ -203,3 +203,15 @@ select, .field input {
 .advice-text.advice-situational { color: #8a6a1e; }
 .advice-text.advice-pass { color: #a3382a; }
 .advice-text.advice-unknown { color: #3c5f86; }
+
+.plain { list-style: none; margin: 0 0 8px; padding: 0; }
+.plain li { padding: 5px 0; border-bottom: 1px solid var(--rule); }
+.plain.small li { font-size: 13px; word-break: break-word; }
+.slot-field { padding: 4px 0 8px; border-bottom: 1px solid var(--rule); }
+.currency { display: flex; align-items: center; gap: 6px; flex: none; }
+.currency input { width: 130px; height: 44px; padding: 0 10px; text-align: right; border-radius: 6px; border: 1px solid var(--rule); background: var(--field); color: var(--ink); font: 700 18px var(--serif); }
+.slider-fine { display: flex; flex-direction: column; gap: 8px; }
+.slider-fine input[type='range'] { width: 100%; height: 44px; accent-color: #174f3b; }
+.slider-fine .stepper { justify-content: center; }
+.slider-fine .stepper input { width: 96px; }
+.notice { padding: 10px 12px; border-radius: 6px; background: #ebe3cc; font-size: 14px; }

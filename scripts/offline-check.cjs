@@ -26,9 +26,9 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 9);
+    assert.equal(await page.locator('.tile').count(), 13);
     await shot('home');
-    step('home shows 9 game tiles');
+    step('home shows 13 game tiles');
 
     const badgeOf = (name) => page.locator('.tile', { hasText: name }).first().locator('.badge-label').innerText();
     assert.match(await badgeOf('Jacks or Better'), /PREFERRED/);
@@ -112,6 +112,37 @@ const shots = process.argv[2];
     assert.match(await page.locator('.verdict').first().innerText(), /NO RULE/);
     await shot('ultimate-x');
     step('persistent state: qualifies with exit, and NO RULE when unsourced');
+
+    await page.goto(URL + '#/game/buffalo-link');
+    await page.getByLabel('Buffalo collected', { exact: true }).fill('1374');
+    await page.getByRole('button', { name: 'Evaluate' }).click();
+    assert.match(await page.locator('.verdict').innerText(), /PASS[\s\S]*1374 is below 1375/);
+    await page.getByRole('button', { name: 'Increase Buffalo collected' }).click();
+    await page.getByRole('button', { name: 'Evaluate' }).click();
+    assert.match(await page.locator('.verdict-play').innerText(), /QUALIFIES[\s\S]*1375/);
+    assert.match(await page.locator('.card', { hasText: '3 · Exit' }).innerText(), /PLAY UNTIL FREE FEATURE TRIGGERS/);
+    await shot('buffalo-link');
+    await page.getByRole('button', { name: 'Feature hit' }).click();
+    await page.getByLabel('Buffalo collected', { exact: true }).fill('100');
+    await page.getByRole('button', { name: 'Evaluate' }).click();
+    assert.match(await page.locator('.card', { hasText: '3 · Exit' }).innerText(), /EXIT[\s\S]*thesis is over/);
+    await page.goto(URL + '#/game/piggies-hog-wild');
+    await page.getByLabel('Bet per spin').fill('3');
+    await page.getByLabel('Blue free spins', { exact: true }).fill('18');
+    await page.getByLabel('Mini').fill('120');
+    await page.getByLabel('Minor').fill('180');
+    assert.match(await page.locator('.card', { hasText: '2 · Current' }).innerText(), /Mini \+ Minor: \$300\.00 = 100\.0× bet/);
+    await page.getByRole('group', { name: 'Red wilds' }).getByRole('button', { name: '60', exact: true }).click();
+    await page.getByRole('button', { name: 'Evaluate' }).click();
+    assert.match(await page.locator('.verdict-play').innerText(), /QUALIFIES[\s\S]*Blue 18 free spins/);
+    await shot('piggies-hog-wild');
+    await page.goto(URL + '#/game/scarab');
+    await page.getByRole('group', { name: 'Game shown (last completed)' }).getByRole('button', { name: '4', exact: true }).click();
+    await page.getByRole('group', { name: 'Gold on reel 1' }).getByRole('button', { name: '1', exact: true }).click();
+    await page.getByRole('group', { name: 'Gold on reel 2' }).getByRole('button', { name: '1', exact: true }).click();
+    await page.getByRole('button', { name: 'Evaluate' }).click();
+    assert.match(await page.locator('.verdict-play').innerText(), /QUALIFIES[\s\S]*2 gold/);
+    step('slots: Buffalo Link, Piggies and Scarab evaluate, with exit flow');
 
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');

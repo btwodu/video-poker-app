@@ -1,4 +1,5 @@
 import type { GameRules } from '../engine/evaluate';
+import type { SlotConfig } from '../slots/types';
 
 export type GoalId = 'preserve' | 'return' | 'state' | 'rewards' | 'practice';
 export type Level = 'preferred' | 'good' | 'situational' | 'pass' | 'unknown';
@@ -99,4 +100,4 @@ export interface FeatureGame {
   };
 }
 
-export type Game = BaseGame | FeatureGame;
+export type Game = BaseGame | FeatureGame | SlotConfig;

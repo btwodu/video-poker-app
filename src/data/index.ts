@@ -9,12 +9,14 @@ import tenPlay from './video-poker/ten-play.json';
 import ultimateX from './video-poker/ultimate-x.json';
 import bonusStreak from './video-poker/ultimate-x-bonus-streak.json';
 import sourcesJson from './sources.json';
+import { SLOT_GAMES } from '../slots/registry';
 import preferenceRules from './preference-rules.json';
 import type { BaseGame, FeatureGame, Game, GoalId, Level, Source } from './types';
 
 export const BASE_GAMES = [jacks, bonus, doubleBonus, tripleBonus, deuces] as unknown as BaseGame[];
 export const FEATURE_GAMES = [superTimesPay, tenPlay, ultimateX, bonusStreak] as unknown as FeatureGame[];
-export const GAMES: Game[] = [...BASE_GAMES, ...FEATURE_GAMES];
+export { SLOT_GAMES };
+export const GAMES: Game[] = [...BASE_GAMES, ...FEATURE_GAMES, ...SLOT_GAMES];
 
 export const SOURCES = sourcesJson as unknown as Record<string, Source>;
 export const GOALS = preferenceRules.goals as { id: GoalId; label: string; short: string }[];

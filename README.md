@@ -17,7 +17,7 @@ It does not predict outcomes. Returns are long-run theoretical figures that assu
 | Reference | Super Times Pay, Ten Play | Facts with sources; Ten Play links to each base game's bet calculator |
 | Persistent state | Ultimate X Bonus Streak | Sourced entry thresholds for five configurations, exit rule |
 | Persistent state | Ultimate X | Accepts state, always answers NO RULE (no published threshold found) |
-| Slots | none | Not in this pass; a slot is added only when its entry rule has a citation |
+| Persistent-state slots | Buffalo Link, Scarab, Rich Little Piggies (Meal Ticket, Hog Wild) | Fixed → Current → Exit check with cited entry rules, carried over from the slot-strategy-app project |
 
 ## Development
 
@@ -141,9 +141,12 @@ For another Ultimate X style configuration, add an entry under `state.configs` i
 `deals` is how many deals consume the state that qualified. Add the citation to `sources.json`. The tests
 fail if a configuration has no source.
 
-For a slot machine, write a small game-specific module and screen rather than stretching this format.
-Use tap buttons for small ranges, a stepper or slider for large counters, and dollar entry for
-jackpots, and keep the same three steps: Fixed, Play condition, Exit.
+For a slot machine, add a config in `src/data/slots/` and a small module in `src/slots/` (inputs, fixed
+panel, evaluate, exit events), then register both in `src/slots/registry.ts`. Every key listed in the
+config's `ruleKeys` must have a value in `fixed` and a citation in `source`; a `null` value means the
+rule is not sourced and the game answers NO RULE. Input controls are chosen from the range: buttons for
+12 or fewer values, a coarse slider with −/+ and typed entry for large counters, and dollar entry for
+jackpots (`widget: "currency"`).
 
 ## Local data
 

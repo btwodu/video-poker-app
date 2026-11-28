@@ -1,0 +1,60 @@
+{
+  "id": "piggies-hog-wild",
+  "kind": "slot",
+  "name": "Rich Little Piggies: Hog Wild",
+  "version": "Hog Wild",
+  "tileHeadline": "Play at 18+ Blue free spins",
+  "tileNote": "Yellow and Red tracked only",
+  "defaultBet": 0.75,
+  "ruleKeys": [
+    "blue_entry"
+  ],
+  "fixed": {
+    "manual_bet": true,
+    "state_per_bet": true,
+    "blue_reset": 9,
+    "blue_max": 100,
+    "blue_entry": 18,
+    "blue_conservative_reference": 25,
+    "yellow_low_pair_entry_multiple": null,
+    "red_reset": 15,
+    "red_max": 100,
+    "red_entry": null
+  },
+  "source": {
+    "state_per_bet": "Light & Wonder Hog Wild help file: Blue, Yellow, and Red enhancements are for the active bet option. https://dqxg5wi5d9wvb.cloudfront.net/html5/richlittlepiggieshogwild/help/en_GB.html",
+    "blue_reset": "Wizard of Odds / Light & Wonder rules: Blue resets to 9 after a Blue-triggered feature.",
+    "blue_max": "Light & Wonder help file: Blue meter maximum is 100 free spins.",
+    "blue_entry": "Wizard of Odds: published advice is to play at 18+ Blue free spins. https://wizardofodds.com/games/slots/rich-little-piggies/",
+    "blue_conservative_reference": "Wizard of Odds reports some advantage players prefer about 25; stored as context only, not the active Phase 3 rule.",
+    "yellow_low_pair_entry_multiple": "No sourced numeric Yellow entry threshold accepted yet; tracking only.",
+    "red_reset": "Light & Wonder Hog Wild help file: Red resets to 15 wilds after Red-triggered feature.",
+    "red_max": "Light & Wonder Hog Wild help file: Red can display a maximum of 100 wilds.",
+    "red_entry": "No sourced numeric Red entry threshold accepted yet; tracking only.",
+    "red_display": "Light & Wonder help file: Red adds 15 wilds; if at 75, the next increase may add 25 to reach 100.",
+    "manual_bet": "Floor input only: enter the exact total wager shown on the cabinet so jackpot dollars can be normalized to bet multiples."
+  },
+  "origin": "Carried over from the slot-strategy-app project (Phase 4). The citations are that project's; they were not re-checked in this build.",
+  "preference": {
+    "preserve": {
+      "level": "pass",
+      "reason": "Slot return is unknown unless the visible state qualifies"
+    },
+    "return": {
+      "level": "pass",
+      "reason": "No published return; only the entry rule is sourced"
+    },
+    "state": {
+      "level": "preferred",
+      "reason": "Published play point for the Blue free-spin meter"
+    },
+    "rewards": {
+      "level": "pass",
+      "reason": "Slot return is unknown unless the visible state qualifies"
+    },
+    "practice": {
+      "level": "pass",
+      "reason": "Nothing to train: the decision is the entry check"
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "id": "scarab",
+  "kind": "slot",
+  "name": "Scarab",
+  "tileHeadline": "Gold count on reels 1–3",
+  "tileNote": "10-spin cycle",
+  "defaultBet": 0.75,
+  "ruleKeys": [
+    "early_max_spin",
+    "early_min_gold",
+    "late_min_gold"
+  ],
+  "fixed": {
+    "cycle_length": 10,
+    "rows": 3,
+    "early_max_spin": 4,
+    "early_min_gold": 2,
+    "late_min_gold": 3,
+    "state_per_bet": null,
+    "manual_bet": true
+  },
+  "source": {
+    "cycle_length": "Wizard of Odds: game uses 10-spin cycles. https://wizardofodds.com/games/slots/scarab/",
+    "rows": "Three visible rows on the reviewed version; verify cabinet layout.",
+    "early_max_spin": "Wizard of Odds: after games 1–4, require two wild/gold positions in the first three reels.",
+    "early_min_gold": "Wizard of Odds: 2 in first three reels after games 1–4. https://wizardofodds.com/games/slots/scarab/",
+    "late_min_gold": "Wizard of Odds: 3 in first three reels after games 5–9. https://wizardofodds.com/games/slots/scarab/",
+    "state_per_bet": "Unknown until verified on the installed cabinet.",
+    "manual_bet": "Floor input only; wager does not alter the published Phase 3 Scarab entry rule."
+  },
+  "origin": "Carried over from the slot-strategy-app project (Phase 4). The citations are that project's; they were not re-checked in this build.",
+  "preference": {
+    "preserve": {
+      "level": "pass",
+      "reason": "Slot return is unknown unless the visible state qualifies"
+    },
+    "return": {
+      "level": "pass",
+      "reason": "No published return; only the entry rule is sourced"
+    },
+    "state": {
+      "level": "preferred",
+      "reason": "Published gold-count rule within the 10-spin cycle"
+    },
+    "rewards": {
+      "level": "pass",
+      "reason": "Slot return is unknown unless the visible state qualifies"
+    },
+    "practice": {
+      "level": "pass",
+      "reason": "Nothing to train: the decision is the entry check"
+    }
+  }
+}
