@@ -94,7 +94,8 @@ describe('slot source discipline', () => {
   });
   it('slots rise under the state goal and pass under the others', () => {
     for (const g of SLOT_GAMES) {
-      expect(targetPreference(g, 'state').level).toBe('preferred');
+      // Rules read from a search extract only are graded one step lower.
+      expect(targetPreference(g, 'state').level).toBe(/Search extract/.test(g.source[g.ruleKeys[0]]) ? 'good' : 'preferred');
       expect(targetPreference(g, 'preserve').level).toBe('pass');
     }
   });
@@ -192,5 +193,43 @@ describe('Confirm the cabinet', () => {
     const t = setParam({}, scarabGame, 'late_min_gold', 2, '');
     const config = applyTuning(applyIdentity(scarabGame, { scarab_state_scope: 'No' }), t);
     expect(config.fixed).toMatchObject({ state_per_bet: false, late_min_gold: 2 });
+  });
+});
+
+describe('Buffalo Ascension', () => {
+  it('qualifies at 3,136 ways and passes at 3,135', () => {
+    expect(evaluate('buffalo-ascension', { ways: 3136 })).toMatchObject({ status: 'QUALIFIES', playUntil: 'the ways count drops below 3,136' });
+    expect(evaluate('buffalo-ascension', { ways: 3135 }).status).toBe('PASS');
+  });
+  it('a Super Stampede answer lowers the play point to 2,688', () => {
+    const config = applyIdentity(game('buffalo-ascension'), { ascension_super_stampede: 'Yes' });
+    expect(slotModule(config).evaluate({ ways: 2688 }, config, 1).status).toBe('QUALIFIES');
+    expect(evaluate('buffalo-ascension', { ways: 2688 }).status).toBe('PASS');
+    const back = applyIdentity(game('buffalo-ascension'), { ascension_super_stampede: 'No' });
+    expect(back.fixed.entry_ways).toBe(3136);
+  });
+  it('after a reel reset, a lower count ends the thesis', () => {
+    expect(isExit(true, evaluate('buffalo-ascension', { ways: 1792 }))).toBe(true);
+  });
+});
+
+describe('Cash Falls', () => {
+  it('qualifies only when a reel is one coin short', () => {
+    expect(evaluate('cash-falls', { missing: 1 })).toMatchObject({ status: 'QUALIFIES', playUntil: 'that reel fills or its coins drop off' });
+    expect(evaluate('cash-falls', { missing: 2 }).status).toBe('PASS');
+    expect(evaluate('cash-falls', { missing: 4 }).status).toBe('PASS');
+  });
+  it('uses one-tap buttons for the small range', () => {
+    expect(slotModule(game('cash-falls')).inputs(game('cash-falls'))[0].choices).toHaveLength(4);
+  });
+});
+
+describe('titles added from research say how far the citation was checked', () => {
+  it('names the search extract in the rule source and in the origin note', () => {
+    for (const id of ['buffalo-ascension', 'cash-falls']) {
+      const g = game(id);
+      expect(g.source[g.ruleKeys[0]]).toMatch(/Wizard of Odds.*Search extract; page not opened/);
+      expect(g.origin).toMatch(/exit event is this app's definition/);
+    }
   });
 });

@@ -1,0 +1,77 @@
+{
+  "id": "cash-falls",
+  "kind": "slot",
+  "name": "Cash Falls",
+  "tileHeadline": "Any reel one coin short",
+  "tileNote": "Coins lock for 3 spins",
+  "defaultBet": 1,
+  "ruleKeys": [
+    "entry_max_missing"
+  ],
+  "fixed": {
+    "manual_bet": true,
+    "entry_max_missing": 1,
+    "coin_lock_spins": 3,
+    "state_per_bet": null
+  },
+  "source": {
+    "entry_max_missing": "Wizard of Odds: \"Play if any reel is one coin away from a cash fall.\" https://wizardofodds.com/games/slots/cash-falls/ (Search extract; page not opened.)",
+    "coin_lock_spins": "Game reviews: a coin locks for three spins and the count resets when a new coin lands on that reel. Not from the Wizard of Odds extract.",
+    "state_per_bet": "Not stated in the source. Verify on the cabinet.",
+    "manual_bet": "Floor input only; the wager does not alter the published rule."
+  },
+  "origin": "Added after a research pass on 2026-11-28. The rule was read from a search-engine extract of the cited Wizard of Odds page, not from the page itself; check the wording there before relying on it. The exit event is this app's definition, not a quote. The extract does not say which Cash Falls title was analysed; check that it applies to the version on the floor.",
+  "preference": {
+    "preserve": {
+      "level": "pass",
+      "reason": "Slot return is unknown unless the visible state qualifies"
+    },
+    "return": {
+      "level": "pass",
+      "reason": "No published return; only the entry rule is sourced"
+    },
+    "state": {
+      "level": "good",
+      "reason": "Published entry pattern, read from a search extract only"
+    },
+    "rewards": {
+      "level": "pass",
+      "reason": "Slot return is unknown unless the visible state qualifies"
+    },
+    "practice": {
+      "level": "pass",
+      "reason": "Nothing to train: the decision is the entry check"
+    }
+  },
+  "identify": [
+    {
+      "key": "cash_falls_state_scope",
+      "question": "Coins on the reels change when you change bet?",
+      "affects": "validity",
+      "options": [
+        {
+          "label": "Yes",
+          "sets": {
+            "state_per_bet": true
+          }
+        },
+        {
+          "label": "No",
+          "sets": {
+            "state_per_bet": false
+          }
+        }
+      ]
+    }
+  ],
+  "tunable": [
+    {
+      "key": "entry_max_missing",
+      "label": "Play when a reel is missing at most this many coins",
+      "min": 1,
+      "max": 3,
+      "step": 1,
+      "help": "Published rule is 1. The source says two missing on reel 3, 4 or 5 may be a good bet, without a firm rule."
+    }
+  ]
+}

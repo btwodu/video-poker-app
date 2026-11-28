@@ -26,9 +26,9 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 13);
+    assert.equal(await page.locator('.tile').count(), 15);
     await shot('home');
-    step('home shows 13 game tiles');
+    step('home shows 15 game tiles');
 
     const badgeOf = (name) => page.locator('.tile', { hasText: name }).first().locator('.badge-label').innerText();
     assert.match(await badgeOf('Jacks or Better'), /PREFERRED/);
@@ -196,6 +196,23 @@ const shots = process.argv[2];
     assert.ok(exported.log.some((e) => e.game === 'scarab' && e.identity.scarab_state_scope === 'No'));
     assert.ok(exported.log.some((e) => e.rules.version === 1 && e.rules.values.entry === 1450));
     step('slot evaluation log and JSON export');
+
+    await page.goto(URL + '#/game/buffalo-ascension');
+    await page.getByLabel('Ways to win shown', { exact: true }).fill('3136');
+    await page.getByRole('button', { name: 'Evaluate' }).click();
+    assert.match(await page.locator('.verdict-play').innerText(), /QUALIFIES[\s\S]*3136 ways/);
+    await page.getByRole('radiogroup', { name: /Super Stampede/ }).getByRole('radio', { name: 'Yes' }).click();
+    assert.match(await page.locator('.card', { hasText: '1 · Fixed' }).innerText(), /Entry: 2,688 ways/);
+    await shot('buffalo-ascension');
+    await page.goto(URL + '#/game/cash-falls');
+    await page.getByRole('group', { name: 'Fewest coins missing on any one reel' }).getByRole('button', { name: '2', exact: true }).click();
+    await page.getByRole('button', { name: 'Evaluate' }).click();
+    assert.match(await page.locator('.verdict-pass').innerText(), /PASS[\s\S]*2 coins short/);
+    await page.getByRole('group', { name: 'Fewest coins missing on any one reel' }).getByRole('button', { name: '1', exact: true }).click();
+    await page.getByRole('button', { name: 'Evaluate' }).click();
+    assert.match(await page.locator('.card', { hasText: '3 · Exit' }).innerText(), /PLAY UNTIL THAT REEL FILLS OR ITS COINS DROP OFF/);
+    await shot('cash-falls');
+    step('slots added from research: Buffalo Ascension and Cash Falls');
 
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');

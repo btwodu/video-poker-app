@@ -1,0 +1,101 @@
+{
+  "id": "buffalo-ascension",
+  "kind": "slot",
+  "name": "Buffalo Ascension",
+  "tileHeadline": "Play at 3,136+ ways",
+  "tileNote": "Ways shown on the bet buttons",
+  "defaultBet": 1,
+  "ruleKeys": [
+    "entry_ways"
+  ],
+  "fixed": {
+    "manual_bet": true,
+    "entry_ways": 3136,
+    "ways_min": 1024,
+    "ways_max": 5488,
+    "super_stampede_entry_ways": 2688,
+    "state_per_bet": null
+  },
+  "source": {
+    "entry_ways": "Wizard of Odds: play at 3,136 ways to win or more. https://wizardofodds.com/games/slots/buffalo-ascension/ (Search extract; page not opened.)",
+    "super_stampede_entry_ways": "Wizard of Odds: with a Super Stampede at the top of reel 2 or 4, lower the play point; 2,688 is given as a forced single number with little data behind it. https://wizardofodds.com/games/slots/buffalo-ascension/ (Search extract; page not opened.)",
+    "ways_min": "Range for the input only: reels 2–4 at 4 positions each, per the slot-strategy-app notes. Verify on the cabinet.",
+    "ways_max": "Range for the input only: reels 2–4 at 7 positions each, per the slot-strategy-app notes. Verify on the cabinet.",
+    "state_per_bet": "Unknown until verified on the cabinet. The source says the bet buttons show the ways count for each bet option.",
+    "manual_bet": "Floor input only; the wager does not alter the published play point."
+  },
+  "origin": "Added after a research pass on 2026-11-28. The rule was read from a search-engine extract of the cited Wizard of Odds page, not from the page itself; check the wording there before relying on it. The exit event is this app's definition, not a quote.",
+  "preference": {
+    "preserve": {
+      "level": "pass",
+      "reason": "Slot return is unknown unless the visible state qualifies"
+    },
+    "return": {
+      "level": "pass",
+      "reason": "No published return; only the entry rule is sourced"
+    },
+    "state": {
+      "level": "good",
+      "reason": "Published play point, read from a search extract only"
+    },
+    "rewards": {
+      "level": "pass",
+      "reason": "Slot return is unknown unless the visible state qualifies"
+    },
+    "practice": {
+      "level": "pass",
+      "reason": "Nothing to train: the decision is the entry check"
+    }
+  },
+  "identify": [
+    {
+      "key": "ascension_super_stampede",
+      "question": "Super Stampede at the top of reel 2 or 4?",
+      "affects": "threshold",
+      "options": [
+        {
+          "label": "No",
+          "sets": {
+            "entry_ways": 3136
+          }
+        },
+        {
+          "label": "Yes",
+          "sets": {
+            "entry_ways": 2688
+          }
+        }
+      ]
+    },
+    {
+      "key": "ascension_state_scope",
+      "question": "Ways count changes when you change bet?",
+      "affects": "validity",
+      "options": [
+        {
+          "label": "Yes",
+          "sets": {
+            "state_per_bet": true
+          }
+        },
+        {
+          "label": "No",
+          "sets": {
+            "state_per_bet": false
+          }
+        }
+      ]
+    }
+  ],
+  "tunable": [
+    {
+      "key": "entry_ways",
+      "label": "Entry (ways to win)",
+      "min": 1024,
+      "max": 5488,
+      "step": 16,
+      "coarseStep": 64,
+      "help": "Published play point is 3,136; 2,688 with a Super Stampede on reel 2 or 4."
+    }
+  ]
+}
