@@ -114,14 +114,13 @@ const shots = process.argv[2];
     step('persistent state: qualifies with exit, and NO RULE when unsourced');
 
     await page.goto(URL + '#/game/ten-play');
-    const wager = page.locator('.card', { hasText: 'Total wager' });
-    assert.match(await wager.innerText(), /\$12\.50 per deal/);
-    await wager.getByRole('button', { name: '1', exact: true }).click();
-    await wager.getByRole('button', { name: '50', exact: true }).click();
-    await wager.locator('select').selectOption('jacks-85');
-    assert.match(await wager.innerText(), /\$12\.50 per deal[\s\S]*ABOUT \$0\.49 PER DEAL[\s\S]*\$49\.21 per 100 deals/);
+    await shot('ten-play-links');
+    await page.getByRole('button', { name: /Bonus Poker/ }).click();
+    await page.waitForSelector('.advice');
+    const calc = page.locator('.card', { hasText: 'Bet calculator' });
+    assert.match(await calc.innerText(), /\$12\.50 per deal/); // 25¢ × 5 credits × 10 hands, preset from Ten Play
     await shot('ten-play');
-    step('Ten Play shows total wager exposure');
+    step('Ten Play sends the player to the base game calculator');
 
     await page.goto(URL);
     await page.evaluate(() => navigator.serviceWorker.ready);

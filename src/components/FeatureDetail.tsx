@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { BASE_GAMES } from '../data';
 import type { FeatureGame, GoalId } from '../data/types';
-import { formatRtp, knownConfigs } from '../games/paytable';
 import { targetPreference } from '../games/preference';
 import { evaluateState, exitText, totalWager } from '../state-engine/evaluate';
 import { load, save } from '../storage/store';
@@ -11,56 +10,44 @@ const money = formatDenomination;
 
 function Wager({ game }: { game: FeatureGame }) {
   const key = `wager.${game.id}`;
-  const defaults = { denomination: 0.25, hands: game.wager.defaultHands, coins: game.wager.coinsPerHand, table: BASE_GAMES[0].target.id };
-  const [w, setW] = useState(() => ({ ...defaults, ...load<Partial<typeof defaults>>(key, {}) }));
+  const [w, setW] = useState(() => ({ denomination: 0.25, hands: game.wager.defaultHands, ...load(key, {}) }));
   const update = (next: typeof w) => { setW(next); save(key, next); };
-  const coins = game.wager.coinOptions ? w.coins : game.wager.coinsPerHand;
-  const total = totalWager(w.denomination, coins, w.hands);
-
-  // Session estimate: the chosen paytable, at max or short coin depending on credits per hand.
-  const short = coins < game.wager.coinsPerHand;
-  const tables = BASE_GAMES.flatMap((base) =>
-    knownConfigs(base).filter((c) => c.short === short).map((config) => ({ base, config })));
-  const chosen = tables.find((t) => t.config.baseId === w.table) ?? tables[0];
-  const perDeal = total * (1 - chosen.config.rtp);
-  const result = (amount: number) => `$${Math.abs(amount).toFixed(2)}`;
-
+  const total = totalWager(w.denomination, game.wager.coinsPerHand, w.hands);
   return (
     <Section title="Total wager per deal">
       <p className="label">Denomination</p>
       <Chips label="Denomination" options={DENOMINATIONS} value={w.denomination} format={money} onChange={(d) => update({ ...w, denomination: d })} />
-      {game.wager.coinOptions && (
-        <>
-          <p className="label">Credits per hand</p>
-          <Chips label="Credits per hand" options={game.wager.coinOptions} value={w.coins} onChange={(c) => update({ ...w, coins: c })} />
-        </>
-      )}
       <p className="label">Hands</p>
       <Chips label="Hands" options={game.wager.handOptions} value={w.hands} onChange={(h) => update({ ...w, hands: h })} />
       <div className="verdict verdict-neutral">
         <strong>${total.toFixed(2)} per deal</strong>
-        <span>{money(w.denomination)} × {coins} credit{coins > 1 ? 's' : ''} × {w.hands} hand{w.hands > 1 ? 's' : ''}</span>
-        {!game.wager.coinOptions && <span>{game.wager.coinsNote}</span>}
+        <span>{money(w.denomination)} × {game.wager.coinsPerHand} credits × {w.hands} hand{w.hands > 1 ? 's' : ''}</span>
+        <span>{game.wager.coinsNote}</span>
       </div>
+    </Section>
+  );
+}
 
-      {game.wager.estimate && (
-        <>
-          <p className="label">Paytable on the machine</p>
-          <select aria-label="Paytable" value={chosen.config.baseId} onChange={(e) => update({ ...w, table: e.target.value })}>
-            {tables.map(({ base, config }) => (
-              <option key={config.id} value={config.baseId}>{base.name} {config.label} — {formatRtp(config.rtp)}</option>
-            ))}
-          </select>
-          <div className={perDeal > 0 ? 'verdict verdict-pass' : 'verdict verdict-play'}>
-            <strong>{perDeal > 0 ? 'COSTS' : 'RETURNS'} ABOUT {result(perDeal)} PER DEAL</strong>
-            <span>About {result(perDeal * 100)} per 100 deals, on {result(total * 100)} wagered.</span>
-            <span>
-              Theoretical long-run average with perfect play ({formatRtp(chosen.config.rtp)}
-              {short ? ', royal at its lower 1–4 coin pay' : ''}). A single session can land far above or below it.
-            </span>
-          </div>
-        </>
-      )}
+/** Multi-hand play uses the base game's own calculator, which knows the paytable on the machine. */
+function BaseCalculatorLinks({ game }: { game: FeatureGame }) {
+  const open = (baseId: string) => {
+    // Start the base game's calculator at this game's hand count unless the player already chose one.
+    const key = `wager.${baseId}`;
+    const saved = load<{ hands?: number }>(key, {});
+    if (!saved.hands || saved.hands === 1) save(key, { ...saved, hands: game.wager.defaultHands });
+    window.location.hash = `#/game/${baseId}`;
+  };
+  return (
+    <Section title="Bet calculator">
+      <p>
+        Pick the game on the machine. Its screen checks the paytable and works out the bet and theoretical cost
+        per deal for your denomination, credits per hand and number of hands.
+      </p>
+      <div className="options">
+        {BASE_GAMES.map((base) => (
+          <button type="button" key={base.id} className="option" onClick={() => open(base.id)}>{base.name} ›</button>
+        ))}
+      </div>
     </Section>
   );
 }
@@ -159,7 +146,7 @@ export function FeatureDetail({ game, goal }: { game: FeatureGame; goal: GoalId 
   return (
     <Page title={game.name}>
       {game.state && <StateCheck game={game} />}
-      {!game.state && <Wager game={game} />}
+      {!game.state && (game.wager.useBaseCalculator ? <BaseCalculatorLinks game={game} /> : <Wager game={game} />)}
       <Section title="What this is">
         <p>{game.summary}</p>
         <Badge pref={targetPreference(game, goal)} />

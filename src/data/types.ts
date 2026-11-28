@@ -81,10 +81,8 @@ export interface FeatureGame {
     coinsNote: string;
     handOptions: number[];
     defaultHands: number;
-    /** When present the player can choose credits per hand (multi-hand games without a feature bet). */
-    coinOptions?: number[];
-    /** Show a session cost estimate for a chosen base paytable. */
-    estimate?: boolean;
+    /** Multi-hand play of an ordinary base game: send the player to that game's bet calculator. */
+    useBaseCalculator?: boolean;
   };
   preference: GoalPreferences;
   state?: {

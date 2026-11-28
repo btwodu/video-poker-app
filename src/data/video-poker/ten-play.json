@@ -39,14 +39,7 @@
       100
     ],
     "defaultHands": 10,
-    "coinOptions": [
-      1,
-      2,
-      3,
-      4,
-      5
-    ],
-    "estimate": true
+    "useBaseCalculator": true
   },
   "preference": {
     "preserve": {

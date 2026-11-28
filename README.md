@@ -14,7 +14,7 @@ It does not predict outcomes. Returns are long-run theoretical figures that assu
 | Area | Games | Status |
 |---|---|---|
 | Video poker, full support | Jacks or Better, Bonus Poker, Double Bonus, Deuces Wild, Triple Bonus | Paytable check, strategy card, exact trainer |
-| Reference | Super Times Pay, Ten Play | Facts with sources, total-wager calculator |
+| Reference | Super Times Pay, Ten Play | Facts with sources; Ten Play links to each base game's bet calculator |
 | Persistent state | Ultimate X Bonus Streak | Sourced entry thresholds for five configurations, exit rule |
 | Persistent state | Ultimate X | Accepts state, always answers NO RULE (no published threshold found) |
 | Slots | none | Not in this pass; a slot is added only when its entry rule has a citation |
