@@ -2,10 +2,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   approxPercent, betsFunded, betsNeeded, bonusChance, bonusShot, cellStatus, denominationLabel,
-  estimatedBalance, money, totalBet, type Model,
+  estimatedBalance, money, moneyShort, totalBet, type Model,
 } from '../src/planner/math';
 import { clampLossRate, defaultSettings, seedProfiles } from '../src/planner/profiles';
-import { loadProfiles, loadSettings, saveProfiles, saveSettings } from '../src/planner/storage';
+import { buildGrid, findCell, lockPlan, preselect, type PlanDraft } from '../src/planner/plan';
+import { loadActive, loadDraft, loadProfiles, loadSettings, saveActive, saveDraft, saveProfiles, saveSettings } from '../src/planner/storage';
 
 const model = (interval: number, over: Partial<Model> = {}): Model => ({ interval, lossRate: 0.4, volatility: 'medium', ...over });
 
@@ -84,6 +85,7 @@ describe('grid colouring and estimates', () => {
   it('labels', () => {
     expect([1, 10, 100, 500].map(denominationLabel)).toEqual(['1¢', '10¢', '$1', '$5']);
     expect(money(-2550)).toBe('−$25.50');
+    expect([4500, 4550, 135000].map(moneyShort)).toEqual(['$45', '$45.50', '$1,350']);
   });
 });
 
@@ -108,5 +110,75 @@ describe('profiles and settings', () => {
     saveSettings({ denominations: [1, 2, 5, 10, 25, 50, 100, 200, 500], lossRate: 0.45 });
     expect(loadProfiles()).toEqual(edited);
     expect(loadSettings()).toEqual({ denominations: [1, 2, 5, 10, 25, 50, 100, 200, 500], lossRate: 0.45 });
+  });
+});
+
+describe('plan grid', () => {
+  const example = seedProfiles()[0];
+  const settings = defaultSettings();
+  const last = { goal: 'last' as const, bankroll: 20000, target: 0.87 };
+  const cell = (grid: ReturnType<typeof buildGrid>, d: number, m: number) => grid.flat().find((c) => c.denomination === d && c.multiplier === m)!;
+
+  it('has denominations as rows and credit levels as columns', () => {
+    const grid = buildGrid(example, settings, last);
+    expect(grid.map((row) => row[0].denomination)).toEqual([1, 2, 5, 10]);
+    expect(grid[0].map((c) => c.credits)).toEqual([100, 200, 300, 400, 500]);
+  });
+  it('each cell shows total bet, bets funded and the chance of a bonus', () => {
+    const c = cell(buildGrid(example, settings, last), 1, 1); // 1c x 100 = $1.00, $200 bankroll, n = 200
+    expect(c).toMatchObject({ bet: 100, bets: 200, status: 'meets' });
+    expect(approxPercent(c.chance)).toBe('≈ 88%');
+  });
+  it('colours: green at target, amber within 10 points, grey under 20 bets', () => {
+    const grid = buildGrid(example, settings, { ...last, bankroll: 30000 });
+    expect(cell(grid, 1, 1).status).toBe('meets');  // $1.00: 300 bets
+    expect(cell(grid, 1, 2).status).toBe('near');   // $2.00: 150 bets, about 80%
+    expect(cell(grid, 1, 3).status).toBe('below');  // $3.00: 100 bets, about 65%
+    expect(cell(grid, 10, 5).status).toBe('thin');  // $50.00: 6 bets
+  });
+  it('preselects the largest bet that meets the target, taking the higher denomination on a tie', () => {
+    const grid = buildGrid(example, settings, { ...last, bankroll: 40000 }); // $2.00 funds 200 bets
+    const pick = preselect(grid, 'last')!;
+    expect(pick.bet).toBe(200);
+    expect(pick.denomination).toBe(2); // 2c x 100, not 1c x 200
+    expect(preselect(buildGrid(example, settings, { ...last, bankroll: 2000 }), 'last')).toBeNull();
+  });
+  it('tags cells that share a total bet', () => {
+    const grid = buildGrid(example, settings, last);
+    expect(cell(grid, 1, 2).sameBet).toBe(true);   // 1c x 200 = $2.00
+    expect(cell(grid, 2, 1).sameBet).toBe(true);   // 2c x 100 = $2.00
+    expect(cell(grid, 1, 1).sameBet).toBe(false);  // $1.00 appears once
+    expect(cell(grid, 10, 5).sameBet).toBe(false); // $50.00 appears once
+  });
+  it('bonus shots: cost per shot, whole shots and chance per shot; nothing preselected', () => {
+    const grid = buildGrid({ ...example, bonusInterval: 150 }, settings, { goal: 'shots', bankroll: 20000, target: 0.87 });
+    const c = cell(grid, 1, 1);
+    expect(c.shot).toMatchObject({ cost: 4500, shots: 4 });
+    expect(approxPercent(c.shot.chance)).toBe('≈ 47%');
+    expect(cell(grid, 10, 1).status).toBe('thin'); // $10.00 bet: a $450 shot is more than the bankroll
+    expect(preselect(grid, 'shots')).toBeNull();
+  });
+});
+
+describe('plan draft and locked plan', () => {
+  beforeEach(() => localStorage.clear());
+  const settings = defaultSettings();
+
+  it('the draft survives a reload', () => {
+    const draft: PlanDraft = { goal: 'shots', bankroll: 30000, profileId: 'generic-88', target: 0.75, selected: { denomination: 2, multiplier: 3 }, pocketPercent: 25 };
+    saveDraft(draft);
+    expect(loadDraft()).toEqual(draft);
+  });
+  it('starting a session locks a snapshot of the plan', () => {
+    const profile = seedProfiles()[3]; // generic 88 credits
+    const draft: PlanDraft = { goal: 'last', bankroll: 20000, profileId: profile.id, target: 0.87, selected: { denomination: 1, multiplier: 1 }, pocketPercent: 20 };
+    const grid = buildGrid(profile, settings, draft);
+    const plan = lockPlan(draft, profile, settings, findCell(grid, draft.selected)!);
+    expect(plan).toMatchObject({ bet: 88, credits: 88, denomination: 1, betsForTarget: 193, pocketPercent: 20, bankroll: 20000 });
+    saveActive({ id: '1', startedAt: '2026-11-30T00:00:00.000Z', plan });
+    profile.bonusInterval = 999; // later edits to the profile do not reach a running session
+    expect(loadActive()!.plan.model.interval).toBe(200);
+    saveActive(null);
+    expect(loadActive()).toBeNull();
   });
 });

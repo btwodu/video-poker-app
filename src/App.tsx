@@ -5,6 +5,8 @@ import { loadGoal, saveGoal } from './storage/store';
 import { Home } from './components/Home';
 import { BaseGameDetail } from './components/BaseGameDetail';
 import { FeatureDetail } from './components/FeatureDetail';
+import { MachineScreen } from './components/planner/MachineScreen';
+import { PlanScreen } from './components/planner/PlanScreen';
 import { Trainer } from './components/Trainer';
 import { ObservationLog } from './components/ObservationLog';
 import { SourcesPage } from './components/Sources';
@@ -30,6 +32,8 @@ export function App() {
     return <FeatureDetail key={game.id} game={game} goal={goal} />;
   }
   if (page === 'train' && game?.kind === 'base') return <Trainer key={game.id} game={game} />;
+  if (page === 'planner') return <PlanScreen />;
+  if (page === 'session') return <MachineScreen />;
   if (page === 'log') return <ObservationLog />;
   if (page === 'sources') return <SourcesPage />;
   return <Home goal={goal} setGoal={setGoal} />;

@@ -1,8 +1,9 @@
 /** Planner data on the device (localStorage via the shared store). Nothing leaves the phone. */
 import { load, save } from '../storage/store';
-import { defaultSettings, seedProfiles, type GameProfile, type PlannerSettings } from './profiles';
+import type { LockedPlan, PlanDraft } from './plan';
+import { defaultSettings, PLANNER, seedProfiles, type GameProfile, type PlannerSettings } from './profiles';
 
-const KEYS = { settings: 'planner.settings', profiles: 'planner.profiles' };
+const KEYS = { settings: 'planner.settings', profiles: 'planner.profiles', draft: 'planner.draft', active: 'planner.active' };
 
 export const loadSettings = (): PlannerSettings => ({ ...defaultSettings(), ...load<Partial<PlannerSettings>>(KEYS.settings, {}) });
 export const saveSettings = (settings: PlannerSettings): void => save(KEYS.settings, settings);
@@ -13,3 +14,17 @@ export function loadProfiles(): GameProfile[] {
   return saved && saved.length > 0 ? saved : seedProfiles();
 }
 export const saveProfiles = (profiles: GameProfile[]): void => save(KEYS.profiles, profiles);
+
+const blankDraft = (): PlanDraft => ({
+  goal: 'last', bankroll: PLANNER.bankroll.presetsCents[1], profileId: seedProfiles()[0].id,
+  target: PLANNER.targets[2], selected: null, pocketPercent: 0,
+});
+
+/** The plan being prepared; kept so the Plan screen reopens where it was left. */
+export const loadDraft = (): PlanDraft => ({ ...blankDraft(), ...load<Partial<PlanDraft>>(KEYS.draft, {}) });
+export const saveDraft = (draft: PlanDraft): void => save(KEYS.draft, draft);
+
+/** The session in progress, if any. Its plan is locked when the session starts. */
+export interface ActiveSession { id: string; startedAt: string; plan: LockedPlan }
+export const loadActive = (): ActiveSession | null => load<ActiveSession | null>(KEYS.active, null);
+export const saveActive = (session: ActiveSession | null): void => save(KEYS.active, session);

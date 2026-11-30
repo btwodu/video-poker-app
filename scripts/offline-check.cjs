@@ -26,9 +26,9 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 9);
+    assert.equal(await page.locator('.tile').count(), 10);
     await shot('home');
-    step('home shows 9 game tiles');
+    step('home shows 9 game tiles and the planner');
 
     const badgeOf = (name) => page.locator('.tile', { hasText: name }).first().locator('.badge-label').innerText();
     assert.match(await badgeOf('Jacks or Better'), /PREFERRED/);
@@ -119,6 +119,35 @@ const shots = process.argv[2];
     assert.match(await page.locator('.verdict').first().innerText(), /NO RULE/);
     await shot('ultimate-x');
     step('persistent state: Bonus Streak and Ultimate X qualify with exit, NO RULE when unlisted');
+
+    // Slot Session Planner: plan screen
+    await page.goto(URL);
+    assert.match(await page.locator('main').innerText(), /Bet sizing changes how long a bankroll lasts, not the house edge\./);
+    await page.getByRole('link', { name: /Plan a session/ }).click();
+    await page.waitForSelector('.plan-grid');
+    assert.equal(await page.locator('.plan-cell').count(), 20);
+    const picked = page.locator('.plan-cell.on');
+    assert.match(await picked.innerText(), /\$1\.00[\s\S]*200 bets[\s\S]*≈ 88%/); // $200, 87% target: largest bet that meets it
+    assert.match(await page.locator('.plan-cell', { hasText: '$2.00' }).first().innerText(), /same bet/i);
+    await shot('plan-last');
+    await page.getByRole('group', { name: 'Bankroll presets' }).getByRole('button', { name: '$500' }).click();
+    assert.match(await page.locator('.plan-cell.on').innerText(), /\$2\.00[\s\S]*250 bets/);
+    await page.getByRole('button', { name: /Bonus shots/ }).click();
+    assert.equal(await page.locator('.plan-cell.on').count(), 0);
+    await page.getByRole('group', { name: 'Bankroll presets' }).getByRole('button', { name: '$200' }).click();
+    await page.getByRole('button', { name: '1¢, 100 credits, $1.00 a spin' }).click();
+    assert.match(await page.locator('.plan-cell.on').innerText(), /\$45 shot[\s\S]*× 4/);
+    await shot('plan-shots');
+    await page.getByLabel('Pocket percentage').fill('25');
+    await page.reload();
+    await page.waitForSelector('.plan-grid');
+    assert.match(await page.locator('.plan-cell.on').innerText(), /\$45 shot/); // the draft survives a reload
+    await page.getByRole('button', { name: 'Start session' }).click();
+    await page.waitForSelector('text=Locked bet');
+    assert.match(await page.locator('.verdict').innerText(), /\$1\.00 a spin[\s\S]*Bonus shots: \$45\.00 a shot, 4 shots[\s\S]*Pocket 25%/);
+    await page.goto(URL);
+    assert.match(await page.locator('.tile', { hasText: 'Session in progress' }).innerText(), /\$1\.00 a spin/);
+    step('planner: plan screen, grids, same-bet tags, draft persistence and start session');
 
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');

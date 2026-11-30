@@ -88,3 +88,7 @@ export const money = (cents: Cents): string =>
 
 /** "1¢", "$5": a denomination label. */
 export const denominationLabel = (cents: Cents): string => (cents < 100 ? `${cents}¢` : `$${cents / 100}`);
+
+/** Compact money for tight spaces: "$45" when whole dollars, "$45.50" otherwise. */
+export const moneyShort = (cents: Cents): string =>
+  cents % 100 === 0 ? `$${(cents / 100).toLocaleString('en-US')}` : money(cents);

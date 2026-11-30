@@ -3,6 +3,9 @@ import type { Game, GoalId, Level } from '../data/types';
 import { formatRtp, matchPaytable } from '../games/paytable';
 import { ADVICE, actualPreference, targetPreference } from '../games/preference';
 import { loadActualPays } from '../storage/store';
+import { money } from '../planner/math';
+import { loadActive } from '../planner/storage';
+import { PLANNER_LINE } from './planner/PlannerFooter';
 import { Badge } from './common';
 
 const RANK: Level[] = ['preferred', 'good', 'situational', 'unknown', 'pass'];
@@ -40,6 +43,7 @@ function Tile({ game, goal }: { game: Game; goal: GoalId }) {
 }
 
 export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => void }) {
+  const active = loadActive();
   const byPreference = (games: Game[]) =>
     [...games].sort((a, b) => RANK.indexOf(standing(a, goal).pref.level) - RANK.indexOf(standing(b, goal).pref.level));
   const stateGames = FEATURE_GAMES.filter((g) => g.state);
@@ -63,6 +67,25 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
 
         <h2 className="section-title">Persistent State</h2>
         <div className="tiles">{byPreference(stateGames).map((g) => <Tile key={g.id} game={g} goal={goal} />)}</div>
+        <h2 className="section-title">Slot Session Planner</h2>
+        <div className="tiles">
+          {active && (
+            <a className="tile tile-preferred planner-tile" href="#/session">
+              <span className="tile-main">
+                <span className="tile-name">Session in progress</span>
+                <span className="tile-line">{money(active.plan.bet)} a spin · {active.plan.profile.name}</span>
+              </span>
+            </a>
+          )}
+          <a className="tile planner-tile" href="#/planner">
+            <span className="tile-main">
+              <span className="tile-name">Plan a session</span>
+              <span className="tile-line">Bankroll, bet size and exit rules before you arrive</span>
+            </span>
+          </a>
+        </div>
+        <p className="muted small pad">{PLANNER_LINE}</p>
+
         <nav className="footer-nav">
           <a href="#/log">Observation log</a>
           <a href="#/sources">Sources</a>
