@@ -49,3 +49,14 @@ export const seedProfiles = (): GameProfile[] =>
 /** Keep the loss rate inside its editable range. */
 export const clampLossRate = (d: number): number =>
   Math.min(config.lossRate.max, Math.max(config.lossRate.min, Math.round(d * 100) / 100));
+
+/** Why a profile cannot be saved, or null when it is sound. */
+export function validateProfile(p: GameProfile): string | null {
+  if (!p.name.trim()) return 'Give the profile a name.';
+  if (p.denominations.length === 0) return 'Pick at least one denomination.';
+  if (p.multipliers.length === 0) return 'Pick at least one multiplier.';
+  if (!Number.isInteger(p.baseCredits) || p.baseCredits < 1) return 'Base credits must be a whole number of 1 or more.';
+  if (!(p.bonusInterval >= 1)) return 'The bonus interval must be at least 1 spin.';
+  if (!(p.avgBonusPay > 0)) return 'The average bonus pay must be more than 0.';
+  return null;
+}

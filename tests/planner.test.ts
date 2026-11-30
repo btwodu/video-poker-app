@@ -4,7 +4,7 @@ import {
   approxPercent, betsFunded, betsNeeded, bonusChance, bonusShot, cellStatus, denominationLabel,
   estimatedBalance, money, moneyShort, totalBet, type Model,
 } from '../src/planner/math';
-import { clampLossRate, defaultSettings, seedProfiles } from '../src/planner/profiles';
+import { clampLossRate, defaultSettings, makeProfile, PLANNER, seedProfiles, validateProfile } from '../src/planner/profiles';
 import { buildGrid, findCell, lockPlan, preselect, type PlanDraft } from '../src/planner/plan';
 import { startSession } from '../src/planner/session';
 import { loadActive, loadDraft, loadProfiles, loadSettings, saveActive, saveDraft, saveProfiles, saveSettings } from '../src/planner/storage';
@@ -181,5 +181,36 @@ describe('plan draft and locked plan', () => {
     expect(loadActive()!.plan.model.interval).toBe(200);
     saveActive(null);
     expect(loadActive()).toBeNull();
+  });
+});
+
+describe('editing profiles and settings', () => {
+  const sound = seedProfiles()[0];
+
+  it('a sound profile passes; each missing piece is named', () => {
+    expect(validateProfile(sound)).toBeNull();
+    expect(validateProfile({ ...sound, name: '  ' })).toMatch(/name/);
+    expect(validateProfile({ ...sound, denominations: [] })).toMatch(/denomination/);
+    expect(validateProfile({ ...sound, multipliers: [] })).toMatch(/multiplier/);
+    expect(validateProfile({ ...sound, baseCredits: 0 })).toMatch(/Base credits/);
+    expect(validateProfile({ ...sound, bonusInterval: 0 })).toMatch(/interval/);
+    expect(validateProfile({ ...sound, avgBonusPay: 0 })).toMatch(/average bonus pay/);
+  });
+  it('a new profile starts from the defaults', () => {
+    const fresh = makeProfile({ id: 'custom-1', name: 'New game', baseCredits: 88 });
+    expect(fresh).toMatchObject({ bonusInterval: 200, volatility: 'medium', avgBonusPay: 45, multipliers: [1, 2, 3, 4, 5], notes: '' });
+    expect(validateProfile(fresh)).toBeNull();
+  });
+  it('25c and 50c can be added to the denomination list', () => {
+    expect(PLANNER.denominationChoices).toEqual(expect.arrayContaining([25, 50]));
+    expect(defaultSettings().denominations).not.toContain(25);
+    const grid = buildGrid({ ...sound, denominations: [1, 25] }, defaultSettings(), { goal: 'last', bankroll: 200000, target: 0.87 });
+    expect(grid[1][0]).toMatchObject({ denomination: 25, bet: 2500, bets: 80 }); // 25c x 100 = $25.00
+  });
+  it('the loss rate changes the chance, within its allowed range', () => {
+    const at = (lossRate: number) => buildGrid(sound, { denominations: [], lossRate }, { goal: 'last', bankroll: 20000, target: 0.87 })[0][0].chance;
+    expect(Math.round(at(0.4) * 100)).toBe(88);
+    expect(Math.round(at(0.5) * 100)).toBe(82);
+    expect(at(0.25)).toBeGreaterThan(at(0.55));
   });
 });

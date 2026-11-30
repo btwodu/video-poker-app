@@ -262,3 +262,6 @@ select, .field input {
 .observed { margin: 10px 0 6px; padding: 10px 12px; border-radius: 6px; background: #ebe3cc; }
 .observed .label { margin-top: 0; color: var(--ink); }
 .session-net span { font: 400 13px var(--sans); }
+
+.formula { font: 400 18px var(--serif); text-align: center; padding: 8px 0; }
+.option strong { font-weight: 600; }

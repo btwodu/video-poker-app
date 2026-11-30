@@ -257,6 +257,41 @@ const shots = process.argv[2];
     await page.getByRole('button', { name: 'Use defaults' }).click();
     step('planner: log, per-game stats, JSON and CSV export, import, observed values');
 
+    // Slot Session Planner: games and settings, help
+    await page.getByRole('link', { name: 'Games and settings' }).click();
+    await page.waitForSelector('text=Game profiles');
+    await page.getByRole('group', { name: 'Denominations offered' }).getByRole('button', { name: '25¢' }).click();
+    await page.getByRole('button', { name: 'Edit Example: penny to dime, 100 credits' }).click();
+    await page.getByLabel('Profile name').fill('');
+    assert.equal(await page.getByRole('button', { name: 'Save profile' }).isDisabled(), true);
+    assert.match(await page.locator('.notice').innerText(), /Give the profile a name/);
+    await page.getByLabel('Profile name').fill('My Buffalo');
+    await page.getByRole('group', { name: 'Allowed denominations' }).getByRole('button', { name: '25¢' }).click();
+    await shot('profile-editor');
+    await page.getByRole('button', { name: 'Save profile' }).click();
+    assert.match(await page.locator('.card', { hasText: 'Game profiles' }).innerText(), /My Buffalo[\s\S]*1¢, 2¢, 5¢, 10¢, 25¢/);
+    await page.getByLabel('Base-game loss rate').fill('0.5');
+    await page.goto(URL + '#/planner');
+    await page.waitForSelector('.plan-grid');
+    assert.equal(await page.locator('.plan-cell').count(), 25); // five denominations now
+    assert.match(await page.getByRole('button', { name: '1¢, 100 credits, $1.00 a spin' }).innerText(), /≈ 82%/); // loss rate 0.50
+    assert.match(await page.locator('.card', { hasText: '3 · Game' }).innerText(), /loss rate of 0\.50/);
+    await page.reload();
+    await page.waitForSelector('.plan-grid');
+    assert.equal(await page.locator('.plan-cell').count(), 25); // profiles and settings survive a reload
+    await page.goto(URL + '#/planner-settings');
+    await page.getByRole('button', { name: 'Reset to 0.40' }).click();
+    await page.goto(URL + '#/planner');
+    await page.waitForSelector('.plan-grid');
+    assert.match(await page.getByRole('button', { name: '1¢, 100 credits, $1.00 a spin' }).innerText(), /≈ 88%/);
+    await page.getByRole('link', { name: 'check the help screen' }).click();
+    await page.waitForSelector('.formula');
+    const help = await page.locator('main').innerText();
+    assert.match(help, /P = 1 − exp\(−c × B ÷ \(d × n\)\)/);
+    assert.match(help, /The app has no source for it and no way to\s+check it/);
+    assert.match(help, /0\.93 for low, 0\.85 for medium, 0\.8 for high/);
+    step('planner: profile editor, denominations, loss rate, help');
+
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
     await page.getByRole('button', { name: /Bonus Poker/ }).click();
@@ -278,7 +313,14 @@ const shots = process.argv[2];
     await page.waitForSelector('.playing-card:not(.blank)');
     await page.goto(URL + '#/game/ultimate-x-bonus-streak');
     await page.waitForSelector('.option');
-    step('works offline after first load (home, detail, trainer, state check)');
+    await page.goto(URL + '#/planner');
+    await page.waitForSelector('.plan-grid');
+    await page.goto(URL + '#/sessions');
+    await page.waitForSelector('text=Export all data');
+    assert.match(await page.locator('.card', { hasText: 'Sessions (2)' }).innerText(), /Sessions \(2\)/i);
+    await page.goto(URL + '#/planner-help');
+    await page.waitForSelector('.formula');
+    step('works offline after first load (home, detail, trainer, state check, planner and its log)');
 
     assert.deepEqual(errors, []);
     step('no page errors');

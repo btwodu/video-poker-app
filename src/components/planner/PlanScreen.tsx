@@ -173,7 +173,9 @@ export function PlanScreen() {
           </table>
         </div>
         {anySameBet && (
-          <p className="muted small">“Same bet” cells cost the same per spin. Higher denomination often pays back more; check the help screen.</p>
+          <p className="muted small">
+            “Same bet” cells cost the same per spin. Higher denomination often pays back more; <a href="#/planner-help">check the help screen</a>.
+          </p>
         )}
 
         {cell ? (
@@ -214,6 +216,10 @@ export function PlanScreen() {
         {active && <p className="muted small">End the session in progress before starting another.</p>}
       </Section>
 
+      <nav className="footer-nav">
+        <a href="#/planner-settings">Games and settings</a>
+        <a href="#/planner-help">Help</a>
+      </nav>
       <PlannerFooter />
     </Page>
   );
