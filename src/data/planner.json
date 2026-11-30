@@ -11,6 +11,8 @@
   "thinBets": 20,
   "bankroll": { "stepCents": 2000, "minCents": 2000, "maxCents": 200000, "presetsCents": [10000, 20000, 30000, 50000, 100000] },
   "paces": [6, 8, 10, 12],
+  "defaultPace": 8,
+  "bonusQuickMultiples": [10, 20, 30, 45, 60, 100, 150, 200],
   "observedMinBonuses": 10,
   "profiles": [
     {

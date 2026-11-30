@@ -240,3 +240,15 @@ select, .field input {
 .plan-cell.on { border-color: #174f3b; box-shadow: 0 0 0 2px #d4b46a; }
 .planner-tile { min-height: 56px; }
 .planner-footer { text-align: center; margin-top: 4px; }
+
+.center { text-align: center; }
+.spin-count { margin-bottom: 0; }
+.spin-count small { font: 400 16px var(--sans); color: var(--sub); }
+.readout { margin: 10px 0 6px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.readout strong { font-size: 19px; white-space: nowrap; }
+.readout span { text-align: center; font-size: 9.5px; }
+.readout span { color: var(--sub); }
+.shot-line { text-align: center; margin: 6px 0; }
+.money-input { margin: 4px 0 10px; }
+.money-input input { width: 100%; flex: 1; text-align: left; font-size: 24px; height: 52px; }
+.live-status strong { font-size: 24px; }

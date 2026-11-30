@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { approxPercent, betsNeeded, denominationLabel, money, moneyShort } from '../../planner/math';
 import { buildGrid, findCell, lockPlan, modelFor, preselect, type Cell, type PlanDraft } from '../../planner/plan';
 import { PLANNER } from '../../planner/profiles';
+import { startSession } from '../../planner/session';
 import { loadActive, loadDraft, loadProfiles, loadSettings, saveActive, saveDraft } from '../../planner/storage';
 import { Page, Section } from '../common';
 import { PlannerFooter } from './PlannerFooter';
@@ -59,7 +60,7 @@ export function PlanScreen() {
 
   const start = () => {
     if (!cell) return;
-    saveActive({ id: String(Date.now()), startedAt: new Date().toISOString(), plan: lockPlan(draft, profile, settings, cell) });
+    saveActive(startSession(lockPlan(draft, profile, settings, cell), new Date(), PLANNER.defaultPace));
     window.location.hash = '#/session';
   };
 

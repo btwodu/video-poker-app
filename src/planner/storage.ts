@@ -1,9 +1,13 @@
 /** Planner data on the device (localStorage via the shared store). Nothing leaves the phone. */
 import { load, save } from '../storage/store';
-import type { LockedPlan, PlanDraft } from './plan';
+import type { PlanDraft } from './plan';
+import type { ActiveSession, SavedSession } from './session';
 import { defaultSettings, PLANNER, seedProfiles, type GameProfile, type PlannerSettings } from './profiles';
 
-const KEYS = { settings: 'planner.settings', profiles: 'planner.profiles', draft: 'planner.draft', active: 'planner.active' };
+const KEYS = {
+  settings: 'planner.settings', profiles: 'planner.profiles', draft: 'planner.draft',
+  active: 'planner.active', sessions: 'planner.sessions',
+};
 
 export const loadSettings = (): PlannerSettings => ({ ...defaultSettings(), ...load<Partial<PlannerSettings>>(KEYS.settings, {}) });
 export const saveSettings = (settings: PlannerSettings): void => save(KEYS.settings, settings);
@@ -25,6 +29,9 @@ export const loadDraft = (): PlanDraft => ({ ...blankDraft(), ...load<Partial<Pl
 export const saveDraft = (draft: PlanDraft): void => save(KEYS.draft, draft);
 
 /** The session in progress, if any. Its plan is locked when the session starts. */
-export interface ActiveSession { id: string; startedAt: string; plan: LockedPlan }
 export const loadActive = (): ActiveSession | null => load<ActiveSession | null>(KEYS.active, null);
 export const saveActive = (session: ActiveSession | null): void => save(KEYS.active, session);
+
+/** Finished sessions, oldest first. */
+export const loadSessions = (): SavedSession[] => load<SavedSession[]>(KEYS.sessions, []);
+export const saveSessions = (sessions: SavedSession[]): void => save(KEYS.sessions, sessions);

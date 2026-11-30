@@ -6,6 +6,7 @@ import {
 } from '../src/planner/math';
 import { clampLossRate, defaultSettings, seedProfiles } from '../src/planner/profiles';
 import { buildGrid, findCell, lockPlan, preselect, type PlanDraft } from '../src/planner/plan';
+import { startSession } from '../src/planner/session';
 import { loadActive, loadDraft, loadProfiles, loadSettings, saveActive, saveDraft, saveProfiles, saveSettings } from '../src/planner/storage';
 
 const model = (interval: number, over: Partial<Model> = {}): Model => ({ interval, lossRate: 0.4, volatility: 'medium', ...over });
@@ -175,7 +176,7 @@ describe('plan draft and locked plan', () => {
     const grid = buildGrid(profile, settings, draft);
     const plan = lockPlan(draft, profile, settings, findCell(grid, draft.selected)!);
     expect(plan).toMatchObject({ bet: 88, credits: 88, denomination: 1, betsForTarget: 193, pocketPercent: 20, bankroll: 20000 });
-    saveActive({ id: '1', startedAt: '2026-11-30T00:00:00.000Z', plan });
+    saveActive(startSession(plan, new Date('2026-11-30T00:00:00.000Z'), 8));
     profile.bonusInterval = 999; // later edits to the profile do not reach a running session
     expect(loadActive()!.plan.model.interval).toBe(200);
     saveActive(null);

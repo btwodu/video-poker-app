@@ -144,10 +144,68 @@ const shots = process.argv[2];
     assert.match(await page.locator('.plan-cell.on').innerText(), /\$45 shot/); // the draft survives a reload
     await page.getByRole('button', { name: 'Start session' }).click();
     await page.waitForSelector('text=Locked bet');
-    assert.match(await page.locator('.verdict').innerText(), /\$1\.00 a spin[\s\S]*Bonus shots: \$45\.00 a shot, 4 shots[\s\S]*Pocket 25%/);
+    assert.match(await page.locator('.locked-bet').innerText(), /\$1\.00 a spin[\s\S]*Bonus shots, \$45\.00 a shot · pocket 25% of any bonus win · no reloads/);
     await page.goto(URL);
     assert.match(await page.locator('.tile', { hasText: 'Session in progress' }).innerText(), /\$1\.00 a spin/);
     step('planner: plan screen, grids, same-bet tags, draft persistence and start session');
+
+    // Slot Session Planner: at the machine
+    await page.locator('.tile', { hasText: 'Session in progress' }).click();
+    await page.waitForSelector('text=Before the first spin');
+    const begin = page.getByRole('button', { name: 'Confirm and begin' });
+    assert.equal(await begin.isDisabled(), true);
+    const available = page.getByRole('group', { name: 'Bonus and jackpots available at this bet level' });
+    await available.getByRole('button', { name: 'No' }).click();
+    assert.match(await page.locator('.notice').innerText(), /Re-plan the bet above, or pick another machine/);
+    assert.equal(await begin.isDisabled(), true);
+    await available.getByRole('button', { name: 'Yes' }).click();
+    await page.getByLabel('Machine number').fill('40112');
+    await page.getByLabel('Casino').fill('Test Casino');
+    await begin.click();
+    await page.waitForSelector('.live-status');
+    assert.match(await page.locator('.live-status').innerText(), /CONTINUE[\s\S]*Shot 1 of 4 has 45 bets left/);
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Add 10 spins' }).click();
+    assert.match(await page.locator('.spin-count').innerText(), /30\s*spins/);
+    assert.match(await page.locator('.readout').innerText(), /33[\s\S]*bets left in shot[\s\S]*≈ \$188\.00/i);
+    assert.match(await page.locator('.shot-line').innerText(), /Shot 1 of 4 · ≈ \$33\.00 left in this shot/);
+    await shot('machine');
+    await page.reload();
+    await page.waitForSelector('.spin-count');
+    assert.match(await page.locator('.spin-count').innerText(), /30\s*spins/); // the running session survives a reload
+
+    await page.getByRole('button', { name: 'Bonus hit' }).click();
+    assert.match(await page.locator('main').innerText(), /≈ 30 spins since the start/);
+    await page.getByRole('button', { name: '45× · $45.00' }).click();
+    assert.match(await page.locator('main').innerText(), /\$11\.25 of this will be pocketed \(25%\)/);
+    await shot('machine-bonus');
+    await page.getByRole('button', { name: /Record bonus of \$45\.00/ }).click();
+    const card = page.locator('.card', { hasText: 'After the bonus' });
+    assert.match(await card.innerText(), /CASH OUT[\s\S]*The session is ahead[\s\S]*\$11\.25 pocketed so far/);
+    await shot('machine-decision');
+
+    await page.getByRole('button', { name: 'Update balance' }).click();
+    await page.getByLabel('Credit meter in dollars').fill('240');
+    await page.getByRole('button', { name: 'Save balance' }).click();
+    assert.match(await page.locator('.readout').innerText(), /≈ \$228\.75/); // $240.00 on the meter less $11.25 pocketed
+
+    await page.getByRole('button', { name: 'Re-plan the bet' }).click();
+    assert.equal(await page.getByRole('button', { name: '1¢, 200 credits, $2.00 a spin' }).isDisabled(), false); // ahead: a raise is allowed
+    assert.equal(await page.getByRole('button', { name: '1¢, 100 credits, $1.00 a spin' }).isDisabled(), true);  // the current bet
+    await page.getByRole('button', { name: 'Keep the current bet' }).click();
+
+    await page.getByRole('button', { name: 'End session' }).click();
+    await page.getByLabel('Cash-out amount in dollars').fill('240');
+    await page.getByLabel('Notes').fill('end-to-end check');
+    await page.getByRole('button', { name: 'Save session' }).click();
+    await page.waitForSelector('.plan-grid');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('crb.v1.planner.sessions')));
+    assert.equal(saved.length, 1);
+    assert.deepEqual(
+      [saved[0].machineNumber, saved[0].casino, saved[0].totalBet, saved[0].cashIn, saved[0].cashOut, saved[0].net, saved[0].estimatedSpins, saved[0].goal],
+      ['40112', 'Test Casino', 100, 20000, 24000, 4000, 30, 'shots']);
+    assert.deepEqual(saved[0].bonuses, [{ spinsSincePrevious: 30, win: 4500, bet: 100 }]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('crb.v1.planner.active')), 'null');
+    step('planner: checklist, spin estimate, bonus, decision card, balance, re-plan and end session');
 
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
