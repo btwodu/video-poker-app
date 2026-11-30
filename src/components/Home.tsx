@@ -1,9 +1,8 @@
-import { BASE_GAMES, FEATURE_GAMES, GOALS, SLOT_GAMES } from '../data';
+import { BASE_GAMES, FEATURE_GAMES, GOALS } from '../data';
 import type { Game, GoalId, Level } from '../data/types';
 import { formatRtp, matchPaytable } from '../games/paytable';
 import { ADVICE, actualPreference, targetPreference } from '../games/preference';
 import { loadActualPays } from '../storage/store';
-import { isTuned, readTuning } from '../slots/tuning';
 import { Badge } from './common';
 
 const RANK: Level[] = ['preferred', 'good', 'situational', 'unknown', 'pass'];
@@ -18,9 +17,7 @@ function standing(game: Game, goal: GoalId) {
 
 function Tile({ game, goal }: { game: Game; goal: GoalId }) {
   const { pref, match } = standing(game, goal);
-  const tuned = game.kind === 'slot' && isTuned(readTuning(), game.id);
-  const detail = tuned ? 'Your own rules are in effect'
-    : game.kind !== 'base' ? `${game.tileHeadline} · ${game.tileNote}`
+  const detail = game.kind !== 'base' ? `${game.tileHeadline} · ${game.tileNote}`
     : match ? `Your machine: ${match.config ? match.config.label : 'table not in rulebook'}`
     : `${game.target.label} · ${game.target.volatility}`;
   const rtp = game.kind !== 'base' ? null : match ? (match.config ? formatRtp(match.config.rtp) : '?') : formatRtp(game.target.rtp);
@@ -66,14 +63,8 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
 
         <h2 className="section-title">Persistent State</h2>
         <div className="tiles">{byPreference(stateGames).map((g) => <Tile key={g.id} game={g} goal={goal} />)}</div>
-        <h2 className="section-title">Persistent-State Slots</h2>
-        <div className="tiles">{byPreference(SLOT_GAMES).map((g) => <Tile key={g.id} game={g} goal={goal} />)}</div>
-        <p className="muted small pad">
-          A slot appears here only when its entry condition has a citation.
-        </p>
-
         <nav className="footer-nav">
-          <a href="#/log">Log and export</a>
+          <a href="#/log">Observation log</a>
           <a href="#/sources">Sources</a>
         </nav>
         <p className="muted small pad">

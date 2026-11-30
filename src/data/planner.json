@@ -1,0 +1,29 @@
+{
+  "comment": "Defaults for the Slot Session Planner. The model constants come from a rough simulation, so every percentage is shown as a whole-number estimate.",
+  "denominations": [1, 2, 5, 10, 100, 200, 500],
+  "baseCreditSets": [50, 75, 88, 100],
+  "defaultMultipliers": [1, 2, 3, 4, 5],
+  "lossRate": { "default": 0.4, "min": 0.25, "max": 0.55, "step": 0.01 },
+  "volatilityFactor": { "low": 0.93, "medium": 0.85, "high": 0.8 },
+  "defaults": { "bonusInterval": 200, "volatility": "medium", "avgBonusPay": 45 },
+  "targets": [0.65, 0.75, 0.87, 0.95],
+  "nearTargetPoints": 0.1,
+  "thinBets": 20,
+  "bankroll": { "stepCents": 2000, "minCents": 2000, "maxCents": 200000, "presetsCents": [10000, 20000, 30000, 50000, 100000] },
+  "paces": [6, 8, 10, 12],
+  "observedMinBonuses": 10,
+  "profiles": [
+    {
+      "id": "example-100",
+      "name": "Example: penny to dime, 100 credits",
+      "denominations": [1, 2, 5, 10],
+      "baseCredits": 100,
+      "multipliers": [1, 2, 3, 4, 5],
+      "notes": "100 to 500 credits; bets from $1.00 to $50.00."
+    },
+    { "id": "generic-50", "name": "Generic 50 credits", "baseCredits": 50 },
+    { "id": "generic-75", "name": "Generic 75 credits", "baseCredits": 75 },
+    { "id": "generic-88", "name": "Generic 88 credits", "baseCredits": 88 },
+    { "id": "generic-100", "name": "Generic 100 credits", "baseCredits": 100 }
+  ]
+}

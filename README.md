@@ -17,8 +17,6 @@ It does not predict outcomes. Returns are long-run theoretical figures that assu
 | Reference | Super Times Pay, Ten Play | Facts with sources; Ten Play links to each base game's bet calculator |
 | Persistent state | Ultimate X Bonus Streak | Published entry thresholds for six configurations, exit rule |
 | Persistent state | Ultimate X | Published rule: any abandoned multiplier is worth one hand at five coins per line |
-| Persistent-state slots | Buffalo Link, Scarab, Rich Little Piggies (Meal Ticket, Hog Wild) | Fixed → Current → Exit check with cited entry rules, carried over from the slot-strategy-app project |
-| Persistent-state slots | Buffalo Ascension, Cash Falls | Same flow; rules checked against the live Wizard of Odds pages on 2026-11-28 |
 
 ## Development
 
