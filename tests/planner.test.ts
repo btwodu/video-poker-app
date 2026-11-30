@@ -166,13 +166,13 @@ describe('plan draft and locked plan', () => {
   const settings = defaultSettings();
 
   it('the draft survives a reload', () => {
-    const draft: PlanDraft = { goal: 'shots', bankroll: 30000, profileId: 'generic-88', target: 0.75, selected: { denomination: 2, multiplier: 3 }, pocketPercent: 25 };
+    const draft: PlanDraft = { goal: 'shots', bankroll: 30000, profileId: 'generic-88', target: 0.75, selected: { denomination: 2, multiplier: 3 }, pocketPercent: 25, useObserved: false };
     saveDraft(draft);
     expect(loadDraft()).toEqual(draft);
   });
   it('starting a session locks a snapshot of the plan', () => {
     const profile = seedProfiles()[3]; // generic 88 credits
-    const draft: PlanDraft = { goal: 'last', bankroll: 20000, profileId: profile.id, target: 0.87, selected: { denomination: 1, multiplier: 1 }, pocketPercent: 20 };
+    const draft: PlanDraft = { goal: 'last', bankroll: 20000, profileId: profile.id, target: 0.87, selected: { denomination: 1, multiplier: 1 }, pocketPercent: 20, useObserved: false };
     const grid = buildGrid(profile, settings, draft);
     const plan = lockPlan(draft, profile, settings, findCell(grid, draft.selected)!);
     expect(plan).toMatchObject({ bet: 88, credits: 88, denomination: 1, betsForTarget: 193, pocketPercent: 20, bankroll: 20000 });

@@ -83,6 +83,12 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
               <span className="tile-line">Bankroll, bet size and exit rules before you arrive</span>
             </span>
           </a>
+          <a className="tile planner-tile" href="#/sessions">
+            <span className="tile-main">
+              <span className="tile-name">Log and learn</span>
+              <span className="tile-line">Past sessions, what each game has shown, export</span>
+            </span>
+          </a>
         </div>
         <p className="muted small pad">{PLANNER_LINE}</p>
 

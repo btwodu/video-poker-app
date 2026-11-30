@@ -252,3 +252,13 @@ select, .field input {
 .money-input { margin: 4px 0 10px; }
 .money-input input { width: 100%; flex: 1; text-align: left; font-size: 24px; height: 52px; }
 .live-status strong { font-size: 24px; }
+
+.session-net { font: 700 20px var(--serif); margin: 4px 0; }
+.session-net.ahead { color: var(--pos); }
+.session-net.behind { color: var(--neg); }
+.stats > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--rule); }
+.stats dt { margin: 0; }
+.stats dd { text-align: right; }
+.observed { margin: 10px 0 6px; padding: 10px 12px; border-radius: 6px; background: #ebe3cc; }
+.observed .label { margin-top: 0; color: var(--ink); }
+.session-net span { font: 400 13px var(--sans); }

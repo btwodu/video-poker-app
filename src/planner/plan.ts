@@ -18,6 +18,8 @@ export interface PlanDraft {
   selected: { denomination: Cents; multiplier: number } | null;
   /** Share of any bonus win to set aside, 0 to 100. */
   pocketPercent: number;
+  /** Use the interval and average bonus pay observed in the log, where enough bonuses are logged. */
+  useObserved: boolean;
 }
 
 export interface Cell {

@@ -3,7 +3,8 @@ import { approxPercent, betsNeeded, denominationLabel, money, moneyShort } from 
 import { buildGrid, findCell, lockPlan, modelFor, preselect, type Cell, type PlanDraft } from '../../planner/plan';
 import { PLANNER } from '../../planner/profiles';
 import { startSession } from '../../planner/session';
-import { loadActive, loadDraft, loadProfiles, loadSettings, saveActive, saveDraft } from '../../planner/storage';
+import { gameStats, intervalLabel, observedReady, withObserved } from '../../planner/stats';
+import { loadActive, loadDraft, loadProfiles, loadSessions, loadSettings, saveActive, saveDraft } from '../../planner/storage';
 import { Page, Section } from '../common';
 import { PlannerFooter } from './PlannerFooter';
 
@@ -39,7 +40,14 @@ export function PlanScreen() {
     return pick ? { ...saved, selected: { denomination: pick.denomination, multiplier: pick.multiplier } } : saved;
   });
   const active = useMemo(loadActive, []);
-  const profile = profiles.find((p) => p.id === draft.profileId) ?? profiles[0];
+  const sessions = useMemo(loadSessions, []);
+  // The profile as planned with: its own defaults, or the values observed in the log when switched on.
+  const resolve = (d: PlanDraft) => {
+    const base = profiles.find((p) => p.id === d.profileId) ?? profiles[0];
+    const stats = gameStats(sessions, base.id);
+    return { stats, profile: d.useObserved ? withObserved(base, stats) : base };
+  };
+  const { profile, stats } = resolve(draft);
   const grid = useMemo(() => buildGrid(profile, settings, draft), [profile, settings, draft]);
   const model = modelFor(profile, settings);
 
@@ -47,8 +55,7 @@ export function PlanScreen() {
   const update = (change: Partial<PlanDraft>) => {
     const next = { ...draft, ...change };
     if (!('selected' in change)) {
-      const nextProfile = profiles.find((p) => p.id === next.profileId) ?? profiles[0];
-      const pick = preselect(buildGrid(nextProfile, settings, next), next.goal);
+      const pick = preselect(buildGrid(resolve(next).profile, settings, next), next.goal);
       next.selected = pick ? { denomination: pick.denomination, multiplier: pick.multiplier } : null;
     }
     setDraftState(next); saveDraft(next);
@@ -102,8 +109,21 @@ export function PlanScreen() {
         <select aria-label="Game profile" value={profile.id} onChange={(e) => update({ profileId: e.target.value })}>
           {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
+        {stats.bonuses > 0 && (
+          <div className="observed">
+            <p className="label">Observed in your log: bonus {intervalLabel(stats)}, average pay {stats.meanPay === null ? '–' : `${stats.meanPay.toFixed(1)}×`} the bet</p>
+            {observedReady(stats) ? (
+              <div className="chips" role="group" aria-label="Values to plan with">
+                <button type="button" className={draft.useObserved ? 'chip' : 'chip on'} onClick={() => update({ useObserved: false })}>Use defaults</button>
+                <button type="button" className={draft.useObserved ? 'chip on' : 'chip'} onClick={() => update({ useObserved: true })}>Use observed</button>
+              </div>
+            ) : (
+              <p className="muted small">Offered in place of the defaults once {PLANNER.observedMinBonuses} bonuses are logged for this game.</p>
+            )}
+          </div>
+        )}
         <p className="muted small">
-          Assumes a bonus about every {profile.bonusInterval} spins, {profile.volatility} volatility, an average bonus of{' '}
+          {draft.useObserved && observedReady(stats) ? 'Using your observed values. ' : ''}Assumes a bonus about every {profile.bonusInterval} spins, {profile.volatility} volatility, an average bonus of{' '}
           {profile.avgBonusPay}× the bet, and a base-game loss rate of {settings.lossRate.toFixed(2)}. These are rough
           defaults, not measurements of this machine.
         </p>

@@ -144,7 +144,7 @@ export function MachineScreen() {
           onSave={(cents, notes) => {
             saveSessions([...loadSessions(), endSession(session, new Date(), cents, notes)]);
             setSession(null);
-            window.location.hash = '#/planner';
+            window.location.hash = '#/sessions';
           }} />
         <PlannerFooter />
       </Page>

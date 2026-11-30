@@ -15,7 +15,7 @@ const minutes = (n: number) => T0 + n * 60000;
 /** A locked plan on the example profile (bonus about every 200 spins) at 1c x 100 = $1.00. */
 function plan(goal: Goal, bankroll: number, over: { pocketPercent?: number; target?: number; interval?: number } = {}): LockedPlan {
   const profile = { ...seedProfiles()[0], bonusInterval: over.interval ?? 200 };
-  const draft = { goal, bankroll, profileId: profile.id, target: over.target ?? 0.87, selected: { denomination: 1, multiplier: 1 }, pocketPercent: over.pocketPercent ?? 0 };
+  const draft = { goal, bankroll, profileId: profile.id, target: over.target ?? 0.87, selected: { denomination: 1, multiplier: 1 }, pocketPercent: over.pocketPercent ?? 0, useObserved: false };
   return lockPlan(draft, profile, settings, findCell(buildGrid(profile, settings, draft), draft.selected)!);
 }
 const begin = (p: LockedPlan): ActiveSession => startSession(p, new Date(T0), 8);

@@ -26,7 +26,7 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 10);
+    assert.equal(await page.locator('.tile').count(), 11);
     await shot('home');
     step('home shows 9 game tiles and the planner');
 
@@ -197,7 +197,7 @@ const shots = process.argv[2];
     await page.getByLabel('Cash-out amount in dollars').fill('240');
     await page.getByLabel('Notes').fill('end-to-end check');
     await page.getByRole('button', { name: 'Save session' }).click();
-    await page.waitForSelector('.plan-grid');
+    await page.waitForSelector('text=Export all data');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('crb.v1.planner.sessions')));
     assert.equal(saved.length, 1);
     assert.deepEqual(
@@ -206,6 +206,56 @@ const shots = process.argv[2];
     assert.deepEqual(saved[0].bonuses, [{ spinsSincePrevious: 30, win: 4500, bet: 100 }]);
     assert.equal(await page.evaluate(() => localStorage.getItem('crb.v1.planner.active')), 'null');
     step('planner: checklist, spin estimate, bonus, decision card, balance, re-plan and end session');
+
+    // Slot Session Planner: log and learn
+    const byGame = page.locator('.card', { hasText: 'By game' });
+    assert.match(await byGame.innerText(), /≈ 30[\s\S]*Bonuses \(k\)\s*1[\s\S]*every ≈ 30 spins \(k = 1, ±100%\)[\s\S]*mean 45\.0×, median 45\.0×/i);
+    assert.match(await byGame.innerText(), /once 10 bonuses are logged \(1 so far\)/);
+    const sessionsCard = page.locator('.card', { hasText: 'Sessions (1)' });
+    assert.match(await sessionsCard.innerText(), /\+\$40\.00[\s\S]*in \$200\.00, out \$240\.00[\s\S]*Bonus shots · 1¢ × 100 credits[\s\S]*Test Casino · machine 40112[\s\S]*Notes: end-to-end check/);
+    await shot('log');
+
+    const fs = require('fs');
+    const [jsonFile] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export all data (JSON)' }).click()]);
+    const bundle = JSON.parse(fs.readFileSync(await jsonFile.path(), 'utf8'));
+    assert.equal(bundle.format, 'casino-rule-book.planner');
+    assert.equal(bundle.sessions.length, 1);
+    assert.equal(bundle.profiles.length, 5);
+    assert.ok(Array.isArray(bundle.observations) && bundle.settings.lossRate === 0.4);
+    const [csvFile] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export sessions (CSV)' }).click()]);
+    const csv = fs.readFileSync(await csvFile.path(), 'utf8');
+    assert.match(csv, /^started,ended,casino,machine,game,goal,/);
+    assert.match(csv, /Test Casino,40112,"Example: penny to dime, 100 credits",Bonus shots,0\.01,100,1,1\.00,200\.00,240\.00,40\.00,30,1,30@45\.00,0,,end-to-end check/);
+
+    // Import: a file with ten more bonuses on the same game unlocks the observed values.
+    const extra = { ...bundle.sessions[0], id: 'imported-1', startedAt: '2026-11-01T18:00:00.000Z', estimatedSpins: 1620, cashOut: 15000, net: -5000,
+      bonuses: Array.from({ length: 10 }, () => ({ spinsSincePrevious: 150, win: 4000, bet: 100 })) };
+    const importPath = require('path').join(require('os').tmpdir(), 'rule-book-import-check.json');
+    fs.writeFileSync(importPath, JSON.stringify({ ...bundle, sessions: [extra], profiles: [], observations: [] }));
+    await page.getByLabel('Import file').setInputFiles(importPath);
+    assert.match(await page.locator('[role=status]').innerText(), /Imported 1 session, 0 profiles and 0 diary entries/);
+    assert.match(await page.locator('.card', { hasText: 'Sessions (2)' }).innerText(), /Sessions \(2\)/i);
+    assert.match(await byGame.innerText(), /every ≈ 150 spins \(k = 11, ±30%\)[\s\S]*switch them on from the Plan screen/);
+    fs.writeFileSync(importPath, '{"format":"something-else"}');
+    await page.getByLabel('Import file').setInputFiles(importPath);
+    assert.match(await page.locator('[role=status]').innerText(), /Nothing was imported\. That file is not a Rule Book planner export/);
+
+    await page.reload();
+    await page.waitForSelector('text=Export all data');
+    assert.match(await page.locator('.card', { hasText: 'Sessions (2)' }).innerText(), /Sessions \(2\)/i); // the log survives a reload
+    await page.goto(URL + '#/planner');
+    await page.waitForSelector('.plan-grid');
+    assert.match(await page.locator('.observed').innerText(), /Observed in your log: bonus every ≈ 150 spins \(k = 11, ±30%\), average pay 40\.5× the bet/);
+    await page.getByRole('button', { name: /Last until a bonus/ }).click();
+    const before = await page.getByRole('button', { name: '1¢, 100 credits, $1.00 a spin' }).innerText();
+    assert.match(before, /200 bets[\s\S]*≈ 88%/);   // default: a bonus about every 200 spins
+    await page.getByRole('button', { name: 'Use observed' }).click();
+    const after = await page.getByRole('button', { name: '1¢, 100 credits, $1.00 a spin' }).innerText();
+    assert.match(after, /200 bets[\s\S]*≈ 94%/);    // observed: about every 150 spins
+    assert.match(await page.locator('.card', { hasText: '3 · Game' }).innerText(), /Using your observed values\. Assumes a bonus about every 150 spins[\s\S]*40\.5× the bet/);
+    await shot('plan-observed');
+    await page.getByRole('button', { name: 'Use defaults' }).click();
+    step('planner: log, per-game stats, JSON and CSV export, import, observed values');
 
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');

@@ -21,7 +21,7 @@ export const saveProfiles = (profiles: GameProfile[]): void => save(KEYS.profile
 
 const blankDraft = (): PlanDraft => ({
   goal: 'last', bankroll: PLANNER.bankroll.presetsCents[1], profileId: seedProfiles()[0].id,
-  target: PLANNER.targets[2], selected: null, pocketPercent: 0,
+  target: PLANNER.targets[2], selected: null, pocketPercent: 0, useObserved: false,
 });
 
 /** The plan being prepared; kept so the Plan screen reopens where it was left. */
