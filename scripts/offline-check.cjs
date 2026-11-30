@@ -28,6 +28,7 @@ const shots = process.argv[2];
     await page.waitForSelector('.tile');
     assert.equal(await page.locator('.tile').count(), 11);
     await shot('home');
+    assert.match(await page.locator('.version-line').innerText(), /^Version built .+ · [0-9a-f]{7}$/);
     step('home shows 9 game tiles and the planner');
 
     const badgeOf = (name) => page.locator('.tile', { hasText: name }).first().locator('.badge-label').innerText();

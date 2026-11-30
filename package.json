@@ -9,6 +9,7 @@
     "preview": "vite preview --port 4173 --strictPort",
     "test": "vitest run",
     "test:offline": "node scripts/offline-check.cjs",
+    "test:update": "node scripts/update-check.cjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

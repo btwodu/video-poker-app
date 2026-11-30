@@ -5,6 +5,7 @@ import { ADVICE, actualPreference, targetPreference } from '../games/preference'
 import { loadActualPays } from '../storage/store';
 import { money } from '../planner/math';
 import { loadActive } from '../planner/storage';
+import { versionLabel } from '../version';
 import { PLANNER_LINE } from './planner/PlannerFooter';
 import { Badge } from './common';
 
@@ -100,6 +101,7 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
           Badges grade the benchmark paytable for your goal, or the paytable you entered for that game. They are not a prediction and never a guarantee of
           profit; returns assume optimal strategy over the long run.
         </p>
+        <p className="muted small pad version-line">{versionLabel()}</p>
       </main>
     </div>
   );

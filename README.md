@@ -51,6 +51,7 @@ npm test             # unit tests (about eight minutes: every return and card is
 npm run build        # type-check and production build into dist/
 npm run preview      # serve dist/ on http://localhost:4173
 npm run test:offline # end-to-end + offline check against the build (needs Playwright with Chromium)
+npm run test:update  # update hand-over: publishes a newer build under the open app and expects it to reload
 ```
 
 `npm run test:offline` drives the built app at iPhone size: tiles, goal badges, paytable entry, the
@@ -64,6 +65,11 @@ any HTTPS static host (GitHub Pages, Netlify, Cloudflare Pages). HTTPS is requir
 This repo deploys itself to GitHub Pages: `.github/workflows/deploy.yml` runs the tests, builds and
 publishes on every push to `main`. One-time setup: Settings > Pages > Source: "GitHub Actions". The app
 is then served at `https://<owner>.github.io/<repo>/`.
+
+**Updates.** The app checks for a new version on every fresh load and whenever it returns to the
+foreground (at most once a minute, and only when online). A new version installs in the background and
+the app reloads itself once; saved data is not touched. The home screen footer shows the build date and
+commit ("Version built ... · abc1234"), which should match the latest deploy.
 
 To install on iPhone: open the URL in Safari, Share, Add to Home Screen. Open it once while online; after
 that everything works with no connection. New versions install themselves the next time the app is opened
