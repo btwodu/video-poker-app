@@ -26,9 +26,9 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 15);
+    assert.equal(await page.locator('.tile').count(), 11);
     await shot('home');
-    step('home shows 15 game tiles');
+    step('home shows 9 game tiles and the planner');
 
     const badgeOf = (name) => page.locator('.tile', { hasText: name }).first().locator('.badge-label').innerText();
     assert.match(await badgeOf('Jacks or Better'), /PREFERRED/);
@@ -120,106 +120,177 @@ const shots = process.argv[2];
     await shot('ultimate-x');
     step('persistent state: Bonus Streak and Ultimate X qualify with exit, NO RULE when unlisted');
 
-    await page.goto(URL + '#/game/buffalo-link');
-    await page.getByLabel('Buffalo collected', { exact: true }).fill('1374');
-    await page.getByRole('button', { name: 'Evaluate' }).click();
-    assert.match(await page.locator('.verdict').innerText(), /PASS[\s\S]*1374 is below 1375/);
-    await page.getByRole('button', { name: 'Increase Buffalo collected' }).click();
-    await page.getByRole('button', { name: 'Evaluate' }).click();
-    assert.match(await page.locator('.verdict-play').innerText(), /QUALIFIES[\s\S]*1375/);
-    assert.match(await page.locator('.card', { hasText: '3 · Exit' }).innerText(), /PLAY UNTIL FREE FEATURE TRIGGERS/);
-    await shot('buffalo-link');
-    await page.getByRole('button', { name: 'Feature hit' }).click();
-    await page.getByLabel('Buffalo collected', { exact: true }).fill('100');
-    await page.getByRole('button', { name: 'Evaluate' }).click();
-    assert.match(await page.locator('.card', { hasText: '3 · Exit' }).innerText(), /EXIT[\s\S]*thesis is over/);
-    // Tune rules: raise the Buffalo entry, see the verdict change and the override label, then reset.
-    await page.goto(URL + '#/game/buffalo-link');
-    await page.getByRole('button', { name: 'Tune rules' }).click();
-    await page.getByLabel('Note').fill('bank C test');
-    await page.getByLabel('Buffalo entry', { exact: true }).fill('1450');
-    await page.getByRole('button', { name: 'Set to 1450' }).click();
-    assert.match(await page.locator('.card', { hasText: 'Change history' }).innerText(), /entry: 1375 to 1450 · bank C test/);
-    await page.getByRole('button', { name: 'Back to Buffalo Link' }).click();
-    assert.match(await page.locator('.card', { hasText: '1 · Fixed' }).innerText(), /Entry: 1450\+ Buffalo[\s\S]*Your own rules are in effect/);
-    await page.getByLabel('Buffalo collected', { exact: true }).fill('1400');
-    await page.getByRole('button', { name: 'Evaluate' }).click();
-    assert.match(await page.locator('.verdict').innerText(), /PASS[\s\S]*1400 is below 1450/);
-    await page.getByRole('button', { name: 'Show sources' }).click();
-    assert.match(await page.locator('.card', { hasText: '1 · Fixed' }).innerText(), /Your override \(v1, [^)]*\): bank C test/);
-    await shot('buffalo-tuned');
+    // Slot Session Planner: plan screen
     await page.goto(URL);
-    assert.match(await page.locator('.tile', { hasText: 'Buffalo Link' }).innerText(), /Your own rules are in effect/);
-    await page.goto(URL + '#/game/buffalo-link');
-    await page.getByRole('button', { name: 'Tune rules' }).click();
-    await shot('tune-rules');
-    await page.getByRole('button', { name: 'Reset to sourced' }).click();
-    await page.getByRole('button', { name: 'Back to Buffalo Link' }).click();
-    await page.getByLabel('Buffalo collected', { exact: true }).fill('1400');
-    await page.getByRole('button', { name: 'Evaluate' }).click();
-    assert.match(await page.locator('.verdict-play').innerText(), /QUALIFIES[\s\S]*published rule/);
-    step('Tune rules: override, label, history and reset');
+    assert.match(await page.locator('main').innerText(), /Bet sizing changes how long a bankroll lasts, not the house edge\./);
+    await page.getByRole('link', { name: /Plan a session/ }).click();
+    await page.waitForSelector('.plan-grid');
+    assert.equal(await page.locator('.plan-cell').count(), 20);
+    const picked = page.locator('.plan-cell.on');
+    assert.match(await picked.innerText(), /\$1\.00[\s\S]*200 bets[\s\S]*≈ 88%/); // $200, 87% target: largest bet that meets it
+    assert.match(await page.locator('.plan-cell', { hasText: '$2.00' }).first().innerText(), /same bet/i);
+    await shot('plan-last');
+    await page.getByRole('group', { name: 'Bankroll presets' }).getByRole('button', { name: '$500' }).click();
+    assert.match(await page.locator('.plan-cell.on').innerText(), /\$2\.00[\s\S]*250 bets/);
+    await page.getByRole('button', { name: /Bonus shots/ }).click();
+    assert.equal(await page.locator('.plan-cell.on').count(), 0);
+    await page.getByRole('group', { name: 'Bankroll presets' }).getByRole('button', { name: '$200' }).click();
+    await page.getByRole('button', { name: '1¢, 100 credits, $1.00 a spin' }).click();
+    assert.match(await page.locator('.plan-cell.on').innerText(), /\$45 shot[\s\S]*× 4/);
+    await shot('plan-shots');
+    await page.getByLabel('Pocket percentage').fill('25');
+    await page.reload();
+    await page.waitForSelector('.plan-grid');
+    assert.match(await page.locator('.plan-cell.on').innerText(), /\$45 shot/); // the draft survives a reload
+    await page.getByRole('button', { name: 'Start session' }).click();
+    await page.waitForSelector('text=Locked bet');
+    assert.match(await page.locator('.locked-bet').innerText(), /\$1\.00 a spin[\s\S]*Bonus shots, \$45\.00 a shot · pocket 25% of any bonus win · no reloads/);
+    await page.goto(URL);
+    assert.match(await page.locator('.tile', { hasText: 'Session in progress' }).innerText(), /\$1\.00 a spin/);
+    step('planner: plan screen, grids, same-bet tags, draft persistence and start session');
 
+    // Slot Session Planner: at the machine
+    await page.locator('.tile', { hasText: 'Session in progress' }).click();
+    await page.waitForSelector('text=Before the first spin');
+    const begin = page.getByRole('button', { name: 'Confirm and begin' });
+    assert.equal(await begin.isDisabled(), true);
+    const available = page.getByRole('group', { name: 'Bonus and jackpots available at this bet level' });
+    await available.getByRole('button', { name: 'No' }).click();
+    assert.match(await page.locator('.notice').innerText(), /Re-plan the bet above, or pick another machine/);
+    assert.equal(await begin.isDisabled(), true);
+    await available.getByRole('button', { name: 'Yes' }).click();
+    await page.getByLabel('Machine number').fill('40112');
+    await page.getByLabel('Casino').fill('Test Casino');
+    await begin.click();
+    await page.waitForSelector('.live-status');
+    assert.match(await page.locator('.live-status').innerText(), /CONTINUE[\s\S]*Shot 1 of 4 has 45 bets left/);
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Add 10 spins' }).click();
+    assert.match(await page.locator('.spin-count').innerText(), /30\s*spins/);
+    assert.match(await page.locator('.readout').innerText(), /33[\s\S]*bets left in shot[\s\S]*≈ \$188\.00/i);
+    assert.match(await page.locator('.shot-line').innerText(), /Shot 1 of 4 · ≈ \$33\.00 left in this shot/);
+    await shot('machine');
+    await page.reload();
+    await page.waitForSelector('.spin-count');
+    assert.match(await page.locator('.spin-count').innerText(), /30\s*spins/); // the running session survives a reload
 
-    await page.goto(URL + '#/game/piggies-hog-wild');
-    await page.getByLabel('Bet per spin').fill('3');
-    await page.getByLabel('Blue free spins', { exact: true }).fill('18');
-    await page.getByLabel('Mini').fill('120');
-    await page.getByLabel('Minor').fill('180');
-    assert.match(await page.locator('.card', { hasText: '2 · Current' }).innerText(), /Mini \+ Minor: \$300\.00 = 100\.0× bet/);
-    await page.getByRole('group', { name: 'Red wilds' }).getByRole('button', { name: '60', exact: true }).click();
-    await page.getByRole('button', { name: 'Evaluate' }).click();
-    assert.match(await page.locator('.verdict-play').innerText(), /QUALIFIES[\s\S]*Blue 18 free spins/);
-    await shot('piggies-hog-wild');
-    await page.goto(URL + '#/game/scarab');
-    await page.getByRole('group', { name: 'Game shown (last completed)' }).getByRole('button', { name: '4', exact: true }).click();
-    await page.getByRole('group', { name: 'Gold on reel 1' }).getByRole('button', { name: '1', exact: true }).click();
-    await page.getByRole('group', { name: 'Gold on reel 2' }).getByRole('button', { name: '1', exact: true }).click();
-    await page.getByRole('button', { name: 'Evaluate' }).click();
-    assert.match(await page.locator('.verdict-play').innerText(), /QUALIFIES[\s\S]*2 gold/);
-    assert.match(await page.locator('.card', { hasText: '1 · Fixed' }).innerText(), /Not verified whether gold positions change/);
-    await page.getByRole('radiogroup', { name: /Gold positions change/ }).getByRole('radio', { name: 'No' }).click();
-    assert.match(await page.locator('.card', { hasText: '1 · Fixed' }).innerText(), /shared across bets/);
-    await page.getByRole('button', { name: 'Evaluate' }).click();
-    await shot('scarab-identify');
-    await page.goto(URL + '#/game/piggies-meal-ticket');
-    await page.getByRole('radiogroup', { name: 'Version' }).getByRole('radio', { name: 'Hog Wild' }).click();
-    await page.waitForSelector('text=Red wilds');
-    assert.equal(await page.getByRole('radiogroup', { name: 'Version' }).getByRole('radio', { name: 'Hog Wild' }).getAttribute('aria-checked'), 'true');
-    step('slots: Buffalo Link, Piggies and Scarab evaluate, with exit flow and cabinet questions');
+    await page.getByRole('button', { name: 'Bonus hit' }).click();
+    assert.match(await page.locator('main').innerText(), /≈ 30 spins since the start/);
+    await page.getByRole('button', { name: '45× · $45.00' }).click();
+    assert.match(await page.locator('main').innerText(), /\$11\.25 of this will be pocketed \(25%\)/);
+    await shot('machine-bonus');
+    await page.getByRole('button', { name: /Record bonus of \$45\.00/ }).click();
+    const card = page.locator('.card', { hasText: 'After the bonus' });
+    assert.match(await card.innerText(), /CASH OUT[\s\S]*The session is ahead[\s\S]*\$11\.25 pocketed so far/);
+    await shot('machine-decision');
 
-    // Evaluation log and export: the steps above logged evaluations, an exit event and tuned-rule entries.
-    await page.goto(URL + '#/log');
-    const slotLog = page.locator('.card', { hasText: 'Slot evaluations' });
-    assert.match(await slotLog.innerText(), /Tapped: Feature hit/);
-    assert.match(await slotLog.innerText(), /PASS[\s\S]*meter 1400[\s\S]*rules v1/);
-    assert.match(await slotLog.innerText(), /QUALIFIES \(Buffalo meter 1375 ≥ 1375\)/);
-    await shot('slot-log');
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export JSON' }).click()]);
-    const exported = JSON.parse(require('fs').readFileSync(await download.path(), 'utf8'));
-    assert.ok(exported.log.length >= 5 && exported.exported && Array.isArray(exported.observations));
-    assert.equal(exported.tuning['buffalo-link'].history[0].note, 'bank C test');
-    assert.equal(exported.identity.scarab_state_scope, 'No');
-    assert.ok(exported.log.some((e) => e.game === 'scarab' && e.identity.scarab_state_scope === 'No'));
-    assert.ok(exported.log.some((e) => e.rules.version === 1 && e.rules.values.entry === 1450));
-    step('slot evaluation log and JSON export');
+    await page.getByRole('button', { name: 'Update balance' }).click();
+    await page.getByLabel('Credit meter in dollars').fill('240');
+    await page.getByRole('button', { name: 'Save balance' }).click();
+    assert.match(await page.locator('.readout').innerText(), /≈ \$228\.75/); // $240.00 on the meter less $11.25 pocketed
 
-    await page.goto(URL + '#/game/buffalo-ascension');
-    await page.getByLabel('Ways to win shown', { exact: true }).fill('3136');
-    await page.getByRole('button', { name: 'Evaluate' }).click();
-    assert.match(await page.locator('.verdict-play').innerText(), /QUALIFIES[\s\S]*3136 ways/);
-    await page.getByRole('radiogroup', { name: /Super Stampede/ }).getByRole('radio', { name: 'Yes' }).click();
-    assert.match(await page.locator('.card', { hasText: '1 · Fixed' }).innerText(), /Entry: 2,688 ways/);
-    await shot('buffalo-ascension');
-    await page.goto(URL + '#/game/cash-falls');
-    await page.getByRole('group', { name: 'Fewest coins missing on any one reel' }).getByRole('button', { name: '2', exact: true }).click();
-    await page.getByRole('button', { name: 'Evaluate' }).click();
-    assert.match(await page.locator('.verdict-pass').innerText(), /PASS[\s\S]*2 coins short/);
-    await page.getByRole('group', { name: 'Fewest coins missing on any one reel' }).getByRole('button', { name: '1', exact: true }).click();
-    await page.getByRole('button', { name: 'Evaluate' }).click();
-    assert.match(await page.locator('.card', { hasText: '3 · Exit' }).innerText(), /PLAY UNTIL THAT REEL FILLS OR ITS COINS DROP OFF/);
-    await shot('cash-falls');
-    step('slots added from research: Buffalo Ascension and Cash Falls');
+    await page.getByRole('button', { name: 'Re-plan the bet' }).click();
+    assert.equal(await page.getByRole('button', { name: '1¢, 200 credits, $2.00 a spin' }).isDisabled(), false); // ahead: a raise is allowed
+    assert.equal(await page.getByRole('button', { name: '1¢, 100 credits, $1.00 a spin' }).isDisabled(), true);  // the current bet
+    await page.getByRole('button', { name: 'Keep the current bet' }).click();
+
+    await page.getByRole('button', { name: 'End session' }).click();
+    await page.getByLabel('Cash-out amount in dollars').fill('240');
+    await page.getByLabel('Notes').fill('end-to-end check');
+    await page.getByRole('button', { name: 'Save session' }).click();
+    await page.waitForSelector('text=Export all data');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('crb.v1.planner.sessions')));
+    assert.equal(saved.length, 1);
+    assert.deepEqual(
+      [saved[0].machineNumber, saved[0].casino, saved[0].totalBet, saved[0].cashIn, saved[0].cashOut, saved[0].net, saved[0].estimatedSpins, saved[0].goal],
+      ['40112', 'Test Casino', 100, 20000, 24000, 4000, 30, 'shots']);
+    assert.deepEqual(saved[0].bonuses, [{ spinsSincePrevious: 30, win: 4500, bet: 100 }]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('crb.v1.planner.active')), 'null');
+    step('planner: checklist, spin estimate, bonus, decision card, balance, re-plan and end session');
+
+    // Slot Session Planner: log and learn
+    const byGame = page.locator('.card', { hasText: 'By game' });
+    assert.match(await byGame.innerText(), /≈ 30[\s\S]*Bonuses \(k\)\s*1[\s\S]*every ≈ 30 spins \(k = 1, ±100%\)[\s\S]*mean 45\.0×, median 45\.0×/i);
+    assert.match(await byGame.innerText(), /once 10 bonuses are logged \(1 so far\)/);
+    const sessionsCard = page.locator('.card', { hasText: 'Sessions (1)' });
+    assert.match(await sessionsCard.innerText(), /\+\$40\.00[\s\S]*in \$200\.00, out \$240\.00[\s\S]*Bonus shots · 1¢ × 100 credits[\s\S]*Test Casino · machine 40112[\s\S]*Notes: end-to-end check/);
+    await shot('log');
+
+    const fs = require('fs');
+    const [jsonFile] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export all data (JSON)' }).click()]);
+    const bundle = JSON.parse(fs.readFileSync(await jsonFile.path(), 'utf8'));
+    assert.equal(bundle.format, 'casino-rule-book.planner');
+    assert.equal(bundle.sessions.length, 1);
+    assert.equal(bundle.profiles.length, 5);
+    assert.ok(Array.isArray(bundle.observations) && bundle.settings.lossRate === 0.4);
+    const [csvFile] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export sessions (CSV)' }).click()]);
+    const csv = fs.readFileSync(await csvFile.path(), 'utf8');
+    assert.match(csv, /^started,ended,casino,machine,game,goal,/);
+    assert.match(csv, /Test Casino,40112,"Example: penny to dime, 100 credits",Bonus shots,0\.01,100,1,1\.00,200\.00,240\.00,40\.00,30,1,30@45\.00,0,,end-to-end check/);
+
+    // Import: a file with ten more bonuses on the same game unlocks the observed values.
+    const extra = { ...bundle.sessions[0], id: 'imported-1', startedAt: '2026-11-01T18:00:00.000Z', estimatedSpins: 1620, cashOut: 15000, net: -5000,
+      bonuses: Array.from({ length: 10 }, () => ({ spinsSincePrevious: 150, win: 4000, bet: 100 })) };
+    const importPath = require('path').join(require('os').tmpdir(), 'rule-book-import-check.json');
+    fs.writeFileSync(importPath, JSON.stringify({ ...bundle, sessions: [extra], profiles: [], observations: [] }));
+    await page.getByLabel('Import file').setInputFiles(importPath);
+    assert.match(await page.locator('[role=status]').innerText(), /Imported 1 session, 0 profiles and 0 diary entries/);
+    assert.match(await page.locator('.card', { hasText: 'Sessions (2)' }).innerText(), /Sessions \(2\)/i);
+    assert.match(await byGame.innerText(), /every ≈ 150 spins \(k = 11, ±30%\)[\s\S]*switch them on from the Plan screen/);
+    fs.writeFileSync(importPath, '{"format":"something-else"}');
+    await page.getByLabel('Import file').setInputFiles(importPath);
+    assert.match(await page.locator('[role=status]').innerText(), /Nothing was imported\. That file is not a Rule Book planner export/);
+
+    await page.reload();
+    await page.waitForSelector('text=Export all data');
+    assert.match(await page.locator('.card', { hasText: 'Sessions (2)' }).innerText(), /Sessions \(2\)/i); // the log survives a reload
+    await page.goto(URL + '#/planner');
+    await page.waitForSelector('.plan-grid');
+    assert.match(await page.locator('.observed').innerText(), /Observed in your log: bonus every ≈ 150 spins \(k = 11, ±30%\), average pay 40\.5× the bet/);
+    await page.getByRole('button', { name: /Last until a bonus/ }).click();
+    const before = await page.getByRole('button', { name: '1¢, 100 credits, $1.00 a spin' }).innerText();
+    assert.match(before, /200 bets[\s\S]*≈ 88%/);   // default: a bonus about every 200 spins
+    await page.getByRole('button', { name: 'Use observed' }).click();
+    const after = await page.getByRole('button', { name: '1¢, 100 credits, $1.00 a spin' }).innerText();
+    assert.match(after, /200 bets[\s\S]*≈ 94%/);    // observed: about every 150 spins
+    assert.match(await page.locator('.card', { hasText: '3 · Game' }).innerText(), /Using your observed values\. Assumes a bonus about every 150 spins[\s\S]*40\.5× the bet/);
+    await shot('plan-observed');
+    await page.getByRole('button', { name: 'Use defaults' }).click();
+    step('planner: log, per-game stats, JSON and CSV export, import, observed values');
+
+    // Slot Session Planner: games and settings, help
+    await page.getByRole('link', { name: 'Games and settings' }).click();
+    await page.waitForSelector('text=Game profiles');
+    await page.getByRole('group', { name: 'Denominations offered' }).getByRole('button', { name: '25¢' }).click();
+    await page.getByRole('button', { name: 'Edit Example: penny to dime, 100 credits' }).click();
+    await page.getByLabel('Profile name').fill('');
+    assert.equal(await page.getByRole('button', { name: 'Save profile' }).isDisabled(), true);
+    assert.match(await page.locator('.notice').innerText(), /Give the profile a name/);
+    await page.getByLabel('Profile name').fill('My Buffalo');
+    await page.getByRole('group', { name: 'Allowed denominations' }).getByRole('button', { name: '25¢' }).click();
+    await shot('profile-editor');
+    await page.getByRole('button', { name: 'Save profile' }).click();
+    assert.match(await page.locator('.card', { hasText: 'Game profiles' }).innerText(), /My Buffalo[\s\S]*1¢, 2¢, 5¢, 10¢, 25¢/);
+    await page.getByLabel('Base-game loss rate').fill('0.5');
+    await page.goto(URL + '#/planner');
+    await page.waitForSelector('.plan-grid');
+    assert.equal(await page.locator('.plan-cell').count(), 25); // five denominations now
+    assert.match(await page.getByRole('button', { name: '1¢, 100 credits, $1.00 a spin' }).innerText(), /≈ 82%/); // loss rate 0.50
+    assert.match(await page.locator('.card', { hasText: '3 · Game' }).innerText(), /loss rate of 0\.50/);
+    await page.reload();
+    await page.waitForSelector('.plan-grid');
+    assert.equal(await page.locator('.plan-cell').count(), 25); // profiles and settings survive a reload
+    await page.goto(URL + '#/planner-settings');
+    await page.getByRole('button', { name: 'Reset to 0.40' }).click();
+    await page.goto(URL + '#/planner');
+    await page.waitForSelector('.plan-grid');
+    assert.match(await page.getByRole('button', { name: '1¢, 100 credits, $1.00 a spin' }).innerText(), /≈ 88%/);
+    await page.getByRole('link', { name: 'check the help screen' }).click();
+    await page.waitForSelector('.formula');
+    const help = await page.locator('main').innerText();
+    assert.match(help, /P = 1 − exp\(−c × B ÷ \(d × n\)\)/);
+    assert.match(help, /The app has no source for it and no way to\s+check it/);
+    assert.match(help, /0\.93 for low, 0\.85 for medium, 0\.8 for high/);
+    step('planner: profile editor, denominations, loss rate, help');
 
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
@@ -242,7 +313,14 @@ const shots = process.argv[2];
     await page.waitForSelector('.playing-card:not(.blank)');
     await page.goto(URL + '#/game/ultimate-x-bonus-streak');
     await page.waitForSelector('.option');
-    step('works offline after first load (home, detail, trainer, state check)');
+    await page.goto(URL + '#/planner');
+    await page.waitForSelector('.plan-grid');
+    await page.goto(URL + '#/sessions');
+    await page.waitForSelector('text=Export all data');
+    assert.match(await page.locator('.card', { hasText: 'Sessions (2)' }).innerText(), /Sessions \(2\)/i);
+    await page.goto(URL + '#/planner-help');
+    await page.waitForSelector('.formula');
+    step('works offline after first load (home, detail, trainer, state check, planner and its log)');
 
     assert.deepEqual(errors, []);
     step('no page errors');

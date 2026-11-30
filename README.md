@@ -15,10 +15,32 @@ It does not predict outcomes. Returns are long-run theoretical figures that assu
 |---|---|---|
 | Video poker, full support | Jacks or Better, Bonus Poker, Double Bonus, Deuces Wild, Triple Bonus | Paytable check, strategy card, exact trainer |
 | Reference | Super Times Pay, Ten Play | Facts with sources; Ten Play links to each base game's bet calculator |
+| Slot Session Planner | any slot | Bankroll and bet sizing, session tracking and a log; no edge claimed |
 | Persistent state | Ultimate X Bonus Streak | Published entry thresholds for six configurations, exit rule |
 | Persistent state | Ultimate X | Published rule: any abandoned multiplier is worth one hand at five coins per line |
-| Persistent-state slots | Buffalo Link, Scarab, Rich Little Piggies (Meal Ticket, Hog Wild) | Fixed → Current → Exit check with cited entry rules, carried over from the slot-strategy-app project |
-| Persistent-state slots | Buffalo Ascension, Cash Falls | Same flow; rules checked against the live Wizard of Odds pages on 2026-11-28 |
+
+## Slot Session Planner
+
+A separate section for planning and running slot sessions. It claims no edge: bet sizing changes how
+long a bankroll lasts, not the house edge.
+
+| Screen | Route | What it does |
+|---|---|---|
+| Plan | `#/planner` | Goal, bankroll, game profile, bet grid against a target chance or as bonus shots, exit rules |
+| At the machine | `#/session` | Checklist, locked bet, spin estimate, bonus and balance entry, live status, decision card |
+| Log and learn | `#/sessions` | Saved sessions, per-game stats, JSON export and import, CSV export |
+| Games and settings | `#/planner-settings` | Game profiles, the denomination list, the base-game loss rate |
+| Help | `#/planner-help` | What the model is and is not |
+
+- **Maths** is in `src/planner/math.ts` as pure functions, with all money in integer cents:
+  `P = 1 - exp(-c * B / (d * n))` and `B = ceil(-ln(1 - P) * d * n / c)`. The constants are from a rough
+  simulation, so every percentage is shown as a whole number with "≈".
+- **Defaults** (denominations, base credit sets, volatility factors, loss rate range, targets, seed
+  profiles) are in `src/data/planner.json`.
+- **Session logic** is in `src/planner/session.ts`: every action is a pure function of the session and
+  the current time, so it is tested without a clock.
+- **Out of scope by design:** must-hit-by or persistent-state logic, expected value or edge estimates,
+  bet progressions, cloud sync.
 
 ## Development
 
@@ -75,10 +97,9 @@ scripts/                offline check and icon generation
   2,598,960 deals by the card ("first line that fits") and require the result to be within 0.02% of
   perfect play. The measured return is stored as `strategy.cardRtp` and shown in the app. Each line also
   carries an example hand that must be decided by that line and agree with the solver.
-- **Bonus Streak thresholds, the Ultimate X vulturing rule, Super Times Pay figures, slot entry rules
-  and game rules** are published figures from Wizard of Odds. They were read on the live pages on
-  2026-11-28; `sources.json` marks them `published` with the date, and the slot configs quote the
-  wording. The Light & Wonder help files cited for Rich Little Piggies could not be re-checked.
+- **Bonus Streak thresholds, the Ultimate X vulturing rule, Super Times Pay figures and game rules** are
+  published figures from Wizard of Odds. They were read on the live pages on 2026-11-28; `sources.json`
+  marks them `published` with the date.
 
 Rule: no citation, no recommendation. Unknown paytables get no return from the list, and unlisted
 state configurations get NO RULE.
@@ -143,26 +164,12 @@ For another Ultimate X style configuration, add an entry under `state.configs` i
 `deals` is how many deals consume the state that qualified. Add the citation to `sources.json`. The tests
 fail if a configuration has no source.
 
-For a slot machine, add a config in `src/data/slots/` and a small module in `src/slots/` (inputs, fixed
-panel, evaluate, exit events), then register both in `src/slots/registry.ts`. Every key listed in the
-config's `ruleKeys` must have a value in `fixed` and a citation in `source`; a `null` value means the
-rule is not sourced and the game answers NO RULE. Input controls are chosen from the range: buttons for
-12 or fewer values, a coarse slider with −/+ and typed entry for large counters, and dollar entry for
-jackpots (`widget: "currency"`).
-
-**Confirm the cabinet:** a slot config may list `identify` questions. An option either `selects` another
-game (the two Piggies versions) or `sets` fixed values on this one (Scarab's bet scope). Answers are
-stored on the device, logged with each evaluation, and applied before the player's overrides.
-
-**Tune rules:** list a strategy parameter under `tunable` in the slot's config to let the player override
-it in the app (never physics facts such as the terminal or reset value). Overrides are stored on the
-device with a version and change history, and are labelled "Your override" wherever the value is shown.
-`nullable` parameters have an Off state, which is how a thesis with no sourced rule stays dormant.
+The persistent-state slot games that were once here (Buffalo Link, Scarab and others) were removed when
+the Slot Session Planner replaced them; they remain in the git history.
 
 ## Local data
 
-Goal, entered paytables, trainer scores, slot rule overrides, the slot evaluation log and the diary are
-stored in `localStorage` on the device under keys starting `crb.v1.`. Every slot Evaluate and exit-event
-tap is logged with the rules version in effect. The Log screen's Export JSON button shares or downloads
-one file holding the evaluation log, the rule overrides with their history, the cabinet answers, and
-the diary. Nothing is sent anywhere. Observations never change the rules.
+Goal, entered paytables, trainer scores, the diary, and the planner's profiles, settings, plan draft,
+running session and saved sessions are stored in `localStorage` on the device under keys starting
+`crb.v1.`. The Log and learn screen exports everything the planner holds, plus the diary, as one JSON
+file, imports such a file back (merging by id), and exports sessions as CSV. Nothing is sent anywhere. Observations never change the rules.
