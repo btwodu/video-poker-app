@@ -43,6 +43,14 @@
     "historyShown": 12,
     "historyKept": 20
   },
+  "progressions": {
+    "comment": "Betting progressions compared by simulation. The choices are the app's own, not sourced figures.",
+    "sessions": 4000,
+    "paroliWins": 3,
+    "ladderSteps": 12,
+    "defaultBaseCents": 500,
+    "defaultMaxBetCents": 50000
+  },
   "greenBets": {
     "comment": "Inside bets that include a green pocket, by wheel. Triple-zero layouts differ between casinos, so only straight bets on the greens are offered there.",
     "single": {
