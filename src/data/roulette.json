@@ -28,6 +28,7 @@
     "defaultSpinsPerHour": 50,
     "hoursChoices": [1, 2, 3],
     "defaultHours": 1,
+    "highPaysChoices": [1, 2],
     "defaultBankrollCents": 20000,
     "sessions": 4000,
     "thinBustChance": 0.25,

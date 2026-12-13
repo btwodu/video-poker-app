@@ -466,6 +466,12 @@ const shots = process.argv[2];
     await shot('roulette');
     await rTap('19–36');
     assert.match(await outcome(), /\$24\.00\s*BET PER SPIN\s*63\.2%[\s\S]*\$1\.26/i);
+    // A machine whose 19–36 box pays 2 to 1: the figures follow, with a warning.
+    await page.getByRole('group', { name: 'The 19–36 box pays' }).getByRole('button', { name: '2 to 1' }).click();
+    assert.match(await page.locator('.card', { hasText: 'Your wheel' }).innerText(), /would favour the player by 42\.11%[\s\S]*“2 for 1” \(which is 1 to 1\)/);
+    assert.match(await outcome(), /\$24\.00\s*BET PER SPIN\s*63\.2%[\s\S]*\$0\.79\s*AVERAGE LOSS PER SPIN[\s\S]*\+\$9\.00/i);
+    await page.getByRole('group', { name: 'The 19–36 box pays' }).getByRole('button', { name: '1 to 1 (standard)' }).click();
+    assert.match(await outcome(), /\$1\.26\s*AVERAGE LOSS PER SPIN/i);
     await page.getByLabel('Pattern name').fill('With 19-36');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     const savedText = (n) => page.locator(`.saved-pattern[data-pattern="${n}"]`).innerText();

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fracText, percent, toNumber } from '../src/craps/frac';
 import { DOT_MODES, modeOf, spotPoint, spotRect, VIEW } from '../src/roulette/layout';
 import { sessionRisk } from '../src/roulette/session';
-import { addSaved, cleanPattern } from '../src/roulette/storage';
+import { addSaved, cleanPattern, playWheel } from '../src/roulette/storage';
 import { analyse, colourOf, columnOf, DEFAULT_WHEEL, findSpot, remarks, rowOf, spotMath, spotsFor, wheel, WHEELS, type Pattern } from '../src/roulette/bets';
 
 const single = wheel('single'), double = wheel('double'), triple = wheel('triple');
@@ -202,5 +202,28 @@ describe('saved patterns', () => {
     for (let i = 0; i < 20; i++) list = addSaved(list, `P${i}`, 'double', { red: 100 }, `x${i}`);
     expect(list).toHaveLength(12);
     expect(addSaved([], '   ', 'double', { red: 100 }, 'z')[0].name).toBe('Pattern');
+  });
+});
+
+describe('a machine that pays 19-36 differently', () => {
+  it('changes only that bet', () => {
+    const odd = playWheel('double', 2);
+    expect(playWheel('double', 1)).toBe(double);
+    expect(findSpot(odd, 'high')?.pays).toBe(2);
+    expect(findSpot(odd, 'low')?.pays).toBe(1);
+    expect(findSpot(double, 'high')?.pays).toBe(1);
+    // 18 pockets at 2 to 1: the player would be ahead by 16/38 of the bet.
+    expect(fracText(spotMath(findSpot(odd, 'high')!, odd).edge)).toBe('-8/19');
+    expect(fracText(spotMath(findSpot(odd, 'red')!, odd).edge)).toBe('1/19');
+  });
+  it('feeds through to a pattern', () => {
+    const odd = playWheel('double', 2);
+    const pattern: Pattern = { 'dozen:1': 1000, 'dozen:2': 1000, 'corner:25-26-28-29': 100, 'corner:32-33-35-36': 100, 'split:0-00': 100, high: 100 };
+    const a = analyse(pattern, odd);
+    expect(a.groups.map((g) => [g.net, g.pockets.length])).toEqual([[900, 6], [600, 18], [-600, 2], [-1200, 8], [-2100, 4]]);
+    // $1 more on the 18 high numbers: the average cost falls from 2400/19 to 2400/19 - 1800/38.
+    expect(toNumber(a.ev)).toBeCloseTo(-2400 / 19 + 1800 / 38, 9);
+    expect(addSaved([], 'x', 'double', pattern, 'a', 2)[0].highPays).toBe(2);
+    expect(addSaved([], 'x', 'double', pattern, 'a')[0].highPays).toBeUndefined();
   });
 });

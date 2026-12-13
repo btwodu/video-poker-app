@@ -3,7 +3,7 @@ import { percent, toNumber } from '../../craps/frac';
 import { analyse, findSpot, remarks, spotMath, wheel, WHEELS, type Spot, type WheelId } from '../../roulette/bets';
 import { DOT_MODES, type DotMode } from '../../roulette/layout';
 import { sessionRisk } from '../../roulette/session';
-import { addSaved, cleanPattern, loadBuilder, loadSaved, ROULETTE, saveBuilder, saveSaved, type BuilderState, type SavedPattern } from '../../roulette/storage';
+import { addSaved, cleanPattern, loadBuilder, loadSaved, playWheel, ROULETTE, saveBuilder, saveSaved, type BuilderState, type SavedPattern } from '../../roulette/storage';
 import { money } from '../../planner/math';
 import { Chips, Page, Section } from '../common';
 import { MoneyInput } from '../planner/MoneyInput';
@@ -25,7 +25,8 @@ export function RouletteScreen() {
   const [saved, setSaved] = useState<SavedPattern[]>(loadSaved);
   const [name, setName] = useState('');
   const update = (change: Partial<BuilderState>) => { const next = { ...state, ...change }; setState(next); saveBuilder(next); };
-  const w = wheel(state.wheelId);
+  const w = useMemo(() => playWheel(state.wheelId, state.highPays), [state.wheelId, state.highPays]);
+  const highStandard = state.highPays === 1;
   const { builder } = ROULETTE;
 
   const setPattern = (pattern: BuilderState['pattern']) => { setHistory([...history.slice(-30), state.pattern]); update({ pattern }); };
@@ -49,21 +50,24 @@ export function RouletteScreen() {
   const picked = selected ? findSpot(w, selected) : undefined;
   const pickedMath = picked ? spotMath(picked, w) : null;
   const perSpin = -toNumber(a.ev);
+  const highEdge = spotMath(findSpot(w, 'high') as Spot, w).edge;
+  /** A cost in cents as text; a negative cost is a gain, which only non-standard payouts can produce. */
+  const cost = (cents: number) => (cents >= 0 ? money(Math.round(cents)) : `+${money(Math.round(-cents))}`);
   const edgeText = percent(spotMath(findSpot(w, 'red') as Spot, w).edge);
   const betCount = Object.keys(state.pattern).length;
   const spins = state.hours * state.spinsPerHour;
   const risk = useMemo(() => sessionRisk(state.pattern, w, state.bankrollCents, spins, builder.sessions), [state.pattern, w, state.bankrollCents, spins, builder.sessions]);
   // Saved patterns are compared under the same bankroll and session length, each on its own wheel.
   const compared = useMemo(() => saved.map((p) => {
-    const pw = wheel(p.wheelId);
+    const pw = playWheel(p.wheelId, p.highPays ?? 1);
     return { p, pw, a: analyse(p.pattern, pw), risk: sessionRisk(p.pattern, pw, state.bankrollCents, spins, builder.sessions) };
   }), [saved, state.bankrollCents, spins, builder.sessions]);
   const keep = () => {
-    const next = addSaved(saved, name || `Pattern ${saved.length + 1}`, state.wheelId, state.pattern, `p${Date.now()}`);
+    const next = addSaved(saved, name || `Pattern ${saved.length + 1}`, state.wheelId, state.pattern, `p${Date.now()}`, state.highPays);
     setSaved(next); saveSaved(next); setName('');
   };
   const removeSaved = (id: string) => { const next = saved.filter((p) => p.id !== id); setSaved(next); saveSaved(next); };
-  const openSaved = (p: SavedPattern) => { setHistory([]); setSelected(null); update({ wheelId: p.wheelId, pattern: { ...p.pattern } }); window.scrollTo(0, 0); };
+  const openSaved = (p: SavedPattern) => { setHistory([]); setSelected(null); update({ wheelId: p.wheelId, pattern: { ...p.pattern }, highPays: p.highPays ?? 1 }); window.scrollTo(0, 0); };
 
   return (
     <Page title="Roulette bets">
@@ -71,6 +75,18 @@ export function RouletteScreen() {
         <p className="muted small">Count the green pockets on the machine or table. That decides the house edge more than any pattern of bets.</p>
         <Chips label="Wheel" options={WHEELS.map((x) => x.id)} value={state.wheelId} onChange={changeWheel} format={(id) => `${wheel(id).label} (${wheel(id).short})`} />
         <p className="small">House edge on this wheel: <strong>{edgeText}</strong> of everything you bet.</p>
+        <p className="field-label">The 19–36 box pays</p>
+        <Chips
+          label="The 19–36 box pays" options={builder.highPaysChoices} value={state.highPays} onChange={(v) => update({ highPays: v })}
+          format={(v) => (v === 1 ? '1 to 1 (standard)' : `${v} to 1`)}
+        />
+        {!highStandard && (
+          <p className="notice">
+            At {state.highPays} to 1 the 19–36 box would favour the player by {percent({ n: -highEdge.n, d: highEdge.d })}. No casino offers that on
+            purpose, so the label most likely reads “{state.highPays} for 1” (which is {state.highPays - 1} to 1) or belongs to another box. Check with
+            a $1 bet before relying on any figure below.
+          </p>
+        )}
       </Section>
 
       <Section title="Build a pattern" felt>
@@ -110,7 +126,7 @@ export function RouletteScreen() {
             <div className="craps-figures roulette-figures">
               <div><strong>{money(a.total)}</strong><span>Bet per spin</span></div>
               <div><strong>{chance(toNumber(a.win))}</strong><span>Spins that win</span></div>
-              <div><strong>{money(Math.round(perSpin))}</strong><span>Average loss per spin</span></div>
+              <div><strong>{cost(perSpin)}</strong><span>{perSpin >= 0 ? 'Average loss per spin' : 'Average gain per spin'}</span></div>
             </div>
             <table className="paytable outcome-table">
               <thead><tr><th>Result</th><th>Pockets</th><th>Chance</th></tr></thead>
@@ -141,7 +157,7 @@ export function RouletteScreen() {
             <p className="field-label">Hours</p>
             <Chips label="Hours" options={builder.hoursChoices} value={state.hours} onChange={(v) => update({ hours: v })} format={(v) => `${v} h`} />
             <p>
-              At {state.spinsPerHour} spins an hour this pattern costs about <strong>{money(Math.round(perSpin * state.spinsPerHour))}</strong> an
+              At {state.spinsPerHour} spins an hour this pattern {perSpin >= 0 ? 'costs' : 'gains'} about <strong>{money(Math.round(Math.abs(perSpin) * state.spinsPerHour))}</strong> an
               hour on average, with {money(a.total * state.spinsPerHour)} bet.
             </p>
             {risk && (
@@ -152,7 +168,7 @@ export function RouletteScreen() {
                   <div><strong>{approx(risk.aheadChance)}</strong><span>Finish ahead</span></div>
                 </div>
                 <p className="small">
-                  Over {spins} spins with {money(state.bankrollCents)}: the full session costs {money(Math.round(risk.fullCost))} on average. "Run out early"
+                  Over {spins} spins with {money(state.bankrollCents)}: the full session {risk.fullCost >= 0 ? 'costs' : 'gains'} {money(Math.round(Math.abs(risk.fullCost)))} on average. "Run out early"
                   means the bankroll could no longer cover the whole pattern before the last spin.
                 </p>
               </>
@@ -177,11 +193,11 @@ export function RouletteScreen() {
             <p className="muted small">Each compared over {spins} spins with {money(state.bankrollCents)}. Saving under an existing name replaces it.</p>
             {compared.map(({ p, pw, a: pa, risk: pr }) => (
               <div key={p.id} className="saved-pattern" data-pattern={p.name}>
-                <h3>{p.name} <small>{pw.label}</small></h3>
+                <h3>{p.name} <small>{pw.label}{p.highPays && p.highPays !== 1 ? ` · 19–36 pays ${p.highPays} to 1` : ''}</small></h3>
                 <div className="craps-figures four">
                   <div><strong>{money(pa.total)}</strong><span>Per spin</span></div>
                   <div><strong>{chance(toNumber(pa.win))}</strong><span>Spins win</span></div>
-                  <div><strong>{money(Math.round(-toNumber(pa.ev) * state.spinsPerHour))}</strong><span>Cost per hour</span></div>
+                  <div><strong>{cost(-toNumber(pa.ev) * state.spinsPerHour)}</strong><span>{toNumber(pa.ev) <= 0 ? 'Cost per hour' : 'Gain per hour'}</span></div>
                   <div className={pr && pr.bustChance >= builder.thinBustChance ? 'figure-warn' : ''}><strong>{pr ? approx(pr.bustChance) : '–'}</strong><span>Run out</span></div>
                 </div>
                 <p className="small">Worst spin {signed(pa.worst)}, best {signed(pa.best)}{pr ? `. Typical session ${whole(pr.p10)} to ${whole(pr.p90)}` : ''}.</p>

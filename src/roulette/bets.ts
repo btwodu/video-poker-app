@@ -9,7 +9,11 @@ import { frac, type Frac } from '../craps/frac';
 
 export type Cents = number;
 export type WheelId = 'single' | 'double' | 'triple';
-export interface Wheel { id: WheelId; label: string; short: string; greens: string[]; pockets: string[] }
+export interface Wheel {
+  id: WheelId; label: string; short: string; greens: string[]; pockets: string[];
+  /** Payouts that differ from the standard ones on this machine, by bet id ("to 1"). */
+  overrides?: Record<string, number>;
+}
 
 const NUMBERS = Array.from({ length: 36 }, (_, i) => i + 1);
 
@@ -79,14 +83,19 @@ export function spotsFor(w: Wheel): Spot[] {
   spots.push(spot('evenMoney', 'odd', 'Odd', NUMBERS.filter((n) => n % 2 === 1)));
   spots.push(spot('evenMoney', 'red', 'Red', NUMBERS.filter((n) => REDS.has(n))));
   spots.push(spot('evenMoney', 'black', 'Black', NUMBERS.filter((n) => !REDS.has(n))));
-  return spots;
+  const overrides = w.overrides;
+  return overrides ? spots.map((s) => (overrides[s.id] !== undefined ? { ...s, pays: overrides[s.id] } : s)) : spots;
 }
+
+/** The same wheel with some payouts replaced, for a machine that pays differently. */
+export const withPayouts = (w: Wheel, overrides: Record<string, number>): Wheel => ({ ...w, overrides });
 
 const cache = new Map<string, Map<string, Spot>>();
 /** Look up a bet by id on a wheel, or undefined if that wheel does not have it. */
 export function findSpot(w: Wheel, id: string): Spot | undefined {
-  let byId = cache.get(w.id);
-  if (!byId) { byId = new Map(spotsFor(w).map((s) => [s.id, s])); cache.set(w.id, byId); }
+  const key = w.overrides ? `${w.id}:${JSON.stringify(w.overrides)}` : w.id;
+  let byId = cache.get(key);
+  if (!byId) { byId = new Map(spotsFor(w).map((s) => [s.id, s])); cache.set(key, byId); }
   return byId.get(id);
 }
 

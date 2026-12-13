@@ -51,7 +51,7 @@ export function RouletteHelp() {
             above where it started when it wins.
           </li>
           <li><strong>The payouts.</strong> This app uses the usual ones: {payouts.straight} to 1 on a number, {payouts.split} split, {payouts.street} street, {payouts.corner} corner, {payouts.sixLine} six line, {payouts.dozen} on a dozen or column, {payouts.evenMoney} on red, black, odd, even, 1–18 and 19–36. If the machine pays less on anything, it costs more than shown here.</li>
-          <li><strong>A box that seems too good.</strong> Eighteen numbers paying 2 to 1 would favour the player heavily. No casino offers that; reread the label.</li>
+          <li><strong>A box that seems too good.</strong> Eighteen numbers paying 2 to 1 would favour the player heavily. No casino offers that; reread the label. If you want to see what it would mean, the builder lets you set what the 19–36 box pays.</li>
           <li><strong>The speed.</strong> A machine can spin several times as often as a table. The cost per hour rises with every extra spin.</li>
         </ul>
         <p className="muted small">The app assumes every pocket is equally likely. It cannot check how a particular machine picks its numbers.</p>
