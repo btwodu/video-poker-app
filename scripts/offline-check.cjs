@@ -497,7 +497,15 @@ const shots = process.argv[2];
     assert.match(await outcome(), /\$24\.00\s*BET PER SPIN/i);
     await page.locator('.saved-pattern[data-pattern="Two dozens"]').getByRole('button', { name: 'Delete' }).click();
     assert.equal(await page.locator('.saved-pattern').count(), 1);
-    step('roulette: bet builder, outcome table, cost, session risk, saved patterns and wheel change');
+    await page.getByRole('link', { name: 'How this section works ›' }).click();
+    await page.waitForSelector('text=What to check on a machine');
+    const rouletteHelp = await page.locator('main').innerText();
+    assert.match(rouletteHelp, /Single zero \(37 pockets\): house edge 1\/37, 2\.70%[\s\S]*Double zero \(38 pockets\): house edge 1\/19, 5\.26%[\s\S]*Triple zero \(39 pockets\): house edge 1\/13, 7\.69%/);
+    assert.match(rouletteHelp, /top line \(0, 00, 1, 2, 3\) at 7\.89%/);
+    assert.match(rouletteHelp, /“2 for 1” means you get 2 back including your bet/);
+    assert.match(rouletteHelp, /Betting systems\.[\s\S]*“Due” numbers/);
+    await shot('roulette-help');
+    step('roulette: bet builder, outcome table, cost, session risk, saved patterns, wheel change and help');
 
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
@@ -539,6 +547,8 @@ const shots = process.argv[2];
     await page.waitForSelector('text=What is left out, and why');
     await page.goto(URL + '#/roulette');
     await page.waitForSelector('.roulette-layout');
+    await page.goto(URL + '#/roulette-help');
+    await page.waitForSelector('text=What to check on a machine');
     step('works offline after first load (home, detail, trainer, state check, planner and its log)');
 
     assert.deepEqual(errors, []);

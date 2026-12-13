@@ -7,6 +7,7 @@ import { addSaved, cleanPattern, loadBuilder, loadSaved, ROULETTE, saveBuilder, 
 import { money } from '../../planner/math';
 import { Chips, Page, Section } from '../common';
 import { MoneyInput } from '../planner/MoneyInput';
+import { RouletteFooter } from './RouletteHelp';
 import { RouletteLayout } from './RouletteLayout';
 
 const signed = (cents: number) => `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${money(Math.abs(cents))}`;
@@ -194,10 +195,7 @@ export function RouletteScreen() {
         )}
       </Section>
 
-      <p className="muted small pad">
-        Every bet on a wheel has the same house edge{w.id === 'double' ? ', except the top line (0, 00, 1, 2, 3), which is worse' : ''}. Spreading bets
-        changes how often you win and how much you lose when you don't. It does not change the cost. The wheel has no memory.
-      </p>
+      <RouletteFooter />
     </Page>
   );
 }

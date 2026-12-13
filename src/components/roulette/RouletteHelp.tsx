@@ -1,0 +1,88 @@
+import { fracText, percent } from '../../craps/frac';
+import { findSpot, spotMath, WHEELS, type Spot } from '../../roulette/bets';
+import { ROULETTE } from '../../roulette/storage';
+import { Page, Section } from '../common';
+
+/** The one line that follows the player around the roulette section. */
+export const ROULETTE_LINE = 'Spreading bets changes how often you win, not what the game costs. The wheel has no memory.';
+
+export function RouletteFooter() {
+  return <p className="muted small pad roulette-footer">{ROULETTE_LINE} <a href="#/roulette-help">How this section works ›</a></p>;
+}
+
+/** Plain-language notes on what the roulette section does and does not tell you. */
+export function RouletteHelp() {
+  const { payouts, builder } = ROULETTE;
+  const double = WHEELS.find((w) => w.id === 'double')!;
+  const topLine = spotMath(findSpot(double, 'basket:0-00-1-2-3') as Spot, double).edge;
+  return (
+    <Page title="Roulette help" back="#/roulette">
+      <Section title="What this is">
+        <p>
+          A way to lay out any pattern of roulette bets and see exactly what it does: the result on every pocket, how often a spin wins,
+          and what it costs on average. It does not claim an edge. Every bet on a roulette wheel has a house edge, and no pattern removes it.
+        </p>
+        <p>{ROULETTE_LINE}</p>
+      </Section>
+
+      <Section title="The wheel decides the cost">
+        <p>Count the green pockets. Each one is a pocket on which almost every bet loses, and the payouts do not make up for it.</p>
+        <ul className="plain">
+          {WHEELS.map((w) => {
+            const edge = spotMath(findSpot(w, 'red') as Spot, w).edge;
+            return <li key={w.id}><strong>{w.label}</strong> ({w.pockets.length} pockets): house edge {fracText(edge)}, {percent(edge)}</li>;
+          })}
+        </ul>
+        <p>
+          On a double-zero wheel one bet is worse than the rest: the top line (0, 00, 1, 2, 3) at {percent(topLine)}. Every other bet on a wheel
+          has that wheel's edge, whether it covers one number or eighteen.
+        </p>
+        <p className="muted small">
+          Even-money bets are assumed to lose in full on a green pocket. Some single-zero tables hand half back; if yours does, those bets cost
+          less than shown here.
+        </p>
+      </Section>
+
+      <Section title="What to check on a machine">
+        <ul className="plain">
+          <li>
+            <strong>“To 1” or “for 1”.</strong> “2 to 1” means you win 2 and keep your bet. “2 for 1” means you get 2 back including your bet,
+            which is only 1 to 1. Machines often print “for”. A quick test: bet 1 on a box by itself and see how much your credit ends
+            above where it started when it wins.
+          </li>
+          <li><strong>The payouts.</strong> This app uses the usual ones: {payouts.straight} to 1 on a number, {payouts.split} split, {payouts.street} street, {payouts.corner} corner, {payouts.sixLine} six line, {payouts.dozen} on a dozen or column, {payouts.evenMoney} on red, black, odd, even, 1–18 and 19–36. If the machine pays less on anything, it costs more than shown here.</li>
+          <li><strong>A box that seems too good.</strong> Eighteen numbers paying 2 to 1 would favour the player heavily. No casino offers that; reread the label.</li>
+          <li><strong>The speed.</strong> A machine can spin several times as often as a table. The cost per hour rises with every extra spin.</li>
+        </ul>
+        <p className="muted small">The app assumes every pocket is equally likely. It cannot check how a particular machine picks its numbers.</p>
+      </Section>
+
+      <Section title="Reading the results">
+        <ul className="plain">
+          <li><strong>Spins that win</strong> is the share of pockets that leave you ahead on that spin. A high figure usually means small wins and larger losses.</li>
+          <li><strong>Average loss per spin</strong> and <strong>cost per hour</strong> are exact for the bets shown: the house edge times the money bet.</li>
+          <li><strong>Run out early</strong>, <strong>typical swing</strong> and <strong>finish ahead</strong> come from {builder.sessions.toLocaleString('en-US')} simulated sessions of the same pattern bet every spin. They are estimates, shown with ≈.</li>
+          <li><strong>Run out early</strong> means the bankroll could no longer cover the whole pattern before the last planned spin.</li>
+          <li>Spins per hour is your own estimate. The choices offered are not measured figures.</li>
+        </ul>
+      </Section>
+
+      <Section title="What is left out, and why">
+        <ul className="plain">
+          <li>
+            <strong>Betting systems.</strong> Doubling after a loss, raising after a win and similar plans change how results are spread out, not
+            their average. Each spin carries the same edge whatever came before. Systems that chase losses also raise the chance of losing the
+            whole bankroll quickly.
+          </li>
+          <li><strong>“Due” numbers and hot or cold streaks.</strong> On a fair wheel every spin is independent. Past results say nothing about the next one.</li>
+          <li><strong>Covering the table.</strong> Betting most or all of the numbers makes wins frequent and small. The cost is still the house edge on everything bet, so covering more usually costs more per spin.</li>
+          <li><strong>Called bets and racetrack layouts.</strong> They are combinations of the bets already here.</li>
+        </ul>
+      </Section>
+
+      <p className="muted small pad">
+        Gambling can cost more than you plan. Decide what you can afford to lose before you play, and stop when it is gone.
+      </p>
+    </Page>
+  );
+}
