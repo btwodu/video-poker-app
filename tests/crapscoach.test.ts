@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultRules, oddsPreset, type TableRules } from '../src/craps/bets';
 import {
-  addMenuBet, addOdds, betCost, betName, gradeRoll, MENU, menuAmount, menuBlocked, oddsAvailable, planSteps, planTable, resolutionText, rollCost,
+  addMenuBet, addOdds, AREA_HELP, areaFacts, areaOf, betCost, canTakeDown, takeDown, takeDownOdds, betName, gradeRoll, MENU, menuAmount, menuBlocked, oddsAvailable, planSteps, planTable, resolutionText, rollCost,
 } from '../src/craps/coach';
 import { findStrategy, STRATEGIES } from '../src/craps/strategies';
 import { bet, emptyTable, onTable, rollTable, type Table } from '../src/craps/table';
@@ -115,5 +115,43 @@ describe('wording', () => {
     expect(resolutionText(travel)).toBe('Come bet moves to the 9');
     const lose = rollTable(table(null, bet('come', 1000, 9, 4000)), 3, 4, R).resolutions[0];
     expect(resolutionText(lose)).toBe('Come bet on the 9 loses $10, $40 odds returned');
+  });
+});
+
+describe('the layout', () => {
+  it('puts each bet in its area, and travelled come bets in their number box', () => {
+    expect(areaOf(bet('pass', 1000))).toBe('pass');
+    expect(areaOf(bet('come', 1000))).toBe('come');
+    expect(areaOf(bet('come', 1000, 9))).toBe('place9');
+    expect(areaOf(bet('dontCome', 1000, 4))).toBe('place4');
+    expect(areaOf(bet('place', 1200, 6))).toBe('place6');
+    expect(areaOf(bet('hard', 1000, 8))).toBe('hard8');
+  });
+  it('describes every area and gives its price', () => {
+    for (const m of MENU) {
+      expect(AREA_HELP[m.id].length).toBeGreaterThan(20);
+      expect(areaFacts(m, R).edge).toBeGreaterThan(0);
+    }
+    expect(areaFacts(item('place6'), R)).toEqual({ pays: '7 to 6', edge: 1 / 66 });
+  });
+  it('locks pass and come bets once they have a number, and lets the rest come down', () => {
+    expect(canTakeDown(table(null), bet('pass', 1000))).toBe(true);
+    expect(canTakeDown(table(6), bet('pass', 1000))).toBe(false);
+    expect(canTakeDown(table(6), bet('come', 1000))).toBe(true);
+    expect(canTakeDown(table(6), bet('come', 1000, 9))).toBe(false);
+    expect(canTakeDown(table(6), bet('place', 1200, 8))).toBe(true);
+    expect(canTakeDown(table(6), bet('dontPass', 1000))).toBe(true);
+  });
+  it('hands the money back', () => {
+    const t = table(6, bet('pass', 1000, null, 5000), bet('place', 1200, 8));
+    expect(takeDown(t, 0)).toEqual({ table: t, returned: 0 });
+    const odds = takeDownOdds(t, 0);
+    expect(odds.returned).toBe(5000);
+    expect(odds.table.bets[0].odds).toBe(0);
+    const place = takeDown(t, 1);
+    expect(place.returned).toBe(1200);
+    expect(place.table.bets).toHaveLength(1);
+    expect(t.bets).toHaveLength(2);
+    expect(t.bets[0].odds).toBe(5000);
   });
 });
