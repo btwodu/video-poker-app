@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GoalId } from '../../data/types';
-import { CRAPS, loadCrapsSettings, oddsLabel, rulesFrom, saveCrapsSettings, type CrapsSettings } from '../../craps/storage';
+import { CRAPS, loadCrapsSettings, oddsTakenChoices, oddsTakenLabel, playRulesFrom, saveCrapsSettings, takesFullOdds, type CrapsSettings } from '../../craps/storage';
 import { STRATEGIES, type Strategy } from '../../craps/strategies';
 import type { SimRequest, SimResponse, StrategyResult } from '../../craps/worker';
 import { money } from '../../planner/math';
@@ -32,6 +32,9 @@ function StrategyCard({ strategy, result, settings, best }: { strategy: Strategy
         <div><strong>{signed(s.p10)} to {signed(s.p90)}</strong><span>Typical swing</span></div>
         <div className={thin ? 'figure-warn' : ''}><strong>{chance(s.bustChance)}</strong><span>Run out early</span></div>
       </div>
+      {!takesFullOdds(settings) && /odds/i.test(strategy.name) && (
+        <p className="muted small">Played with {oddsTakenLabel(settings).toLowerCase()} odds, as you chose, not the table's full odds.</p>
+      )}
       {thin && (
         <p className="notice">
           {whole(settings.bankrollCents)} is thin for this. About {whole(need.lasts90)} would last the session 9 times in 10.
@@ -78,7 +81,7 @@ export function CrapsPlanScreen({ goal }: { goal: GoalId }) {
     if (!worker.current || !ready) return;
     setResults(null);
     const request: SimRequest = {
-      id: ++requestId.current, rules: rulesFrom(settings),
+      id: ++requestId.current, rules: playRulesFrom(settings),
       plan: { bankroll: settings.bankrollCents, rolls: settings.hours * settings.rollsPerHour, winGoal: settings.winGoalCents },
       sessions: CRAPS.session.sessions, needSessions: CRAPS.session.needSessions,
     };
@@ -101,6 +104,12 @@ export function CrapsPlanScreen({ goal }: { goal: GoalId }) {
       <TableRulesCard settings={settings} update={update} full={false} />
 
       <Section title="Your session">
+        <p className="field-label">Odds you take</p>
+        <Chips
+          label="Odds you take" options={oddsTakenChoices(settings.oddsId)} value={takesFullOdds(settings) ? 'full' : settings.oddsTakenId}
+          onChange={(v) => update({ oddsTakenId: v })} format={(v) => oddsTakenLabel({ oddsId: settings.oddsId, oddsTakenId: v })}
+        />
+        <p className="muted small">Odds have no house edge, so this does not change the cost. Less odds means smaller swings and a lower chance of running out.</p>
         <p className="field-label">Bankroll for this session</p>
         <MoneyInput label="Bankroll" initial={settings.bankrollCents} onChange={(c) => update({ bankrollCents: c ?? 0 })} />
         <p className="field-label">Stop when ahead by (optional)</p>
@@ -125,7 +134,7 @@ export function CrapsPlanScreen({ goal }: { goal: GoalId }) {
             <span>{LEADS[lead].title}</span>
             <strong>{STRATEGIES.find((s) => s.id === ordered[0].strategyId)?.name}</strong>
             <span>
-              {whole(settings.bankrollCents)}, {money(settings.minimumCents)} minimum, {oddsLabel(settings.oddsId)} odds, {settings.hours} h.{' '}
+              {whole(settings.bankrollCents)}, {money(settings.minimumCents)} minimum, {takesFullOdds(settings) ? 'full' : oddsTakenLabel(settings).toLowerCase()} odds, {settings.hours} h.{' '}
               {LEADS[lead].order} Change the goal on the home screen to lead with {lead === 'bust' ? 'cost' : 'the chance of running out'}.
             </span>
           </div>

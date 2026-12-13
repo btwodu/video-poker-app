@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultRules, oddsPreset, type TableRules } from '../src/craps/bets';
 import { bankrollNeed, playSession, seeded, simulate } from '../src/craps/simulate';
 import { findStrategy, STRATEGIES } from '../src/craps/strategies';
+import { defaultSettings, oddsTakenChoices, oddsTakenLabel, playRulesFrom, rulesFrom, takesFullOdds } from '../src/craps/storage';
 import { bet, emptyTable, oddsAmount, onTable, payout, placeSixEightUnit, rollTable, settle, type Table } from '../src/craps/table';
 
 const rules = (over: Partial<TableRules> = {}): TableRules => ({ ...defaultRules(), ...over });
@@ -219,5 +220,34 @@ describe('session simulation', () => {
     const check = simulate(strategy('pass-odds'), R, { bankroll: need.lasts90, rolls: 240, winGoal: 0 }, 3000, 99);
     expect(check.bustChance).toBeGreaterThan(0.04);
     expect(check.bustChance).toBeLessThan(0.2);
+  });
+});
+
+describe('odds the player chooses to take', () => {
+  it('offers every smaller preset, then full', () => {
+    expect(oddsTakenChoices('345')).toEqual(['none', '1x', '2x', 'full']);
+    expect(oddsTakenChoices('5x')).toEqual(['none', '1x', '2x', '345', 'full']);
+    expect(oddsTakenChoices('none')).toEqual(['full']);
+  });
+  it('limits the odds played, never above the table', () => {
+    const s = defaultSettings();
+    expect(playRulesFrom(s)).toEqual(rulesFrom(s));
+    expect(takesFullOdds(s)).toBe(true);
+    expect(oddsTakenLabel(s)).toBe('Full (3-4-5×)');
+    const less = { ...s, oddsTakenId: '1x' };
+    expect(playRulesFrom(less).oddsMultiples).toEqual(oddsPreset('1x'));
+    expect(oddsTakenLabel(less)).toBe('1×');
+    // A choice the table does not allow falls back to the table's odds.
+    const stale = { ...s, oddsId: '1x', oddsTakenId: '2x' };
+    expect(playRulesFrom(stale).oddsMultiples).toEqual(oddsPreset('1x'));
+    expect(takesFullOdds(stale)).toBe(true);
+  });
+  it('less odds: same cost, smaller chance of running out', () => {
+    const s = defaultSettings();
+    const plan = { bankroll: 30000, rolls: 200, winGoal: 0 };
+    const full = simulate(strategy('pass-odds'), playRulesFrom(s), plan, 3000);
+    const one = simulate(strategy('pass-odds'), playRulesFrom({ ...s, oddsTakenId: '1x' }), plan, 3000);
+    expect(one.bustChance).toBeLessThan(full.bustChance / 2);
+    expect(Math.abs(one.costPer100Rolls - full.costPer100Rolls)).toBeLessThan(15);
   });
 });

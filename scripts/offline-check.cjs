@@ -324,6 +324,24 @@ const shots = process.argv[2];
     await shot('craps-plan-thin');
     await page.getByLabel('Bankroll').fill('300');
     await page.waitForFunction(() => !/thin for this/.test(document.querySelector('.strategy[data-strategy="pass"]')?.textContent ?? 'thin for this'));
+    // Taking less odds: same cost, far less chance of running out.
+    const bustOf = async (id) => Number((await strategyText(id)).match(/(\d+)%\s*RUN OUT EARLY/i)[1]);
+    await page.waitForFunction(() => /41%/.test(document.querySelector('.strategy[data-strategy="pass-odds"]')?.textContent ?? ''));
+    const fullBust = await bustOf('pass-odds');
+    await page.getByRole('group', { name: 'Odds you take' }).getByRole('button', { name: '1×' }).click();
+    await page.waitForFunction(() => {
+      const text = document.querySelector('.strategy[data-strategy="pass-odds"]')?.textContent ?? '';
+      return /Played with 1× odds/.test(text) && !/41%/.test(text);
+    });
+    assert.ok(await bustOf('pass-odds') < fullBust / 2);
+    assert.match(await strategyText('pass-odds'), /≈ \$4\.(1|2)\d/);
+    assert.match(await page.locator('.advice').innerText(), /1× odds/);
+    await shot('craps-plan-less-odds');
+    await page.goto(URL + '#/craps-table');
+    await page.waitForSelector('.puck');
+    assert.match(await page.locator('main').innerText(), /taking 1× odds/);
+    await page.goto(URL + '#/craps-plan');
+    await page.getByRole('group', { name: 'Odds you take' }).getByRole('button', { name: /^Full/ }).click();
     await page.reload();
     await page.waitForSelector('.strategy');
     assert.equal(await page.getByLabel('Bankroll').inputValue(), '300.00');

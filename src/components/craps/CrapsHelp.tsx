@@ -74,7 +74,7 @@ export function CrapsHelp() {
           <li><strong>Typical swing</strong> and <strong>run out early</strong> come from playing {session.sessions.toLocaleString('en-US')} sessions of each strategy with fair dice. They are estimates, shown with ≈, and would shift a little on another run of different sessions.</li>
           <li><strong>Table pace</strong> is your own estimate. The app has no measured figure for your table.</li>
           <li>A strategy is marked thin when it runs out in {Math.round(session.thinBustChance * 100)}% or more of sessions. That threshold is this app's choice.</li>
-          <li>The strategies always take the full odds your table setting allows. Lower the odds setting to see a gentler version.</li>
+          <li>The strategies take the odds you choose under "Odds you take": the table's full odds, or less. The practice table uses the same choice.</li>
         </ul>
       </Section>
 

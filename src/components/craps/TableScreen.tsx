@@ -3,7 +3,7 @@ import {
   addMenuBet, addOdds, betName, gradeRoll, MENU, menuAmount, menuBlocked, oddsAvailable, planSteps, planTable, resolutionText, type Grade,
 } from '../../craps/coach';
 import { seeded } from '../../craps/simulate';
-import { loadCrapsSettings, oddsLabel, rulesFrom } from '../../craps/storage';
+import { loadCrapsSettings, oddsTakenLabel, playRulesFrom, takesFullOdds } from '../../craps/storage';
 import { findStrategy, STRATEGIES } from '../../craps/strategies';
 import { emptyTable, onTable, rollTable, type Table } from '../../craps/table';
 import { load, save } from '../../storage/store';
@@ -22,7 +22,7 @@ const GROUPS = ['Line', 'Place', 'One roll and hardways'] as const;
 
 export function TableScreen() {
   const settings = useMemo(loadCrapsSettings, []);
-  const rules = useMemo(() => rulesFrom(settings), [settings]);
+  const rules = useMemo(() => playRulesFrom(settings), [settings]);
   const random = useMemo(() => seeded(Date.now()), []);
   const [strategyId, setStrategyId] = useState<string>(() => load('craps.tableStrategy', 'pass-odds'));
   const strategy = findStrategy(strategyId) ?? STRATEGIES[0];
@@ -70,7 +70,7 @@ export function TableScreen() {
           </select>
         </label>
         <p className="muted small">
-          {strategy.summary} Your table: {money(settings.minimumCents)} minimum, {oddsLabel(settings.oddsId)} odds. Changing the strategy starts a new session.
+          {strategy.summary} Your table: {money(settings.minimumCents)} minimum, taking {oddsTakenLabel(settings).toLowerCase()} odds (set on the strategy screen). Changing the strategy starts a new session.
         </p>
       </Section>
 
@@ -111,7 +111,7 @@ export function TableScreen() {
                   <span>{betName(b)} <strong>{whole(b.amount)}</strong>{b.odds > 0 && <> + <strong>{whole(b.odds)}</strong> odds</>}</span>
                   {odds > 0 && (
                     <button type="button" className="chip" disabled={odds > rack} onClick={() => apply(addOdds(table, i, rules, rack))}>
-                      Full odds {whole(odds)}
+                      {takesFullOdds(settings) ? 'Full odds' : 'Odds'} {whole(odds)}
                     </button>
                   )}
                 </li>
