@@ -32,8 +32,8 @@ function StrategyCard({ strategy, result, settings, best }: { strategy: Strategy
         <div><strong>{signed(s.p10)} to {signed(s.p90)}</strong><span>Typical swing</span></div>
         <div className={thin ? 'figure-warn' : ''}><strong>{chance(s.bustChance)}</strong><span>Run out early</span></div>
       </div>
-      {!takesFullOdds(settings) && /odds/i.test(strategy.name) && (
-        <p className="muted small">Played with {oddsTakenLabel(settings).toLowerCase()} odds, as you chose, not the table's full odds.</p>
+      {/odds/i.test(strategy.name) && (
+        <p className="muted small">Odds taken: {oddsTakenLabel(settings).toLowerCase()}.</p>
       )}
       {thin && (
         <p className="notice">

@@ -331,7 +331,7 @@ const shots = process.argv[2];
     await page.getByRole('group', { name: 'Odds you take' }).getByRole('button', { name: '1×' }).click();
     await page.waitForFunction(() => {
       const text = document.querySelector('.strategy[data-strategy="pass-odds"]')?.textContent ?? '';
-      return /Played with 1× odds/.test(text) && !/41%/.test(text);
+      return /Odds taken: 1×/.test(text) && !/41%/.test(text);
     });
     assert.ok(await bustOf('pass-odds') < fullBust / 2);
     assert.match(await strategyText('pass-odds'), /≈ \$4\.(1|2)\d/);

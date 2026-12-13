@@ -98,9 +98,9 @@ export const STRATEGIES: Strategy[] = [
   },
   {
     id: 'pass-odds',
-    name: 'Pass line with full odds',
-    summary: 'Pass line at the minimum, with the most odds the table allows once a point is set.',
-    steps: ['Bet the minimum on the pass line.', 'When a point is set, put the full odds behind it.', 'Repeat after each decision.'],
+    name: 'Pass line with odds',
+    summary: 'Pass line at the minimum, with odds behind it once a point is set.',
+    steps: ['Bet the minimum on the pass line.', 'When a point is set, put your odds behind it.', 'Repeat after each decision.'],
     notes: 'The odds have no house edge, so the cost per hour does not rise, but much more money is in play and the swings are larger. It needs a bigger bankroll than the flat bet alone.',
     act: (table, available, rules) => play(table, available, [
       (left) => lineBet(table, 'pass', left, rules), (left) => lineOdds(table, 'pass', left, rules),
@@ -109,8 +109,8 @@ export const STRATEGIES: Strategy[] = [
   {
     id: 'pass-come-1',
     name: 'Pass and one come bet, with odds',
-    summary: 'Two numbers working: the pass line and one come bet, each with full odds.',
-    steps: ['Bet the minimum on the pass line and take full odds on the point.', 'Then make one come bet at the minimum and take full odds when it moves to a number.', 'Replace whichever bet is settled.'],
+    summary: 'Two numbers working: the pass line and one come bet, each with odds.',
+    steps: ['Bet the minimum on the pass line and take odds on the point.', 'Then make one come bet at the minimum and take odds when it moves to a number.', 'Replace whichever bet is settled.'],
     notes: 'About twice the flat betting of the pass line alone, so about twice the cost per hour, with wider swings.',
     act: (table, available, rules) => play(table, available, [
       (left) => lineBet(table, 'pass', left, rules), (left) => lineOdds(table, 'pass', left, rules), (left) => comeBets(table, 1, left, rules),
@@ -119,8 +119,8 @@ export const STRATEGIES: Strategy[] = [
   {
     id: 'pass-come-2',
     name: 'Pass and two come bets, with odds',
-    summary: 'Three numbers working, each with full odds.',
-    steps: ['Bet the minimum on the pass line and take full odds on the point.', 'Make come bets one at a time until two are on numbers, each with full odds.', 'Replace whichever bet is settled.'],
+    summary: 'Three numbers working, each with odds.',
+    steps: ['Bet the minimum on the pass line and take odds on the point.', 'Make come bets one at a time until two are on numbers, each with odds.', 'Replace whichever bet is settled.'],
     notes: 'The most action of the plain strategies: the highest cost per hour and the largest swings here. A seven-out takes every bet at once.',
     act: (table, available, rules) => play(table, available, [
       (left) => lineBet(table, 'pass', left, rules), (left) => lineOdds(table, 'pass', left, rules), (left) => comeBets(table, 2, left, rules),
@@ -128,9 +128,9 @@ export const STRATEGIES: Strategy[] = [
   },
   {
     id: 'dont-pass-odds',
-    name: "Don't pass, laying full odds",
+    name: "Don't pass, laying odds",
     summary: 'Bet against the shooter and lay odds once a point is set.',
-    steps: ["Bet the minimum on don't pass before the come-out roll.", 'When a point is set, lay enough odds to win the table\'s multiple of your flat bet.', 'Repeat after each decision.'],
+    steps: ["Bet the minimum on don't pass before the come-out roll.", 'When a point is set, lay enough odds to win your chosen multiple of your flat bet.', 'Repeat after each decision.'],
     notes: 'A slightly lower house edge than the pass line. You win when the table loses, and laying odds means risking more than you stand to win on each point.',
     act: (table, available, rules) => play(table, available, [
       (left) => lineBet(table, 'dontPass', left, rules), (left) => lineOdds(table, 'dontPass', left, rules),
