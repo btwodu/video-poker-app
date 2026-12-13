@@ -1,0 +1,52 @@
+{
+  "comment": "Roulette wheels and payouts. Every house edge in the app is worked out from these payouts and the number of pockets; none is typed in. Payouts are 'to 1' (35 to 1 returns the stake plus 35), not 'for 1'. Even-money bets lose in full on a green pocket: no 'la partage' or 'en prison' rule is assumed.",
+  "wheels": [
+    { "id": "single", "label": "Single zero", "short": "0", "greens": ["0"] },
+    { "id": "double", "label": "Double zero", "short": "0 · 00", "greens": ["0", "00"] },
+    { "id": "triple", "label": "Triple zero", "short": "0 · 00 · 000", "greens": ["0", "00", "000"] }
+  ],
+  "defaultWheel": "double",
+  "reds": [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36],
+  "payouts": {
+    "straight": 35,
+    "split": 17,
+    "street": 11,
+    "trio": 11,
+    "corner": 8,
+    "firstFour": 8,
+    "basket": 6,
+    "sixLine": 5,
+    "dozen": 2,
+    "column": 2,
+    "evenMoney": 1
+  },
+  "builder": {
+    "comment": "Bet builder choices. Spins per hour is the player's own estimate of pace, not a measured figure.",
+    "chipsCents": [100, 500, 1000, 2500],
+    "defaultChipCents": 100,
+    "spinsPerHourChoices": [30, 50, 80],
+    "defaultSpinsPerHour": 50,
+    "hoursChoices": [1, 2, 3],
+    "defaultHours": 1,
+    "defaultBankrollCents": 20000,
+    "sessions": 4000,
+    "thinBustChance": 0.25,
+    "maxSaved": 12
+  },
+  "greenBets": {
+    "comment": "Inside bets that include a green pocket, by wheel. Triple-zero layouts differ between casinos, so only straight bets on the greens are offered there.",
+    "single": {
+      "split": [["0", "1"], ["0", "2"], ["0", "3"]],
+      "trio": [["0", "1", "2"], ["0", "2", "3"]],
+      "firstFour": [["0", "1", "2", "3"]],
+      "basket": []
+    },
+    "double": {
+      "split": [["0", "00"], ["0", "1"], ["0", "2"], ["00", "2"], ["00", "3"]],
+      "trio": [["0", "1", "2"], ["0", "00", "2"], ["00", "2", "3"]],
+      "firstFour": [],
+      "basket": [["0", "00", "1", "2", "3"]]
+    },
+    "triple": { "split": [], "trio": [], "firstFour": [], "basket": [] }
+  }
+}

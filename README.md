@@ -17,6 +17,7 @@ It does not predict outcomes. Returns are long-run theoretical figures that assu
 | Reference | Super Times Pay, Ten Play | Facts with sources; Ten Play links to each base game's bet calculator |
 | Slot Session Planner | any slot | Bankroll and bet sizing, session tracking and a log; no edge claimed |
 | Craps | bets, strategy comparison, drills, practice table | Exact house edges from the dice; session risk by simulation; no edge claimed |
+| Roulette | bet builder for single, double and triple zero wheels | Exact result of any pattern on every pocket; session risk by simulation; no edge claimed |
 | Persistent state | Ultimate X Bonus Streak | Published entry thresholds for six configurations, exit rule |
 | Persistent state | Ultimate X | Published rule: any abandoned multiplier is worth one hand at five coins per line |
 
@@ -75,6 +76,31 @@ src/craps/
   sessions (count in `craps.json`) with a fixed seed, so the same inputs give the same figures.
 - **The app's own choices** (in `craps.json`, not sourced): grade cut-offs, the "thin bankroll"
   threshold, and the table pace choices. Table pace is the player's estimate.
+
+## Roulette
+
+A bet builder: tap any pattern of bets onto a drawn layout and see what it does. House edges are
+counted from the pockets and the payouts in `src/data/roulette.json`; none is typed in. The section
+claims no edge and leaves out betting systems and "due number" tracking (the help screen says why).
+
+| Screen | Route | What it does |
+|---|---|---|
+| Bet builder | `#/roulette` | Wheel choice, tappable layout, result on every number, outcome table, cost per spin and hour, session risk, saved patterns |
+| Help | `#/roulette-help` | What the wheel costs, what to check on a machine ("to 1" against "for 1"), what is an estimate, what is left out |
+
+```
+src/roulette/
+  bets.ts     wheels, every layout bet as a set of pockets, exact analysis of a pattern
+  layout.ts   where each bet sits on the drawn layout
+  session.ts  seeded session simulation for a pattern and bankroll
+  storage.ts  builder state and saved patterns
+```
+
+- **Exact:** house edges, the result on each pocket, share of spins that win, cost per spin and per hour.
+- **Estimated:** run out early, typical swing, finish ahead (simulated sessions with a fixed seed).
+- **The app's own choices** (in `roulette.json`, not sourced): chip sizes, spins-per-hour choices, the
+  "thin bankroll" threshold. Spins per hour is the player's estimate.
+- **Assumed:** standard payouts, every pocket equally likely, even-money bets lose in full on green.
 
 ## Development
 
@@ -209,7 +235,7 @@ the Slot Session Planner replaced them; they remain in the git history.
 
 ## Local data
 
-Goal, entered paytables, trainer scores, craps table settings and practice scores, the diary, and the planner's profiles, settings, plan draft,
+Goal, entered paytables, trainer scores, craps table settings and practice scores, the roulette builder and saved patterns, the diary, and the planner's profiles, settings, plan draft,
 running session and saved sessions are stored in `localStorage` on the device under keys starting
 `crb.v1.`. The Log and learn screen exports everything the planner holds, plus the diary, as one JSON
 file, imports such a file back (merging by id), and exports sessions as CSV. Nothing is sent anywhere. Observations never change the rules.

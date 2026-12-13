@@ -8,6 +8,7 @@ import { loadActive } from '../planner/storage';
 import { versionLabel } from '../version';
 import { PLANNER_LINE } from './planner/PlannerFooter';
 import { CRAPS_LINE } from './craps/CrapsHelp';
+import { ROULETTE_LINE } from './roulette/RouletteHelp';
 import { Badge } from './common';
 
 const RANK: Level[] = ['preferred', 'good', 'situational', 'unknown', 'pass'];
@@ -123,6 +124,17 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
         </div>
 
         <p className="muted small pad">{CRAPS_LINE} <a href="#/craps-help">Craps help ›</a></p>
+
+        <h2 className="section-title">Roulette</h2>
+        <div className="tiles">
+          <a className="tile planner-tile" href="#/roulette">
+            <span className="tile-main">
+              <span className="tile-name">Bet builder</span>
+              <span className="tile-line">Tap a pattern onto the layout; see what every number does</span>
+            </span>
+          </a>
+        </div>
+        <p className="muted small pad">{ROULETTE_LINE} <a href="#/roulette-help">Roulette help ›</a></p>
 
         <nav className="footer-nav">
           <a href="#/log">Observation log</a>

@@ -348,3 +348,37 @@ select, .field input {
 .area-panel .grade-fair { color: #3c5f86; }
 .area-panel .grade-costly { color: #8a6a1e; }
 .area-panel .grade-avoid { color: #a3382a; }
+/* Roulette layout */
+.roulette-layout .felt-area rect { stroke-width: 1; }
+.roulette-layout .r-red rect { fill: #a3271e; }
+.roulette-layout .r-black rect { fill: #1b1d1c; }
+.roulette-layout .r-green rect { fill: #1f7a4d; }
+.roulette-layout .r-felt rect { fill: #1b5a43; }
+.roulette-layout .felt-area.selected rect { stroke: #e3c377; stroke-width: 3; }
+.r-number { font: 700 17px var(--serif); fill: #fff; }
+.r-outside { font: 700 11px var(--sans); letter-spacing: .08em; fill: #f6f0df; text-anchor: middle; }
+.r-net { font: 700 9.5px var(--sans); text-anchor: end; fill: #f6f0df; opacity: .9; }
+.r-net.pos { fill: #9fe8b8; }
+.r-net.neg { fill: #ffc9bf; }
+.r-dot { cursor: pointer; outline: none; }
+.r-dot-hit { fill: #0c2e22; fill-opacity: .55; stroke: #e3c377; stroke-width: 1.5; }
+.r-dot-mark { fill: #e3c377; }
+.r-dot.selected .r-dot-hit, .r-dot:focus-visible .r-dot-hit { stroke: #fff; stroke-width: 2.5; }
+.on-felt-label { color: var(--brass); text-align: center; }
+.table-actions.three { grid-template-columns: 1.3fr .8fr 1fr; margin-bottom: 10px; }
+.card.felt .btn.ghost.active { background: #8f2f23; border-color: #8f2f23; }
+.roulette-figures { grid-template-columns: 1fr 1fr 1.2fr; }
+.outcome-table th { font: 600 10.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--sub); padding: 4px; text-align: right; }
+.outcome-table th:first-child { text-align: left; }
+.outcome-table td:first-child strong { display: block; font: 700 16px var(--serif); }
+.outcome-table td:first-child small { display: block; font-size: 11.5px; color: var(--sub); font-weight: 400; }
+.outcome-table td.pos strong { color: var(--pos); }
+.outcome-table td.neg strong { color: var(--neg); }
+.save-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.save-row input { flex: 1; min-width: 0; height: 44px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--rule); background: var(--field); color: var(--ink); font-size: 16px; }
+.save-row .btn { width: auto; padding: 0 18px; margin: 0; }
+.saved-pattern { padding: 10px 0; border-top: 1px solid var(--rule); }
+.saved-pattern h3 { margin: 0; font: 700 17px var(--serif); }
+.saved-pattern h3 small { font: 400 12px var(--sans); color: var(--sub); margin-left: 6px; }
+.craps-figures.four { grid-template-columns: repeat(4, 1fr); }
+.craps-figures.four strong { font-size: 13.5px; }
