@@ -147,7 +147,7 @@ export function TableScreen() {
                 <span className="area-bet-actions">
                   {b.odds > 0 && <button type="button" className="chip" onClick={() => give(takeDownOdds(table, index))}>Remove odds</button>}
                   {canTakeDown(table, b)
-                    ? <button type="button" className="chip" onClick={() => give(takeDown(table, index))}>Take down</button>
+                    ? <button type="button" className="chip" onClick={() => give(takeDown(table, index, rules))}>Take down</button>
                     : <em className="small">Stays until it wins or loses</em>}
                 </span>
               </div>

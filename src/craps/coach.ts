@@ -6,7 +6,7 @@
 import { betMath, type BetId, type Point, type TableRules } from './bets';
 import { toNumber } from './frac';
 import type { Strategy } from './strategies';
-import { bet, oddsAmount, placeSixEightUnit, type BetKind, type Cents, type Resolution, type Table, type TableBet } from './table';
+import { bet, buyCommission, oddsAmount, placeSixEightUnit, type BetKind, type Cents, type Resolution, type Table, type TableBet } from './table';
 
 export const cloneTable = (table: Table): Table => ({ point: table.point, bets: table.bets.map((b) => ({ ...b })) });
 export const betKey = (b: TableBet): string => `${b.kind}:${b.number ?? ''}`;
@@ -35,7 +35,7 @@ export function betName(b: TableBet): string {
   }
 }
 
-/** The bets the trainer offers: the sound ones and a few tempting ones. */
+/** The bets the trainer offers: the sound ones and the tempting ones, as on a full layout. */
 export interface MenuItem { id: string; label: string; kind: BetKind; number: number | null; group: 'Line' | 'Place' | 'One roll and hardways' }
 export const MENU: MenuItem[] = [
   { id: 'pass', label: 'Pass line', kind: 'pass', number: null, group: 'Line' },
@@ -44,17 +44,30 @@ export const MENU: MenuItem[] = [
   { id: 'dontCome', label: "Don't come", kind: 'dontCome', number: null, group: 'Line' },
   ...[4, 5, 6, 8, 9, 10].map((n): MenuItem => ({ id: `place${n}`, label: `Place ${n}`, kind: 'place', number: n, group: 'Place' })),
   { id: 'field', label: 'Field', kind: 'field', number: null, group: 'One roll and hardways' },
-  { id: 'hard6', label: 'Hard 6', kind: 'hard', number: 6, group: 'One roll and hardways' },
-  { id: 'hard8', label: 'Hard 8', kind: 'hard', number: 8, group: 'One roll and hardways' },
+  ...[4, 6, 8, 10].map((n): MenuItem => ({ id: `hard${n}`, label: `Hard ${n}`, kind: 'hard', number: n, group: 'One roll and hardways' })),
   { id: 'anySeven', label: 'Any seven', kind: 'anySeven', number: null, group: 'One roll and hardways' },
+  { id: 'anyCraps', label: 'Any craps', kind: 'anyCraps', number: null, group: 'One roll and hardways' },
+  { id: 'aces', label: 'Aces', kind: 'aces', number: null, group: 'One roll and hardways' },
+  { id: 'aceDeuce', label: 'Ace-deuce', kind: 'aceDeuce', number: null, group: 'One roll and hardways' },
   { id: 'yo', label: 'Yo', kind: 'yo', number: null, group: 'One roll and hardways' },
+  { id: 'boxcars', label: 'Boxcars', kind: 'boxcars', number: null, group: 'One roll and hardways' },
+  { id: 'horn', label: 'Horn', kind: 'horn', number: null, group: 'One roll and hardways' },
+  { id: 'big6', label: 'Big 6', kind: 'big', number: 6, group: 'Place' },
+  { id: 'big8', label: 'Big 8', kind: 'big', number: 8, group: 'Place' },
+  { id: 'buy4', label: 'Buy 4', kind: 'buy', number: 4, group: 'Place' },
+  { id: 'buy10', label: 'Buy 10', kind: 'buy', number: 10, group: 'Place' },
 ];
 
-/** The size the trainer uses for a menu bet: the table minimum, or a $6 unit on the 6 and 8. */
+/** The size the trainer uses for a menu bet: the table minimum, a $6 unit on the 6 and 8, or a multiple of $4 on the horn. */
 export function menuAmount(item: MenuItem, rules: TableRules): Cents {
   if (item.kind === 'place' && (item.number === 6 || item.number === 8)) return placeSixEightUnit(rules.minimumCents);
+  if (item.kind === 'horn') return Math.ceil(rules.minimumCents / 400) * 400;
   return rules.minimumCents;
 }
+
+/** What a menu bet takes from the rack: the bet, plus the commission on a buy bet where it is charged up front. */
+export const menuCost = (item: MenuItem, rules: TableRules): Cents =>
+  menuAmount(item, rules) + (item.kind === 'buy' ? buyCommission(menuAmount(item, rules), rules) : 0);
 
 /** Why a menu bet cannot be made right now, or null if it can. */
 export function menuBlocked(table: Table, item: MenuItem, rules: TableRules, rack: Cents): string | null {
@@ -66,7 +79,7 @@ export function menuBlocked(table: Table, item: MenuItem, rules: TableRules, rac
     if (table.point === null) return 'Only once a point is set';
     if (has) return 'Already bet';
   } else if (has) return 'Already bet';
-  return rack < menuAmount(item, rules) ? 'Not enough money' : null;
+  return rack < menuCost(item, rules) ? 'Not enough money' : null;
 }
 
 /** Full odds available behind a bet right now, or 0 if none can be added. */
@@ -83,7 +96,7 @@ export function addMenuBet(table: Table, item: MenuItem, rules: TableRules, rack
   const next = cloneTable(table);
   const amount = menuAmount(item, rules);
   next.bets.push(bet(item.kind, amount, item.number));
-  return { table: next, spent: amount };
+  return { table: next, spent: menuCost(item, rules) };
 }
 
 /** Put full odds behind the bet at `index`. */
@@ -198,12 +211,14 @@ export function canTakeDown(table: Table, b: TableBet): boolean {
 }
 
 /** Take the bet at `index` off the table with any odds behind it. Returns the money handed back. */
-export function takeDown(table: Table, index: number): { table: Table; returned: Cents } {
+export function takeDown(table: Table, index: number, rules?: TableRules): { table: Table; returned: Cents } {
   const b = table.bets[index];
   if (!b || !canTakeDown(table, b)) return { table, returned: 0 };
   const next = cloneTable(table);
   next.bets.splice(index, 1);
-  return { table: next, returned: b.amount + b.odds };
+  // A buy bet's up-front commission is handed back with the bet.
+  const commission = b.kind === 'buy' && rules ? buyCommission(b.amount, rules) : 0;
+  return { table: next, returned: b.amount + b.odds + commission };
 }
 
 /** Take down only the odds behind the bet at `index`. Odds may always be removed. */
@@ -228,8 +243,17 @@ export const AREA_HELP: Record<string, string> = {
   come: 'A pass line bet made after the point is set. The next roll is its own come-out: 7 or 11 wins, 2, 3 or 12 loses, and any other number moves the bet into that number’s box, where it wins if the number repeats before a 7.',
   dontCome: "A don't pass bet made after the point is set. On the next roll it wins on 2 or 3, loses on 7 or 11 and pushes on 12. Any other number moves it behind that number, where it wins if a 7 rolls first.",
   field: 'A one-roll bet. It wins if the next roll is 2, 3, 4, 9, 10, 11 or 12 and loses on 5, 6, 7 or 8. The 2 pays double; the 12 pays double or triple depending on the table.',
-  hard6: 'Wins if 3-3 rolls before a 7 and before a 6 made any other way. It does not work on the come-out roll.',
-  hard8: 'Wins if 4-4 rolls before a 7 and before an 8 made any other way. It does not work on the come-out roll.',
+  ...Object.fromEntries([4, 6, 8, 10].map((n) => [`hard${n}`,
+    `Wins if ${n / 2}-${n / 2} rolls before a 7 and before ${n === 8 ? 'an' : 'a'} ${n} made any other way. It stays up after it wins and does not work on the come-out roll.`])),
+  anyCraps: 'A one-roll bet that the next roll is 2, 3 or 12.',
+  aces: 'A one-roll bet that the next roll is 2 (1-1), one of the two hardest totals to roll.',
+  aceDeuce: 'A one-roll bet that the next roll is 3.',
+  boxcars: 'A one-roll bet that the next roll is 12 (6-6).',
+  horn: 'A one-roll bet split four ways between 2, 3, 11 and 12. One quarter wins at that number’s price and the other three quarters lose; any other roll loses it all.',
+  big6: 'Wins even money if a 6 rolls before a 7. It is the same bet as placing the 6, which pays 7 to 6, so it is simply a worse price.',
+  big8: 'Wins even money if an 8 rolls before a 7. It is the same bet as placing the 8, which pays 7 to 6, so it is simply a worse price.',
+  buy4: 'Like placing the 4, but paid at the true odds of 2 to 1 in return for a 5% commission. Whether the commission is charged when you bet or only when you win is a table rule, and it changes the cost a great deal.',
+  buy10: 'Like placing the 10, but paid at the true odds of 2 to 1 in return for a 5% commission. Whether the commission is charged when you bet or only when you win is a table rule, and it changes the cost a great deal.',
   anySeven: 'A one-roll bet that the next roll is a 7.',
   yo: 'A one-roll bet that the next roll is an 11.',
   ...Object.fromEntries([4, 5, 6, 8, 9, 10].map((n) => [`place${n}`,

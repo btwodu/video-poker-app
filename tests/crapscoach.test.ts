@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultRules, oddsPreset, type TableRules } from '../src/craps/bets';
 import {
-  addMenuBet, addOdds, AREA_HELP, areaFacts, areaOf, betCost, canTakeDown, takeDown, takeDownOdds, betName, gradeRoll, MENU, menuAmount, menuBlocked, oddsAvailable, planSteps, planTable, resolutionText, rollCost,
+  addMenuBet, addOdds, AREA_HELP, menuCost, areaFacts, areaOf, betCost, canTakeDown, takeDown, takeDownOdds, betName, gradeRoll, MENU, menuAmount, menuBlocked, oddsAvailable, planSteps, planTable, resolutionText, rollCost,
 } from '../src/craps/coach';
 import { findStrategy, STRATEGIES } from '../src/craps/strategies';
 import { bet, emptyTable, onTable, rollTable, type Table } from '../src/craps/table';
@@ -153,5 +153,36 @@ describe('the layout', () => {
     expect(place.table.bets).toHaveLength(1);
     expect(t.bets).toHaveLength(2);
     expect(t.bets[0].odds).toBe(5000);
+  });
+});
+
+describe('the fuller layout', () => {
+  it('offers every bet the bets screen lists', () => {
+    expect(MENU).toHaveLength(26);
+    expect(new Set(MENU.map((m) => m.id)).size).toBe(26);
+  });
+  it('sizes the horn in fours and charges a buy bet its commission', () => {
+    expect(menuAmount(item('horn'), R)).toBe(1200);
+    expect(menuAmount(item('horn'), { ...R, minimumCents: 500 })).toBe(800);
+    expect(menuCost(item('buy4'), R)).toBe(1050);
+    expect(menuCost(item('buy4'), { ...R, buyCommission: 'onWin' })).toBe(1000);
+    const made = addMenuBet(table(6), item('buy4'), R, 10000);
+    expect(made.spent).toBe(1050);
+    expect(takeDown(made.table, 0, R).returned).toBe(1050);
+    expect(menuBlocked(table(6), item('buy4'), R, 1040)).toMatch(/Not enough/);
+  });
+  it('plays the new bets through the table', () => {
+    // Horn $12: $3 on each of 2, 3, 11, 12. An 11 pays 15 to 1 on $3 and returns that $3.
+    expect(rollTable(addMenuBet(emptyTable(), item('horn'), R, 10000).table, 5, 6, R).credit).toBe(4500 + 300);
+    expect(rollTable(addMenuBet(emptyTable(), item('anyCraps'), R, 10000).table, 1, 2, R).credit).toBe(7000 + 1000);
+    expect(rollTable(addMenuBet(table(6), item('hard4'), R, 10000).table, 2, 2, R).credit).toBe(7000);
+    expect(rollTable(addMenuBet(table(6), item('big8'), R, 10000).table, 3, 5, R).credit).toBe(1000);
+    expect(rollTable(addMenuBet(table(6), item('buy10'), R, 10000).table, 5, 5, R).credit).toBe(2000);
+    expect(areaOf(bet('buy', 1000, 4))).toBe('buy4');
+    expect(areaOf(bet('big', 1000, 6))).toBe('big6');
+  });
+  it('prices the big 6 worse than the place 6', () => {
+    expect(areaFacts(item('big6'), R).edge).toBeCloseTo(1 / 11, 12);
+    expect(areaFacts(item('big6'), R).edge).toBeGreaterThan(5 * areaFacts(item('place6'), R).edge);
   });
 });
