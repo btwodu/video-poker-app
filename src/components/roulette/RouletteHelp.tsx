@@ -47,7 +47,7 @@ export function RouletteHelp() {
         <ul className="plain">
           <li>
             <strong>“To 1” or “for 1”.</strong> “2 to 1” means you win 2 and keep your bet. “2 for 1” means you get 2 back including your bet,
-            which is only 1 to 1. Machines often print “for”. A quick test: bet 1 on a box by itself and see how much your credit ends
+            which is only 1 to 1. Some machines print “for”. A quick test: bet 1 on a box by itself and see how much your credit ends
             above where it started when it wins.
           </li>
           <li><strong>The payouts.</strong> This app uses the usual ones: {payouts.straight} to 1 on a number, {payouts.split} split, {payouts.street} street, {payouts.corner} corner, {payouts.sixLine} six line, {payouts.dozen} on a dozen or column, {payouts.evenMoney} on red, black, odd, even, 1–18 and 19–36. If the machine pays less on anything, it costs more than shown here.</li>
