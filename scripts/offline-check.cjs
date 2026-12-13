@@ -26,7 +26,7 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 16);
+    assert.equal(await page.locator('.tile').count(), 17);
     await shot('home');
     assert.match(await page.locator('.version-line').innerText(), /^Version built .+ · [0-9a-f]{7}$/);
     step('home shows 9 game tiles and the planner');
@@ -384,7 +384,7 @@ const shots = process.argv[2];
 
     // Craps table: follow the plan, then go off it, and see each roll checked.
     await page.goto(URL);
-    await page.locator('.tile', { hasText: 'Practice table' }).click();
+    await page.locator('a.tile[href="#/craps-table"]').click();
     await page.waitForSelector('.puck');
     assert.match(await page.locator('.puck').innerText(), /OFF/i);
     await page.getByRole('button', { name: 'What does the plan say?' }).click();
@@ -529,6 +529,62 @@ const shots = process.argv[2];
     await shot('roulette-help');
     step('roulette: bet builder, outcome table, cost, session risk, saved patterns, wheel change and help');
 
+    // Roulette practice table. The wheel is pinned so every spin lands on 18 (second dozen).
+    await page.evaluate(() => {
+      localStorage.removeItem('crb.v1.roulette.table');
+      localStorage.setItem('crb.v1.roulette.builder', JSON.stringify({
+        wheelId: 'double', highPays: 1, chipCents: 100,
+        pattern: { 'dozen:1': 1000, 'dozen:2': 1000, 'corner:25-26-28-29': 100, 'corner:32-33-35-36': 100, 'split:0-00': 100 },
+      }));
+      window.__random = Math.random;
+      Math.random = () => 0.5;
+    });
+    await page.goto(URL + '#/roulette-table');
+    await page.waitForSelector('.roulette-layout');
+    const tableText = () => page.locator('main').innerText();
+    const against = page.getByRole('status', { name: 'Bets against the plan' });
+    const score = (label) => page.locator('.scores div', { hasText: label }).locator('strong').innerText();
+    const spinButton = page.getByRole('button', { name: /^Spin/ });
+    assert.match(await tableText(), /\$23\.00 a spin on a double zero wheel, costing \$1\.21 a spin/);
+    assert.match(await against.innerText(), /The bets match the plan/);
+    assert.equal(await score('Bet this spin'), '$23.00');
+    await spinButton.click();
+    assert.match(await page.getByLabel('Last spin').innerText(), /18\s*\+\$7\.00/);
+    assert.match(await page.locator('.roll-result').innerText(), /2nd dozen \(13–24\) won \$20\.00[\s\S]*4 other bets lost \$13\.00[\s\S]*On plan/);
+    assert.equal(await score('Bankroll'), '$207.00');
+    assert.match(await tableText(), /This session: 1 spin, 1 on plan[\s\S]*Result so far: \+\$7\.00 on \$23\.00 bet[\s\S]*Average for the bets you made: −\$1\.21/);
+    // Raising a bet is off plan, and only the extra is counted.
+    await page.getByRole('group', { name: 'Chip' }).getByRole('button', { name: '$5', exact: true }).click();
+    await page.getByRole('button', { name: '1st dozen (1–12), $10 bet', exact: true }).click();
+    assert.match(await against.innerText(), /The bets differ from the plan[\s\S]*Raised: 1st dozen \(1–12\) \$10\.00 to \$15\.00/);
+    await spinButton.click();
+    assert.match(await page.locator('.roll-result').innerText(), /Off plan[\s\S]*Raised: 1st dozen[\s\S]*Money bet beyond the plan on that spin: \$5\.00/);
+    assert.match(await tableText(), /2 spins, 1 on plan[\s\S]*Bet beyond the plan: \$5\.00, costing \$0\.26 on average/);
+    await page.getByRole('button', { name: 'Back to plan' }).click();
+    assert.match(await against.innerText(), /The bets match the plan/);
+    // A spin limit: at ten spins the plan says stop, and going on is off plan.
+    await page.getByRole('group', { name: 'Spins planned' }).getByRole('button', { name: '10', exact: true }).click();
+    for (let i = 0; i < 8; i++) await spinButton.click();
+    assert.match(await tableText(), /10 spins, 9 on plan/);
+    assert.match(await tableText(), /You have played the spins you planned\. The plan says stop here/);
+    assert.equal(await spinButton.innerText(), 'SPIN ANYWAY');
+    await shot('roulette-table');
+    await spinButton.click();
+    assert.match(await page.locator('.roll-result').innerText(), /Off plan[\s\S]*You have played the spins you planned, and the plan was to stop[\s\S]*beyond the plan on that spin: \$23\.00/);
+    assert.equal((await page.getByLabel('Last numbers').innerText()).replace(/\s+/g, ' ').trim(), Array(11).fill('18').join(' '));
+    assert.ok(await page.locator('.luck').getAttribute('data-band'));
+    // The session survives a reload; a new session starts clean.
+    await page.reload();
+    await page.waitForSelector('.roulette-layout');
+    assert.match(await tableText(), /11 spins, 9 on plan/);
+    await page.getByRole('button', { name: 'New session' }).click();
+    assert.match(await tableText(), /This session: 0 spins, 0 on plan/);
+    assert.equal(await score('Bankroll'), '$200.00');
+    await page.evaluate(() => { if (window.__random) Math.random = window.__random; });
+    await page.goto(URL + '#/roulette-help');
+    assert.match(await tableText(), /The practice table[\s\S]*On plan means the bets matched the pattern exactly/);
+    step('roulette: practice table spins the pattern, flags raised bets and spins past a limit, tells cost from luck');
+
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
     await page.getByRole('button', { name: /Bonus Poker/ }).click();
@@ -568,6 +624,8 @@ const shots = process.argv[2];
     await page.goto(URL + '#/craps-help');
     await page.waitForSelector('text=What is left out, and why');
     await page.goto(URL + '#/roulette');
+    await page.waitForSelector('.roulette-layout');
+    await page.goto(URL + '#/roulette-table');
     await page.waitForSelector('.roulette-layout');
     await page.goto(URL + '#/roulette-help');
     await page.waitForSelector('text=What to check on a machine');

@@ -133,6 +133,12 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
               <span className="tile-line">Tap a pattern onto the layout; see what every number does</span>
             </span>
           </a>
+          <a className="tile planner-tile" href="#/roulette-table">
+            <span className="tile-main">
+              <span className="tile-name">Practice table</span>
+              <span className="tile-line">Spin your pattern; keep to your limits; tell cost from luck</span>
+            </span>
+          </a>
         </div>
         <p className="muted small pad">{ROULETTE_LINE} <a href="#/roulette-help">Roulette help ›</a></p>
 

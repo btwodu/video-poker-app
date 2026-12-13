@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { seeded } from '../src/craps/simulate';
+import { toNumber } from '../src/craps/frac';
+import { analyse, wheel, type Pattern } from '../src/roulette/bets';
+import {
+  gradeSpin, limitReached, luck, playSpin, sessionNet, settleSpin, spinBlocked, spinPocket, startPractice, totalOf, type Plan,
+} from '../src/roulette/practice';
+
+const W = wheel('double');
+// Two dozens at $10, two corners and the greens split at $1: $23 a spin.
+const PATTERN: Pattern = { 'dozen:1': 1000, 'dozen:2': 1000, 'corner:25-26-28-29': 100, 'corner:32-33-35-36': 100, 'split:0-00': 100 };
+const NONE = { lossLimit: 0, winGoal: 0, spins: 0 };
+const plan = (limits = NONE): Plan => ({ pattern: PATTERN, limits });
+const play = (pockets: string[], bets = PATTERN, p = plan(), bankroll = 20000) =>
+  pockets.reduce((s, pocket) => playSpin(s, bets, p, W, pocket).state, startPractice(bankroll));
+
+describe('the pattern used in these tests', () => {
+  it('is made of bets the wheel has', () => {
+    expect(analyse(PATTERN, W).unknown).toEqual([]);
+    expect(totalOf(PATTERN)).toBe(2300);
+  });
+});
+
+describe('settling a spin', () => {
+  it('pays winners at their price and takes the losers', () => {
+    const s = settleSpin(PATTERN, W, '5');
+    expect(s.net).toBe(2000 - 1000 - 300);
+    expect(s.lines.find((l) => l.id === 'dozen:1')?.net).toBe(2000);
+    expect(s.lines.find((l) => l.id === 'dozen:2')?.net).toBe(-1000);
+    expect(settleSpin(PATTERN, W, '00').net).toBe(1700 - 2200);
+    expect(settleSpin(PATTERN, W, '36').net).toBe(-2300 + 100 + 800);
+    expect(settleSpin(PATTERN, W, '31').net).toBe(-2300);
+  });
+  it('agrees with the exact analysis on every pocket', () => {
+    for (const r of analyse(PATTERN, W).byPocket) expect(settleSpin(PATTERN, W, r.pocket).net).toBe(r.net);
+  });
+});
+
+describe('a session', () => {
+  it('moves the money and counts the spins', () => {
+    const s = play(['5', '31', '00']);
+    expect(sessionNet(s)).toBe(700 - 2300 - 500);
+    expect(s.spins).toBe(3);
+    expect(s.onPlan).toBe(3);
+    expect(s.wagered).toBe(6900);
+    expect(s.history).toEqual(['5', '31', '00']);
+    expect(s.extra).toBe(0);
+  });
+  it('tracks the exact average cost: 5.26% of the money staked', () => {
+    const s = play(['5', '31', '00']);
+    expect(s.cost).toBeCloseTo(6900 / 19, 9);
+    expect(s.cost).toBeCloseTo(-3 * toNumber(analyse(PATTERN, W).ev), 9);
+  });
+  it('will not spin with no bet or more than the rack holds', () => {
+    expect(spinBlocked({}, startPractice(20000))).toMatch(/Place a bet/);
+    expect(spinBlocked(PATTERN, startPractice(2200))).toMatch(/Not enough/);
+    expect(spinBlocked(PATTERN, startPractice(2300))).toBeNull();
+    expect(() => playSpin(startPractice(2200), PATTERN, plan(), W, '5')).toThrow();
+  });
+  it('spins every pocket equally often, near enough', () => {
+    const random = seeded(7), counts = new Map<string, number>();
+    for (let i = 0; i < 38000; i++) { const p = spinPocket(W, random); counts.set(p, (counts.get(p) ?? 0) + 1); }
+    expect(counts.size).toBe(38);
+    for (const n of counts.values()) { expect(n).toBeGreaterThan(850); expect(n).toBeLessThan(1150); }
+  });
+});
+
+describe('limits', () => {
+  it('are reached at the loss limit, the win goal and the planned spins', () => {
+    expect(limitReached(play(['31', '31']), { ...NONE, lossLimit: 4600 })).toBe('loss');
+    expect(limitReached(play(['31']), { ...NONE, lossLimit: 4600 })).toBeNull();
+    expect(limitReached(play(['5', '5']), { ...NONE, winGoal: 1400 })).toBe('win');
+    expect(limitReached(play(['5', '5']), { ...NONE, spins: 2 })).toBe('spins');
+    expect(limitReached(play(['31', '31']), NONE)).toBeNull();
+  });
+  it('make every later spin off plan, with all its money extra', () => {
+    const p = plan({ ...NONE, spins: 2 });
+    const s = play(['5', '5', '5'], PATTERN, p);
+    expect(s.onPlan).toBe(2);
+    expect(s.extra).toBe(2300);
+    expect(s.extraCost).toBeCloseTo(2300 / 19, 9);
+    expect(gradeSpin(PATTERN, p, s, W)).toMatchObject({ onPlan: false, limit: 'spins', extra: 2300 });
+  });
+});
+
+describe('grading the bets', () => {
+  const fresh = startPractice(20000);
+  it('passes the pattern as planned', () => {
+    expect(gradeSpin(PATTERN, plan(), fresh, W)).toMatchObject({ onPlan: true, limit: null, more: [], less: [], extra: 0 });
+  });
+  it('flags a raised bet and an added bet, and prices only the extra', () => {
+    const g = gradeSpin({ ...PATTERN, 'dozen:1': 2000, 'straight:17': 500 }, plan(), fresh, W);
+    expect(g.onPlan).toBe(false);
+    expect(g.more.map((c) => [c.id, c.planned, c.bet])).toEqual([['dozen:1', 1000, 2000], ['straight:17', 0, 500]]);
+    expect(g.more[1].label).toMatch(/17/);
+    expect(g.extra).toBe(1500);
+    const s = playSpin(fresh, { ...PATTERN, 'dozen:1': 2000, 'straight:17': 500 }, plan(), W, '31').state;
+    expect(s.extra).toBe(1500);
+    expect(s.extraCost).toBeCloseTo(1500 / 19, 9);
+  });
+  it('flags a smaller or missing bet without calling it extra money', () => {
+    const { 'split:0-00': _greens, ...rest } = PATTERN;
+    const g = gradeSpin({ ...rest, 'dozen:2': 500 }, plan(), fresh, W);
+    expect(g.onPlan).toBe(false);
+    expect(g.less.map((c) => c.id).sort()).toEqual(['dozen:2', 'split:0-00']);
+    expect(g.extra).toBe(0);
+  });
+});
+
+describe('cost against luck', () => {
+  it('has nothing to say before the first spin', () => {
+    expect(luck(startPractice(20000))).toBeNull();
+  });
+  it('compares the result with the average for the bets made', () => {
+    const l = luck(play(['5', '5', '5', '5']));
+    expect(l?.actual).toBe(2800);
+    expect(l?.expected).toBeCloseTo(-4 * 2300 / 19, 9);
+    expect(l?.band).toBe('above');
+    expect(luck(play(['31', '31', '31', '31']))?.band).toBe('well below');
+    expect(luck(play(['5', '31', '5', '5', '36']))?.band).toBe('ordinary');
+  });
+  it('calls about two long sessions in three ordinary and few of them unusual', () => {
+    const random = seeded(11);
+    let ordinary = 0, unusual = 0;
+    for (let i = 0; i < 2000; i++) {
+      let s = startPractice(10_000_000);
+      for (let n = 0; n < 60; n++) s = playSpin(s, PATTERN, plan(), W, spinPocket(W, random)).state;
+      const band = luck(s)?.band;
+      if (band === 'ordinary') ordinary++;
+      if (band === 'well above' || band === 'well below') unusual++;
+    }
+    expect(ordinary / 2000).toBeGreaterThan(0.62);
+    expect(ordinary / 2000).toBeLessThan(0.74);
+    expect(unusual / 2000).toBeLessThan(0.08);
+  });
+});

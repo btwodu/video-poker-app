@@ -1,6 +1,7 @@
 /** The roulette bet builder's working state, kept on the device. */
 import config from '../data/roulette.json';
 import { load, save } from '../storage/store';
+import { startPractice, type Limits, type Practice } from './practice';
 import { DEFAULT_WHEEL, findSpot, wheel, WHEELS, withPayouts, type Pattern, type Wheel, type WheelId } from './bets';
 
 export const ROULETTE = config;
@@ -62,3 +63,42 @@ export function addSaved(list: SavedPattern[], name: string, wheelId: WheelId, p
   if (highPays !== 1) entry.highPays = highPays;
   return [entry, ...list.filter((p) => p.name.toLowerCase() !== clean.toLowerCase())].slice(0, config.builder.maxSaved);
 }
+
+/** The practice table: the plan being followed, the bets on the felt and the session so far. */
+export interface TableState {
+  /** 'builder' or a saved pattern's id. */
+  source: string;
+  name: string;
+  wheelId: WheelId;
+  highPays: number;
+  /** The plan's pattern, copied when the session began. */
+  pattern: Pattern;
+  limits: Limits;
+  bankrollCents: number;
+  chipCents: number;
+  bets: Pattern;
+  session: Practice;
+}
+
+export function loadTable(): TableState {
+  const p = config.practice;
+  const base: TableState = {
+    source: 'builder', name: 'Bet builder pattern', wheelId: DEFAULT_WHEEL, highPays: 1, pattern: {},
+    limits: { lossLimit: p.defaultLossLimitCents, winGoal: p.defaultWinGoalCents, spins: p.defaultSpins },
+    bankrollCents: config.builder.defaultBankrollCents, chipCents: config.builder.defaultChipCents, bets: {},
+    session: startPractice(config.builder.defaultBankrollCents),
+  };
+  const merged = { ...base, ...load<Partial<TableState>>('roulette.table', {}) };
+  if (!WHEELS.some((w) => w.id === merged.wheelId)) merged.wheelId = DEFAULT_WHEEL;
+  if (!config.builder.highPaysChoices.includes(merged.highPays)) merged.highPays = 1;
+  if (!config.builder.chipsCents.includes(merged.chipCents)) merged.chipCents = config.builder.defaultChipCents;
+  merged.limits = { ...base.limits, ...merged.limits };
+  if (!p.spinChoices.includes(merged.limits.spins)) merged.limits.spins = p.defaultSpins;
+  merged.pattern = cleanPattern(merged.pattern ?? {}, merged.wheelId);
+  merged.bets = cleanPattern(merged.bets ?? {}, merged.wheelId);
+  const s = merged.session;
+  if (!s || !Number.isFinite(s.rack) || !Number.isFinite(s.cost) || !Array.isArray(s.history)) merged.session = startPractice(merged.bankrollCents);
+  else merged.session = { ...startPractice(s.bankroll), ...s };
+  return merged;
+}
+export const saveTable = (state: TableState) => save('roulette.table', state);

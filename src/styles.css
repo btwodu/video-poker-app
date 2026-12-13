@@ -382,3 +382,15 @@ select, .field input {
 .saved-pattern h3 small { font: 400 12px var(--sans); color: var(--sub); margin-left: 6px; }
 .craps-figures.four { grid-template-columns: repeat(4, 1fr); }
 .craps-figures.four strong { font-size: 13.5px; }
+
+/* Roulette practice table */
+.spin-result { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 0 0 8px; }
+.spin-result strong { font: 400 28px var(--serif); }
+.pocket { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; height: 48px; padding: 0 6px; border-radius: 8px; color: #fff; font: 700 24px var(--serif); border: 1px solid #f6f0df55; }
+.pocket.small { min-width: 30px; height: 30px; font-size: 15px; border-radius: 6px; border-color: transparent; }
+.pocket-red { background: #a3271e; }
+.pocket-black { background: #1b1d1c; }
+.pocket-green { background: #1f7a4d; }
+.pocket-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 10px; }
+.luck { margin: 8px 0 12px; padding: 10px 12px; border-left: 3px solid var(--rule); background: #00000008; }
+.card.felt .notice { color: #1d2a22; margin: 0 0 12px; }

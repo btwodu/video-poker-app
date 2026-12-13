@@ -1,0 +1,214 @@
+import { useMemo, useState } from 'react';
+import { toNumber } from '../../craps/frac';
+import { analyse, colourOf, type Pattern, type Spot } from '../../roulette/bets';
+import { DOT_MODES, type DotMode } from '../../roulette/layout';
+import {
+  gradeSpin, LIMIT_TEXT, limitReached, luck, playSpin, sessionNet, spinBlocked, spinPocket, startPractice, totalOf,
+  type Grade, type LuckBand, type Settled,
+} from '../../roulette/practice';
+import { loadBuilder, loadSaved, loadTable, playWheel, ROULETTE, saveTable, type TableState } from '../../roulette/storage';
+import { money } from '../../planner/math';
+import { Chips, Page, Section } from '../common';
+import { MoneyInput } from '../planner/MoneyInput';
+import { RouletteFooter } from './RouletteHelp';
+import { RouletteLayout } from './RouletteLayout';
+
+const signed = (cents: number) => `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${money(Math.abs(cents))}`;
+const LUCK_TEXT: Record<LuckBand, string> = {
+  'well above': 'Much better than these bets usually do. Roughly 1 session in 40 runs this well. It is luck, not the pattern: the average is still a loss.',
+  above: 'Better than these bets usually do. That is luck, not the pattern: the average is still a loss.',
+  ordinary: 'About what these bets usually do over this many spins.',
+  below: 'Worse than these bets usually do. That is luck too: the bets cost the same on every spin.',
+  'well below': 'Much worse than these bets usually do. Roughly 1 session in 40 runs this badly. It is luck, and it does not make a win more likely next.',
+};
+
+interface Source { id: string; name: string; wheelId: TableState['wheelId']; highPays: number; pattern: Pattern }
+
+/** The patterns a session can follow: the one in the bet builder, then the saved ones. */
+function sources(): Source[] {
+  const b = loadBuilder();
+  return [
+    { id: 'builder', name: 'Bet builder pattern', wheelId: b.wheelId, highPays: b.highPays, pattern: b.pattern },
+    ...loadSaved().map((p) => ({ id: p.id, name: p.name, wheelId: p.wheelId, highPays: p.highPays ?? 1, pattern: p.pattern })),
+  ].filter((s) => totalOf(s.pattern) > 0);
+}
+
+/** A fresh session following `src`, with the pattern already on the felt. */
+const begin = (src: Source, keep: TableState): TableState => ({
+  ...keep, source: src.id, name: src.name, wheelId: src.wheelId, highPays: src.highPays,
+  pattern: { ...src.pattern }, bets: { ...src.pattern }, session: startPractice(keep.bankrollCents),
+});
+
+function initial(list: Source[]): TableState {
+  const st = loadTable();
+  // Before the first spin, pick up any change made to the pattern since the last visit.
+  if (st.session.spins > 0 && totalOf(st.pattern) > 0) return st;
+  const src = list.find((s) => s.id === st.source) ?? list[0];
+  return src ? begin(src, st) : st;
+}
+
+export function RouletteTableScreen() {
+  const list = useMemo(sources, []);
+  const [st, setSt] = useState<TableState>(() => initial(list));
+  const [mode, setMode] = useState<DotMode | 'number'>('number');
+  const [removing, setRemoving] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [last, setLast] = useState<{ settled: Settled; grade: Grade } | null>(null);
+  const update = (change: Partial<TableState>) => { const next = { ...st, ...change }; setSt(next); saveTable(next); };
+  const { builder, practice } = ROULETTE;
+
+  if (totalOf(st.pattern) === 0) {
+    return (
+      <Page title="Roulette table" back="#/">
+        <Section title="Build a pattern first">
+          <p>The practice table follows a pattern of bets. Lay one out in the bet builder, then come back here to play it.</p>
+          <a className="btn" href="#/roulette">Open the bet builder</a>
+        </Section>
+        <RouletteFooter />
+      </Page>
+    );
+  }
+
+  const w = playWheel(st.wheelId, st.highPays);
+  const plan = { pattern: st.pattern, limits: st.limits };
+  const s = st.session;
+  const total = totalOf(st.bets);
+  const net = sessionNet(s);
+  const hit = limitReached(s, st.limits);
+  const blocked = spinBlocked(st.bets, s);
+  const now = gradeSpin(st.bets, plan, s, w);
+  const a = analyse(st.bets, w);
+  const results = a.total > 0 ? new Map(a.byPocket.map((r) => [r.pocket, r.net])) : null;
+  const l = luck(s);
+  const options = list.some((x) => x.id === st.source) ? list : [{ id: st.source, name: st.name, wheelId: st.wheelId, highPays: st.highPays, pattern: st.pattern }, ...list];
+  const cannotCover = s.rack < totalOf(st.pattern) && s.rack < total;
+
+  const restart = (change: Partial<TableState> = {}) => {
+    const base = { ...st, ...change };
+    const src = list.find((x) => x.id === base.source);
+    const next = src ? begin(src, base) : { ...base, bets: { ...base.pattern }, session: startPractice(base.bankrollCents) };
+    setLast(null); setSelected(null); setRemoving(false); setSt(next); saveTable(next);
+  };
+  const tap = (spot: Spot) => {
+    setSelected(spot.id);
+    const have = st.bets[spot.id] ?? 0;
+    if (removing) {
+      if (have > 0) { const next = { ...st.bets }; delete next[spot.id]; update({ bets: next }); }
+    } else update({ bets: { ...st.bets, [spot.id]: have + st.chipCents } });
+  };
+  const spin = () => {
+    if (blocked) return;
+    const played = playSpin(s, st.bets, plan, w, spinPocket(w, Math.random));
+    setLast({ settled: played.settled, grade: played.grade });
+    update({ session: played.state });
+  };
+  const changes = (g: Grade) => [
+    ...g.more.map((c) => (c.planned === 0 ? `Added: ${c.label} ${money(c.bet)}` : `Raised: ${c.label} ${money(c.planned)} to ${money(c.bet)}`)),
+    ...g.less.map((c) => (c.bet === 0 ? `Left off: ${c.label} ${money(c.planned)}` : `Lowered: ${c.label} ${money(c.planned)} to ${money(c.bet)}`)),
+  ];
+  const winners = last ? last.settled.lines.filter((x) => x.net > 0) : [];
+  const lost = last ? last.settled.lines.filter((x) => x.net < 0) : [];
+
+  return (
+    <Page title="Roulette table" back="#/">
+      <Section title="The plan">
+        <label className="plan-select">
+          <span>Pattern to follow</span>
+          <select aria-label="Pattern to follow" value={st.source} onChange={(e) => restart({ source: e.target.value })}>
+            {options.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </label>
+        <p className="muted small">
+          {money(totalOf(st.pattern))} a spin on a {w.label.toLowerCase()} wheel, costing {money(Math.round(-toNumber(analyse(st.pattern, w).ev)))} a spin on
+          average. Change the bets in the <a href="#/roulette">bet builder</a>. Choosing a pattern starts a new session.
+        </p>
+        <p className="field-label">Bankroll</p>
+        <MoneyInput key={`b${s.bankroll}`} label="Practice bankroll" initial={st.bankrollCents} onChange={(c) => update({ bankrollCents: c ?? 0 })} />
+        {st.bankrollCents !== s.bankroll && <p className="muted small">The new bankroll applies from the next session.</p>}
+        <p className="field-label">Stop when this far behind</p>
+        <MoneyInput label="Loss limit" initial={st.limits.lossLimit || undefined} onChange={(c) => update({ limits: { ...st.limits, lossLimit: c ?? 0 } })} />
+        <p className="field-label">Stop when this far ahead</p>
+        <MoneyInput label="Win goal" initial={st.limits.winGoal || undefined} onChange={(c) => update({ limits: { ...st.limits, winGoal: c ?? 0 } })} />
+        <p className="field-label">Stop after this many spins</p>
+        <Chips label="Spins planned" options={practice.spinChoices} value={st.limits.spins} onChange={(v) => update({ limits: { ...st.limits, spins: v } })} format={(v) => (v === 0 ? 'No limit' : String(v))} />
+        <p className="muted small">Leave a limit empty to play without it. Limits do not change what the bets cost; they decide how much you put through the wheel.</p>
+      </Section>
+
+      <Section title="Table" felt>
+        <div className="scores">
+          <div><strong>{money(s.rack)}</strong><span>Bankroll</span></div>
+          <div><strong>{money(total)}</strong><span>Bet this spin</span></div>
+          <div><strong>{signed(net)}</strong><span>Session</span></div>
+        </div>
+
+        {last && (
+          <div className="roll-result">
+            <p className="spin-result" aria-label="Last spin">
+              <span className={`pocket pocket-${colourOf(last.settled.pocket)}`}>{last.settled.pocket}</span>
+              <strong>{signed(last.settled.net)}</strong>
+            </p>
+            <ul className="roll-lines">
+              {winners.map((x) => <li key={x.id}>{x.label} won {money(x.net)}</li>)}
+              {lost.length > 0 && <li>{lost.length === 1 ? `${lost[0].label} lost` : `${lost.length} other bets lost`} {money(-lost.reduce((t, x) => t + x.net, 0))}</li>}
+            </ul>
+            <div className={last.grade.onPlan ? 'verdict verdict-play' : 'verdict verdict-pass'}>
+              <strong>{last.grade.onPlan ? 'On plan' : 'Off plan'}</strong>
+              {last.grade.limit && <span>{LIMIT_TEXT[last.grade.limit]}, and the plan was to stop.</span>}
+              {changes(last.grade).map((c) => <span key={c}>{c}</span>)}
+              {last.grade.extra > 0 && <span>Money bet beyond the plan on that spin: {money(last.grade.extra)}.</span>}
+            </div>
+          </div>
+        )}
+
+        {hit && <p className="notice" role="status">{LIMIT_TEXT[hit]}. The plan says stop here. Any further spin counts as off plan.</p>}
+
+        <p className="field-label on-felt-label">Chip</p>
+        <Chips label="Chip" options={builder.chipsCents} value={st.chipCents} onChange={(v) => { update({ chipCents: v }); setRemoving(false); }} format={(v) => `$${v / 100}`} />
+        <p className="field-label on-felt-label">Bet type</p>
+        <Chips label="Bet type" options={DOT_MODES.map((m) => m.id)} value={mode} onChange={setMode} format={(id) => DOT_MODES.find((m) => m.id === id)?.name ?? id} />
+
+        <RouletteLayout wheel={w} pattern={st.bets} mode={mode} selected={selected} results={results} onTap={tap} />
+        <p className="small center layout-hint">Bets stay up after each spin, as on the machine. Tap to add chips.</p>
+
+        <div className="table-actions three">
+          <button type="button" className={`btn ghost${removing ? ' active' : ''}`} aria-pressed={removing} onClick={() => setRemoving(!removing)}>{removing ? 'Removing: tap a bet' : 'Remove a bet'}</button>
+          <button type="button" className="btn ghost" disabled={total === 0} onClick={() => update({ bets: {} })}>Clear</button>
+          <button type="button" className="btn ghost" disabled={now.more.length + now.less.length === 0} onClick={() => update({ bets: { ...st.pattern } })}>Back to plan</button>
+        </div>
+
+        <div className={`verdict ${now.onPlan ? 'verdict-neutral' : 'verdict-pass'}`} role="status" aria-label="Bets against the plan">
+          <strong>{now.more.length + now.less.length === 0 ? 'The bets match the plan' : 'The bets differ from the plan'}</strong>
+          {changes(now).map((c) => <span key={c}>{c}</span>)}
+        </div>
+
+        {cannotCover ? <p className="notice">The bankroll can no longer cover the pattern. Start a new session to keep practising.</p>
+          : blocked && <p className="notice">{blocked}.</p>}
+        <button type="button" className="btn" disabled={!!blocked} onClick={spin}>{hit ? 'Spin anyway' : 'Spin'}</button>
+      </Section>
+
+      <Section title="How you are doing">
+        <ul className="plain">
+          <li>This session: {s.spins} {s.spins === 1 ? 'spin' : 'spins'}, {s.onPlan} on plan</li>
+          <li>Result so far: <strong>{signed(net)}</strong> on {money(s.wagered)} bet</li>
+          <li>Average for the bets you made: <strong>{signed(-Math.round(s.cost))}</strong></li>
+          {s.extra > 0 && <li>Bet beyond the plan: {money(s.extra)}, costing {money(Math.round(s.extraCost))} on average</li>}
+        </ul>
+        {l && <p className="luck" data-band={l.band}>{LUCK_TEXT[l.band]}</p>}
+        {s.history.length > 0 && (
+          <>
+            <p className="field-label">Last numbers, newest first</p>
+            <p className="pocket-row" aria-label="Last numbers">
+              {[...s.history].reverse().slice(0, practice.historyShown).map((p, i) => <span key={i} className={`pocket small pocket-${colourOf(p)}`}>{p}</span>)}
+            </p>
+          </>
+        )}
+        <p className="muted small">
+          The average is what your bets lose in the long run, worked out exactly: the house edge times the money bet. The result is luck around
+          that average. The comparison between them is a rough guide, coarser over a few spins. Past numbers say nothing about the next one.
+        </p>
+        <button type="button" className="btn ghost" onClick={() => restart()}>New session</button>
+      </Section>
+      <RouletteFooter />
+    </Page>
+  );
+}

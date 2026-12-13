@@ -17,6 +17,7 @@ import { DrillScreen } from './components/craps/DrillScreen';
 import { CrapsPlanScreen } from './components/craps/CrapsPlanScreen';
 import { RouletteHelp } from './components/roulette/RouletteHelp';
 import { RouletteScreen } from './components/roulette/RouletteScreen';
+import { RouletteTableScreen } from './components/roulette/RouletteTableScreen';
 import { Trainer } from './components/Trainer';
 import { ObservationLog } from './components/ObservationLog';
 import { SourcesPage } from './components/Sources';
@@ -53,6 +54,7 @@ export function App() {
   if (page === 'craps-drills') return <DrillScreen />;
   if (page === 'craps-plan') return <CrapsPlanScreen goal={goal} />;
   if (page === 'roulette-help') return <RouletteHelp />;
+  if (page === 'roulette-table') return <RouletteTableScreen />;
   if (page === 'roulette') return <RouletteScreen />;
   if (page === 'log') return <ObservationLog />;
   if (page === 'sources') return <SourcesPage />;
