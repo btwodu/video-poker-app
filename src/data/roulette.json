@@ -20,6 +20,13 @@
     "column": 2,
     "evenMoney": 1
   },
+  "builder": {
+    "comment": "Bet builder choices. Spins per hour is the player's own estimate of pace, not a measured figure.",
+    "chipsCents": [100, 500, 1000, 2500],
+    "defaultChipCents": 100,
+    "spinsPerHourChoices": [30, 50, 80],
+    "defaultSpinsPerHour": 50
+  },
   "greenBets": {
     "comment": "Inside bets that include a green pocket, by wheel. Triple-zero layouts differ between casinos, so only straight bets on the greens are offered there.",
     "single": {

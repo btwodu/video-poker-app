@@ -124,6 +124,16 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
 
         <p className="muted small pad">{CRAPS_LINE} <a href="#/craps-help">Craps help ›</a></p>
 
+        <h2 className="section-title">Roulette</h2>
+        <div className="tiles">
+          <a className="tile planner-tile" href="#/roulette">
+            <span className="tile-main">
+              <span className="tile-name">Bet builder</span>
+              <span className="tile-line">Tap a pattern onto the layout; see what every number does</span>
+            </span>
+          </a>
+        </div>
+
         <nav className="footer-nav">
           <a href="#/log">Observation log</a>
           <a href="#/sources">Sources</a>

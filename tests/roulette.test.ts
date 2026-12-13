@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fracText, percent, toNumber } from '../src/craps/frac';
+import { DOT_MODES, modeOf, spotPoint, spotRect, VIEW } from '../src/roulette/layout';
+import { cleanPattern } from '../src/roulette/storage';
 import { analyse, colourOf, columnOf, DEFAULT_WHEEL, findSpot, remarks, rowOf, spotMath, spotsFor, wheel, WHEELS, type Pattern } from '../src/roulette/bets';
 
 const single = wheel('single'), double = wheel('double'), triple = wheel('triple');
@@ -124,5 +126,38 @@ describe('remarks', () => {
     expect(remarks({ 'basket:0-00-1-2-3': 500 }, double)[0]).toMatch(/higher house edge/);
     expect(remarks({ 'dozen:1': 1000, 'dozen:2': 1000 }, double)).toEqual([]);
     expect(remarks({ low: 500, high: 500 }, single)[0]).toMatch(/both lose on the green pocket/);
+  });
+});
+
+describe('the drawn layout', () => {
+  it('gives every bet exactly one place, inside the drawing, with no two in the same spot', () => {
+    for (const w of [single, double, triple]) {
+      const seen = new Map<string, string>();
+      for (const s of spotsFor(w)) {
+        const r = spotRect(s, w), p = spotPoint(s, w);
+        expect(Boolean(r) !== Boolean(p)).toBe(true);
+        const centre = r ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : p!;
+        expect(centre.x).toBeGreaterThan(0);
+        expect(centre.x).toBeLessThan(VIEW.w);
+        expect(centre.y).toBeGreaterThan(0);
+        expect(centre.y).toBeLessThan(VIEW.h);
+        // Dots only share the screen with dots of the same kind, so only those must not collide.
+        const key = `${r ? 'box' : modeOf(s)}:${centre.x},${centre.y}`;
+        expect(seen.get(key)).toBeUndefined();
+        seen.set(key, s.id);
+      }
+    }
+  });
+  it('keeps dots of one kind far enough apart to tap', () => {
+    for (const mode of DOT_MODES.map((m) => m.id).filter((m) => m !== 'number')) {
+      const points = spotsFor(double).filter((s) => modeOf(s) === mode).map((s) => spotPoint(s, double)!);
+      for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++) {
+        expect(Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y)).toBeGreaterThanOrEqual(20);
+      }
+    }
+  });
+  it('drops bets a wheel does not have', () => {
+    expect(cleanPattern({ 'split:0-00': 100, red: 500, nonsense: 100, 'dozen:1': 0 }, 'single')).toEqual({ red: 500 });
+    expect(cleanPattern({ 'split:0-00': 100, red: 500 }, 'double')).toEqual({ 'split:0-00': 100, red: 500 });
   });
 });

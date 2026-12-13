@@ -1,0 +1,134 @@
+import { useMemo, useState } from 'react';
+import { percent, toNumber } from '../../craps/frac';
+import { analyse, findSpot, remarks, spotMath, wheel, WHEELS, type Spot, type WheelId } from '../../roulette/bets';
+import { DOT_MODES, type DotMode } from '../../roulette/layout';
+import { cleanPattern, loadBuilder, ROULETTE, saveBuilder, type BuilderState } from '../../roulette/storage';
+import { money } from '../../planner/math';
+import { Chips, Page, Section } from '../common';
+import { RouletteLayout } from './RouletteLayout';
+
+const signed = (cents: number) => `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${money(Math.abs(cents))}`;
+const chance = (p: number) => `${(p * 100).toFixed(1)}%`;
+const pocketList = (pockets: string[]) => (pockets.length > 14 ? `${pockets.slice(0, 12).join(', ')} and ${pockets.length - 12} more` : pockets.join(', '));
+
+export function RouletteScreen() {
+  const [state, setState] = useState<BuilderState>(loadBuilder);
+  const [mode, setMode] = useState<DotMode | 'number'>('number');
+  const [removing, setRemoving] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [history, setHistory] = useState<BuilderState['pattern'][]>([]);
+  const update = (change: Partial<BuilderState>) => { const next = { ...state, ...change }; setState(next); saveBuilder(next); };
+  const w = wheel(state.wheelId);
+  const { builder } = ROULETTE;
+
+  const setPattern = (pattern: BuilderState['pattern']) => { setHistory([...history.slice(-30), state.pattern]); update({ pattern }); };
+  const tap = (s: Spot) => {
+    setSelected(s.id);
+    const now = state.pattern[s.id] ?? 0;
+    if (removing) {
+      if (now > 0) { const next = { ...state.pattern }; delete next[s.id]; setPattern(next); }
+    } else setPattern({ ...state.pattern, [s.id]: now + state.chipCents });
+  };
+  const undo = () => { if (history.length) { update({ pattern: history[history.length - 1] }); setHistory(history.slice(0, -1)); } };
+  const changeWheel = (id: WheelId) => {
+    const kept = cleanPattern(state.pattern, id);
+    setHistory([]); setSelected(null);
+    update({ wheelId: id, pattern: kept });
+  };
+
+  const a = useMemo(() => analyse(state.pattern, w), [state.pattern, w]);
+  const results = useMemo(() => (a.total > 0 ? new Map(a.byPocket.map((r) => [r.pocket, r.net])) : null), [a]);
+  const notes = useMemo(() => remarks(state.pattern, w), [state.pattern, w]);
+  const picked = selected ? findSpot(w, selected) : undefined;
+  const pickedMath = picked ? spotMath(picked, w) : null;
+  const perSpin = -toNumber(a.ev);
+  const edgeText = percent(spotMath(findSpot(w, 'red') as Spot, w).edge);
+  const betCount = Object.keys(state.pattern).length;
+
+  return (
+    <Page title="Roulette bets">
+      <Section title="Your wheel">
+        <p className="muted small">Count the green pockets on the machine or table. That decides the house edge more than any pattern of bets.</p>
+        <Chips label="Wheel" options={WHEELS.map((x) => x.id)} value={state.wheelId} onChange={changeWheel} format={(id) => `${wheel(id).label} (${wheel(id).short})`} />
+        <p className="small">House edge on this wheel: <strong>{edgeText}</strong> of everything you bet.</p>
+      </Section>
+
+      <Section title="Build a pattern" felt>
+        <p className="field-label on-felt-label">Chip</p>
+        <Chips label="Chip" options={builder.chipsCents} value={state.chipCents} onChange={(v) => { update({ chipCents: v }); setRemoving(false); }} format={(v) => `$${v / 100}`} />
+        <p className="field-label on-felt-label">Bet type</p>
+        <Chips label="Bet type" options={DOT_MODES.map((m) => m.id)} value={mode} onChange={setMode} format={(id) => DOT_MODES.find((m) => m.id === id)?.name ?? id} />
+        <p className="small center layout-hint">{DOT_MODES.find((m) => m.id === mode)?.about}</p>
+
+        <RouletteLayout wheel={w} pattern={state.pattern} mode={mode} selected={selected} results={results} onTap={tap} />
+        {results && <p className="small center layout-hint">The small figure in each number is what the whole pattern wins or loses, in dollars, if that number comes up.</p>}
+
+        <div className="table-actions three">
+          <button type="button" className={`btn ghost${removing ? ' active' : ''}`} aria-pressed={removing} onClick={() => setRemoving(!removing)}>{removing ? 'Removing: tap a bet' : 'Remove a bet'}</button>
+          <button type="button" className="btn ghost" disabled={history.length === 0} onClick={undo}>Undo</button>
+          <button type="button" className="btn ghost" disabled={betCount === 0} onClick={() => setPattern({})}>Clear all</button>
+        </div>
+
+        {picked && pickedMath && (
+          <div className="area-panel" role="region" aria-label="Selected bet">
+            <h3>{picked.label}</h3>
+            <p className="area-facts">
+              Pays {picked.pays} to 1 · wins on {picked.pockets.length} of {w.pockets.length} pockets ({percent(pickedMath.win, 1)}) · house edge {percent(pickedMath.edge)}
+            </p>
+            <p className="small">{state.pattern[picked.id] ? `${money(state.pattern[picked.id])} on it.` : 'Nothing on it.'}</p>
+          </div>
+        )}
+      </Section>
+
+      {a.total === 0 ? (
+        <Section title="What the pattern does">
+          <p className="muted">Tap the layout to place bets. The result on every pocket, the chance of a winning spin and the average cost appear here.</p>
+        </Section>
+      ) : (
+        <>
+          <Section title="What the pattern does">
+            <div className="craps-figures roulette-figures">
+              <div><strong>{money(a.total)}</strong><span>Bet per spin</span></div>
+              <div><strong>{chance(toNumber(a.win))}</strong><span>Spins that win</span></div>
+              <div><strong>{money(Math.round(perSpin))}</strong><span>Average loss per spin</span></div>
+            </div>
+            <table className="paytable outcome-table">
+              <thead><tr><th>Result</th><th>Pockets</th><th>Chance</th></tr></thead>
+              <tbody>
+                {a.groups.map((g) => (
+                  <tr key={g.net}>
+                    <td className={g.net > 0 ? 'pos' : g.net < 0 ? 'neg' : ''}><strong>{signed(g.net)}</strong><small>{pocketList(g.pockets)}</small></td>
+                    <td className="num">{g.pockets.length}</td>
+                    <td className="num">{chance(toNumber(g.chance))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <ul className="plain small">
+              <li>{betCount} {betCount === 1 ? 'bet' : 'bets'} covering {a.covered} of {w.pockets.length} pockets</li>
+              <li>Best spin {signed(a.best)}, worst spin {signed(a.worst)}</li>
+              <li>House edge on the whole pattern: {percent(a.edge)}</li>
+              {toNumber(a.level) > 0 && <li>Spins that break even: {chance(toNumber(a.level))}</li>}
+            </ul>
+            {notes.map((n) => <p key={n} className="notice">{n}</p>)}
+          </Section>
+
+          <Section title="Cost per hour">
+            <p className="field-label">Spins per hour</p>
+            <Chips label="Spins per hour" options={builder.spinsPerHourChoices} value={state.spinsPerHour} onChange={(v) => update({ spinsPerHour: v })} />
+            <p>
+              At {state.spinsPerHour} spins an hour this pattern costs about <strong>{money(Math.round(perSpin * state.spinsPerHour))}</strong> an
+              hour on average, with {money(a.total * state.spinsPerHour)} bet.
+            </p>
+            <p className="muted small">Pace is your own estimate; a machine can spin much faster than a table. The cost is exact for the bets shown. What happens in any one hour is mostly luck.</p>
+          </Section>
+        </>
+      )}
+
+      <p className="muted small pad">
+        Every bet on a wheel has the same house edge{w.id === 'double' ? ', except the top line (0, 00, 1, 2, 3), which is worse' : ''}. Spreading bets
+        changes how often you win and how much you lose when you don't. It does not change the cost. The wheel has no memory.
+      </p>
+    </Page>
+  );
+}

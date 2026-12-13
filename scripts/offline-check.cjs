@@ -26,7 +26,7 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 15);
+    assert.equal(await page.locator('.tile').count(), 16);
     await shot('home');
     assert.match(await page.locator('.version-line').innerText(), /^Version built .+ · [0-9a-f]{7}$/);
     step('home shows 9 game tiles and the planner');
@@ -436,6 +436,52 @@ const shots = process.argv[2];
     await shot('craps-help');
     step('craps: practice table checks each roll against the plan and prices the extras; help');
 
+    // Roulette: build the two-dozen pattern and read off the outcome table.
+    await page.goto(URL);
+    await page.locator('.tile', { hasText: 'Bet builder' }).click();
+    await page.waitForSelector('.roulette-layout');
+    assert.match(await page.locator('main').innerText(), /House edge on this wheel: 5\.26%/);
+    const rTap = (name) => page.getByRole('button', { name, exact: true }).click();
+    const chipPick = (label) => page.getByRole('group', { name: 'Chip' }).getByRole('button', { name: label, exact: true }).click();
+    const typePick = (label) => page.getByRole('group', { name: 'Bet type' }).getByRole('button', { name: label }).click();
+    await chipPick('$10');
+    await rTap('1st dozen (1–12)');
+    await rTap('2nd dozen (13–24)');
+    await chipPick('$1');
+    await typePick('Corners');
+    await rTap('Corner 25-26-28-29');
+    await rTap('Corner 32-33-35-36');
+    await typePick('Splits');
+    await rTap('Split 0-00');
+    const outcome = () => page.locator('.card', { hasText: 'What the pattern does' }).innerText();
+    assert.match(await outcome(), /\$23\.00\s*BET PER SPIN\s*63\.2%\s*SPINS THAT WIN\s*\$1\.21\s*AVERAGE LOSS PER SPIN/i);
+    assert.match(await outcome(), /\+\$7\.00[\s\S]*24\s+63\.2%[\s\S]*−\$5\.00\s*0, 00\s*2\s+5\.3%[\s\S]*−\$14\.00[\s\S]*8\s+21\.1%[\s\S]*−\$23\.00\s*27, 30, 31, 34\s*4\s+10\.5%/);
+    assert.match(await outcome(), /5 bets covering 34 of 38 pockets/);
+    assert.match(await page.locator('.card', { hasText: 'Cost per hour' }).innerText(), /costs about \$60\.53 an\s+hour/);
+    assert.match(await page.getByRole('region', { name: 'Selected bet' }).innerText(), /Split 0-00[\s\S]*Pays 17 to 1 · wins on 2 of 38 pockets \(5\.3%\) · house edge 5\.26%/);
+    await shot('roulette');
+    await rTap('19–36');
+    assert.match(await outcome(), /\$24\.00\s*BET PER SPIN\s*63\.2%[\s\S]*\$1\.26/i);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    assert.match(await outcome(), /\$23\.00\s*BET PER SPIN/i);
+    await typePick('Numbers');
+    await rTap('Red');
+    await rTap('Black');
+    assert.match(await outcome(), /Red and black cancel each other/);
+    await page.getByRole('button', { name: 'Remove a bet' }).click();
+    await page.getByRole('button', { name: 'Red, $1 bet', exact: true }).click();
+    await page.getByRole('button', { name: 'Black, $1 bet', exact: true }).click();
+    await page.getByRole('button', { name: 'Removing: tap a bet' }).click();
+    assert.doesNotMatch(await outcome(), /cancel each other/);
+    // A single-zero wheel has no 0-00 split: that bet is dropped and the cost falls.
+    await page.getByRole('group', { name: 'Wheel' }).getByRole('button', { name: /Single zero/ }).click();
+    assert.match(await page.locator('main').innerText(), /House edge on this wheel: 2\.70%/);
+    assert.match(await outcome(), /\$22\.00\s*BET PER SPIN[\s\S]*4 bets covering 32 of 37 pockets[\s\S]*whole pattern: 2\.70%/i);
+    await page.reload();
+    await page.waitForSelector('.roulette-layout');
+    assert.match(await outcome(), /\$22\.00\s*BET PER SPIN/i);
+    step('roulette: bet builder, outcome table, cost, remarks and wheel change');
+
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
     await page.getByRole('button', { name: /Bonus Poker/ }).click();
@@ -474,6 +520,8 @@ const shots = process.argv[2];
     await page.waitForSelector('.puck');
     await page.goto(URL + '#/craps-help');
     await page.waitForSelector('text=What is left out, and why');
+    await page.goto(URL + '#/roulette');
+    await page.waitForSelector('.roulette-layout');
     step('works offline after first load (home, detail, trainer, state check, planner and its log)');
 
     assert.deepEqual(errors, []);
