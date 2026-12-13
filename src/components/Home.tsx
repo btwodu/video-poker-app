@@ -7,6 +7,7 @@ import { money } from '../planner/math';
 import { loadActive } from '../planner/storage';
 import { versionLabel } from '../version';
 import { PLANNER_LINE } from './planner/PlannerFooter';
+import { CRAPS_LINE } from './craps/CrapsHelp';
 import { Badge } from './common';
 
 const RANK: Level[] = ['preferred', 'good', 'situational', 'unknown', 'pass'];
@@ -120,6 +121,8 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
             </span>
           </a>
         </div>
+
+        <p className="muted small pad">{CRAPS_LINE} <a href="#/craps-help">Craps help ›</a></p>
 
         <nav className="footer-nav">
           <a href="#/log">Observation log</a>

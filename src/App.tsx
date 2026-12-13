@@ -12,6 +12,7 @@ import { PlanScreen } from './components/planner/PlanScreen';
 import { SettingsScreen } from './components/planner/SettingsScreen';
 import { BetsScreen } from './components/craps/BetsScreen';
 import { TableScreen } from './components/craps/TableScreen';
+import { CrapsHelp } from './components/craps/CrapsHelp';
 import { DrillScreen } from './components/craps/DrillScreen';
 import { CrapsPlanScreen } from './components/craps/CrapsPlanScreen';
 import { Trainer } from './components/Trainer';
@@ -46,6 +47,7 @@ export function App() {
   if (page === 'planner-help') return <PlannerHelp />;
   if (page === 'craps') return <BetsScreen />;
   if (page === 'craps-table') return <TableScreen />;
+  if (page === 'craps-help') return <CrapsHelp />;
   if (page === 'craps-drills') return <DrillScreen />;
   if (page === 'craps-plan') return <CrapsPlanScreen goal={goal} />;
   if (page === 'log') return <ObservationLog />;

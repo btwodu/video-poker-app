@@ -5,6 +5,7 @@ import { loadCrapsSettings, oddsLabel, rulesFrom } from '../../craps/storage';
 import { emptyStats, loadStats, saveStats, type TrainerStats } from '../../storage/store';
 import { money } from '../../planner/math';
 import { Page, Section } from '../common';
+import { CrapsFooter } from './CrapsHelp';
 
 type Mode = DrillId | 'mixed';
 const STATS_ID = 'craps-drills';
@@ -89,6 +90,7 @@ export function DrillScreen() {
         )}
         <button type="button" className="btn ghost" onClick={reset}>Reset drill score</button>
       </Section>
+      <CrapsFooter />
     </Page>
   );
 }

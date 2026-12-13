@@ -9,6 +9,7 @@ import { emptyTable, onTable, rollTable, type Table } from '../../craps/table';
 import { load, save } from '../../storage/store';
 import { money } from '../../planner/math';
 import { Page, Section } from '../common';
+import { CrapsFooter } from './CrapsHelp';
 
 interface Tally { rolls: number; onPlan: number; myCost: number; planCost: number }
 const emptyTally = (): Tally => ({ rolls: 0, onPlan: 0, myCost: 0, planCost: 0 });
@@ -165,6 +166,7 @@ export function TableScreen() {
         <button type="button" className="btn ghost" onClick={() => newSession()}>New session</button>
         <button type="button" className="btn ghost" onClick={() => { const fresh = emptyTally(); setAllTime(fresh); save('craps.tableTally', fresh); }}>Reset all-session score</button>
       </Section>
+      <CrapsFooter />
     </Page>
   );
 }

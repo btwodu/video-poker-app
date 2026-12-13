@@ -397,7 +397,14 @@ const shots = process.argv[2];
     await page.reload();
     await page.waitForSelector('.puck');
     assert.doesNotMatch(await page.locator('.card', { hasText: 'How you are doing' }).innerText(), /All sessions: 0 rolls/);
-    step('craps: practice table checks each roll against the plan and prices the extras');
+    await page.getByRole('link', { name: 'How this section works ›' }).click();
+    await page.waitForSelector('text=What is left out, and why');
+    const crapsHelp = await page.locator('main').innerText();
+    assert.match(crapsHelp, /Pass line: 7\/495 of the bet, 1\.41%/);
+    assert.match(crapsHelp, /Betting systems\.[\s\S]*Dice control\.[\s\S]*Hedges\./);
+    assert.match(crapsHelp, /The app assumes fair dice/);
+    await shot('craps-help');
+    step('craps: practice table checks each roll against the plan and prices the extras; help');
 
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
@@ -435,6 +442,8 @@ const shots = process.argv[2];
     await page.waitForSelector('.drill-prompt');
     await page.goto(URL + '#/craps-table');
     await page.waitForSelector('.puck');
+    await page.goto(URL + '#/craps-help');
+    await page.waitForSelector('text=What is left out, and why');
     step('works offline after first load (home, detail, trainer, state check, planner and its log)');
 
     assert.deepEqual(errors, []);

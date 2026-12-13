@@ -16,6 +16,7 @@ It does not predict outcomes. Returns are long-run theoretical figures that assu
 | Video poker, full support | Jacks or Better, Bonus Poker, Double Bonus, Deuces Wild, Triple Bonus | Paytable check, strategy card, exact trainer |
 | Reference | Super Times Pay, Ten Play | Facts with sources; Ten Play links to each base game's bet calculator |
 | Slot Session Planner | any slot | Bankroll and bet sizing, session tracking and a log; no edge claimed |
+| Craps | bets, strategy comparison, drills, practice table | Exact house edges from the dice; session risk by simulation; no edge claimed |
 | Persistent state | Ultimate X Bonus Streak | Published entry thresholds for six configurations, exit rule |
 | Persistent state | Ultimate X | Published rule: any abandoned multiplier is worth one hand at five coins per line |
 
@@ -41,6 +42,39 @@ long a bankroll lasts, not the house edge.
   the current time, so it is tested without a clock.
 - **Out of scope by design:** must-hit-by or persistent-state logic, expected value or edge estimates,
   bet progressions, cloud sync.
+
+## Craps
+
+House edges are exact fractions worked out from the 36 dice combinations and the payouts in
+`src/data/craps.json`; none is typed in. The section claims no edge and leaves out betting systems,
+dice control and hedges (the help screen says why).
+
+| Screen | Route | What it does |
+|---|---|---|
+| Bets and odds | `#/craps` | Table rules (minimum, odds, field 12, buy commission); every bet's payout, house edge, grade and cost |
+| Strategy and bankroll | `#/craps-plan` | Six low-edge strategies compared on cost per hour, typical swing and the chance of running out |
+| Practice drills | `#/craps-drills` | Multiple choice: payouts, full odds amounts, cheapest of three bets; score and weak spots saved |
+| Practice table | `#/craps-table` | Bet to a chosen strategy while the dice roll; each roll checked against the plan and priced |
+| Help | `#/craps-help` | What the figures are, what is an estimate, what is left out |
+
+```
+src/craps/
+  frac.ts        exact fractions
+  bets.ts        every bet as outcomes -> edge, win chance, rolls to resolve, variance
+  table.ts       table state machine: the point, the bets, what one roll does
+  strategies.ts  the six strategies as rules for what to bet before each roll
+  simulate.ts    seeded session simulation; exact cost tracked alongside results
+  worker.ts      runs the simulation off the main thread
+  drills.ts      drill question generators
+  coach.ts       practice-table menu, plan comparison and cost of each roll
+  storage.ts     saved table and session settings
+```
+
+- **Exact:** house edges, payouts, odds amounts, cost per hour, the average cost shown on the practice table.
+- **Estimated:** typical swing, chance of running out, bankroll that lasts. These come from simulated
+  sessions (count in `craps.json`) with a fixed seed, so the same inputs give the same figures.
+- **The app's own choices** (in `craps.json`, not sourced): grade cut-offs, the "thin bankroll"
+  threshold, and the table pace choices. Table pace is the player's estimate.
 
 ## Development
 
@@ -175,7 +209,7 @@ the Slot Session Planner replaced them; they remain in the git history.
 
 ## Local data
 
-Goal, entered paytables, trainer scores, the diary, and the planner's profiles, settings, plan draft,
+Goal, entered paytables, trainer scores, craps table settings and practice scores, the diary, and the planner's profiles, settings, plan draft,
 running session and saved sessions are stored in `localStorage` on the device under keys starting
 `crb.v1.`. The Log and learn screen exports everything the planner holds, plus the diary, as one JSON
 file, imports such a file back (merging by id), and exports sessions as CSV. Nothing is sent anywhere. Observations never change the rules.

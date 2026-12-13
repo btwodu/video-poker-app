@@ -6,7 +6,7 @@ import type { SimRequest, SimResponse, StrategyResult } from '../../craps/worker
 import { money } from '../../planner/math';
 import { Chips, Page, Section } from '../common';
 import { MoneyInput } from '../planner/MoneyInput';
-import { PlannerFooter } from '../planner/PlannerFooter';
+import { CrapsFooter } from './CrapsHelp';
 import { TableRulesCard } from './TableRules';
 
 const whole = (cents: number) => `$${Math.round(Math.abs(cents) / 100).toLocaleString('en-US')}`;
@@ -151,7 +151,7 @@ export function CrapsPlanScreen({ goal }: { goal: GoalId }) {
         </ul>
         <a className="btn secondary" href="#/craps">Bets and odds</a>
       </Section>
-      <PlannerFooter />
+      <CrapsFooter />
     </Page>
   );
 }

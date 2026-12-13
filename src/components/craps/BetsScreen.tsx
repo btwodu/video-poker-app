@@ -4,6 +4,7 @@ import { percent, toNumber } from '../../craps/frac';
 import { CRAPS, loadCrapsSettings, oddsLabel, rulesFrom, saveCrapsSettings, type CrapsSettings } from '../../craps/storage';
 import { money } from '../../planner/math';
 import { Page, Section } from '../common';
+import { CrapsFooter } from './CrapsHelp';
 import { TableRulesCard } from './TableRules';
 
 const GROUPS: { id: BetGroup; title: string; note: string }[] = [
@@ -79,6 +80,7 @@ export function BetsScreen() {
         share of the bet. It describes the long run, not what the next roll will do.
       </p>
       <a className="btn" href="#/craps-plan">Strategy and bankroll</a>
+      <CrapsFooter />
     </Page>
   );
 }
