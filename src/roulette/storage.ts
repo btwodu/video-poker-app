@@ -36,6 +36,8 @@ export function loadBuilder(): BuilderState {
   const merged = { ...defaultBuilder(), ...load<Partial<BuilderState>>('roulette.builder', {}) };
   if (!WHEELS.some((w) => w.id === merged.wheelId)) merged.wheelId = DEFAULT_WHEEL;
   if (!config.builder.highPaysChoices.includes(merged.highPays)) merged.highPays = 1;
+  // A chip saved before the chip set changed falls back to the default.
+  if (!config.builder.chipsCents.includes(merged.chipCents)) merged.chipCents = config.builder.defaultChipCents;
   merged.pattern = cleanPattern(merged.pattern ?? {}, merged.wheelId);
   return merged;
 }

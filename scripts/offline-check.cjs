@@ -456,9 +456,13 @@ const shots = process.argv[2];
     const rTap = (name) => page.getByRole('button', { name, exact: true }).click();
     const chipPick = (label) => page.getByRole('group', { name: 'Chip' }).getByRole('button', { name: label, exact: true }).click();
     const typePick = (label) => page.getByRole('group', { name: 'Bet type' }).getByRole('button', { name: label }).click();
-    await chipPick('$10');
+    // The machine's chips are $1, $5, $25 and $100, so $10 is two $5 chips.
+    assert.deepEqual(await page.getByRole('group', { name: 'Chip' }).getByRole('button').allInnerTexts(), ['$1', '$5', '$25', '$100']);
+    await chipPick('$5');
     await rTap('1st dozen (1–12)');
+    await rTap('1st dozen (1–12), $5 bet');
     await rTap('2nd dozen (13–24)');
+    await rTap('2nd dozen (13–24), $5 bet');
     await chipPick('$1');
     await typePick('Corners');
     await rTap('Corner 25-26-28-29');
