@@ -414,6 +414,18 @@ const shots = process.argv[2];
     await page.getByRole('button', { name: /^Pass line: Pass line \$10 with \$(30|40|50) odds$/ }).click();
     assert.match(await panel.innerText(), /house edge 1\.41% · LOW COST[\s\S]*Remove odds[\s\S]*Stays until it wins or loses/);
     assert.equal(await page.getByRole('button', { name: 'Pass line $10', exact: true }).count(), 0);
+    // The fuller layout: buy, big, hardways and the centre bets each explain themselves.
+    await page.getByRole('button', { name: 'Big 6 $10', exact: true }).click();
+    assert.match(await panel.innerText(), /Big 6[\s\S]*same bet as placing the 6[\s\S]*Pays 1 to 1 · house edge 9\.09% · AVOID/);
+    await panel.getByRole('button', { name: 'Take down' }).click();
+    await page.getByRole('button', { name: 'Buy 4 $10', exact: true }).click();
+    assert.match(await panel.innerText(), /Buy 4[\s\S]*5% commission[\s\S]*house edge 4\.76% · COSTLY/);
+    await panel.getByRole('button', { name: 'Take down' }).click();
+    await page.getByRole('button', { name: 'Horn $12', exact: true }).click();
+    assert.match(await panel.innerText(), /Horn[\s\S]*split four ways between 2, 3, 11 and 12[\s\S]*house edge 12\.50% · AVOID/);
+    await panel.getByRole('button', { name: 'Take down' }).click();
+    assert.equal(await rackNow(), rackBefore);
+    assert.equal(await page.locator('.felt-layout [role=button]').count(), 26);
     await page.getByRole('button', { name: 'Field $10' }).click();
     await shot('craps-table');
     await page.getByRole('button', { name: 'Roll the dice' }).click();
