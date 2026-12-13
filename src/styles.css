@@ -313,3 +313,38 @@ select, .field input {
 .table-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .card.felt .btn.ghost { color: #f6f0df; border-color: #d4b46a66; }
 .card.felt .btn.ghost:disabled { opacity: .4; }
+/* Craps table layout */
+.felt-layout { display: block; width: 100%; height: auto; margin: 4px 0 6px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.felt-area { cursor: pointer; outline: none; }
+.felt-area rect { fill: #1b5a43; stroke: #f6f0df; stroke-width: 1.5; }
+.felt-area.point rect { fill: #24705a; }
+.felt-area.selected rect, .felt-area:focus-visible rect { stroke: #e3c377; stroke-width: 3; }
+.felt-area.dim { opacity: .45; }
+.felt-title { font: 700 15px var(--serif); letter-spacing: .08em; fill: #f6f0df; }
+.felt-title.small { font-size: 12px; letter-spacing: .04em; }
+.felt-sub { font: 500 9.5px var(--sans); letter-spacing: .06em; fill: #d4b46a; }
+.felt-number { font: 700 22px var(--serif); fill: #e3c377; text-anchor: middle; }
+.felt-chip text, .felt-puck text { font: 700 8px var(--sans); text-anchor: middle; }
+.felt-chip circle { stroke-width: 2; }
+.felt-chip-flat circle { fill: #b3261e; stroke: #f6f0df; }
+.felt-chip-flat text { fill: #fff; }
+.felt-chip-dont circle { fill: #1d2a22; stroke: #f6f0df; }
+.felt-chip-dont text { fill: #fff; }
+.felt-chip-odds circle { fill: #f6f0df; stroke: #2f6fb0; stroke-dasharray: 3 2; }
+.felt-chip-odds text { fill: #1d2a22; }
+.felt-puck.on circle { fill: #fff; stroke: #1d2a22; stroke-width: 1.5; }
+.felt-puck.on text { fill: #1d2a22; }
+.felt-puck.off circle { fill: #111; stroke: #f6f0df; stroke-width: 1.5; }
+.felt-puck.off text { fill: #fff; font-size: 7px; }
+.layout-hint { color: #d4b46a; margin: 0 0 10px; }
+.area-panel { margin: 0 0 12px; padding: 12px 14px; border-radius: 6px; background: #f6f0df; color: #1d2a22; text-align: left; }
+.area-panel h3 { margin: 0 0 4px; font: 700 17px var(--serif); }
+.area-panel p { margin: 0 0 8px; font-size: 14px; }
+.area-facts { font-weight: 600; }
+.area-bet { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid #ddd3b8; }
+.area-bet-actions { display: flex; gap: 6px; align-items: center; }
+.area-panel .chip { background: #e9e2cc; color: #1d2a22; border-color: #cfc5a6; }
+.area-panel .grade-low { color: #1f6048; }
+.area-panel .grade-fair { color: #3c5f86; }
+.area-panel .grade-costly { color: #8a6a1e; }
+.area-panel .grade-avoid { color: #a3382a; }

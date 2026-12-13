@@ -186,3 +186,58 @@ export function resolutionText(r: Resolution): string {
   if (r.outcome === 'win') return `${name} wins ${dollars(r.paid)}`;
   return `${name} loses ${dollars(r.lost)}${r.returned > 0 ? `, ${dollars(r.returned)} odds returned` : ''}`;
 }
+
+/**
+ * Whether a bet may be taken down before the next roll. A pass line bet is locked once the point is
+ * set and a come bet once it has moved to a number; everything else may come down.
+ */
+export function canTakeDown(table: Table, b: TableBet): boolean {
+  if (b.kind === 'pass') return table.point === null;
+  if (b.kind === 'come') return b.number === null;
+  return true;
+}
+
+/** Take the bet at `index` off the table with any odds behind it. Returns the money handed back. */
+export function takeDown(table: Table, index: number): { table: Table; returned: Cents } {
+  const b = table.bets[index];
+  if (!b || !canTakeDown(table, b)) return { table, returned: 0 };
+  const next = cloneTable(table);
+  next.bets.splice(index, 1);
+  return { table: next, returned: b.amount + b.odds };
+}
+
+/** Take down only the odds behind the bet at `index`. Odds may always be removed. */
+export function takeDownOdds(table: Table, index: number): { table: Table; returned: Cents } {
+  const b = table.bets[index];
+  if (!b || b.odds <= 0) return { table, returned: 0 };
+  const next = cloneTable(table);
+  next.bets[index].odds = 0;
+  return { table: next, returned: b.odds };
+}
+
+/** The menu item whose spot on the layout a bet sits in. Come and don't come bets sit in their number's box once they have moved. */
+export function areaOf(b: TableBet): string {
+  if ((b.kind === 'come' || b.kind === 'dontCome') && b.number !== null) return `place${b.number}`;
+  return MENU.find((m) => m.kind === b.kind && m.number === b.number)?.id ?? b.kind;
+}
+
+/** What each betting area is, for someone new to the game. Payouts and edges are added from the bet maths where shown. */
+export const AREA_HELP: Record<string, string> = {
+  pass: 'Bet before the come-out roll. It wins at once on 7 or 11 and loses on 2, 3 or 12. Any other number becomes the point: the bet then wins if the point rolls again before a 7, and loses if the 7 comes first. Once a point is set it cannot be taken down.',
+  dontPass: "The opposite of the pass line. On the come-out roll it wins on 2 or 3, loses on 7 or 11, and a 12 is a push (the “bar”). Once a point is set it wins if a 7 rolls before the point.",
+  come: 'A pass line bet made after the point is set. The next roll is its own come-out: 7 or 11 wins, 2, 3 or 12 loses, and any other number moves the bet into that number’s box, where it wins if the number repeats before a 7.',
+  dontCome: "A don't pass bet made after the point is set. On the next roll it wins on 2 or 3, loses on 7 or 11 and pushes on 12. Any other number moves it behind that number, where it wins if a 7 rolls first.",
+  field: 'A one-roll bet. It wins if the next roll is 2, 3, 4, 9, 10, 11 or 12 and loses on 5, 6, 7 or 8. The 2 pays double; the 12 pays double or triple depending on the table.',
+  hard6: 'Wins if 3-3 rolls before a 7 and before a 6 made any other way. It does not work on the come-out roll.',
+  hard8: 'Wins if 4-4 rolls before a 7 and before an 8 made any other way. It does not work on the come-out roll.',
+  anySeven: 'A one-roll bet that the next roll is a 7.',
+  yo: 'A one-roll bet that the next roll is an 11.',
+  ...Object.fromEntries([4, 5, 6, 8, 9, 10].map((n) => [`place${n}`,
+    `A place bet that the ${n} rolls before a 7. It can be made or taken down at any time and stays up after it wins. It does not work on the come-out roll. Come and don't come bets that roll a ${n} also move to this box.`])),
+};
+
+/** "Pays 7 to 6 · house edge 1.52%" for a menu bet. */
+export function areaFacts(item: MenuItem, rules: TableRules): { pays: string; edge: number } {
+  const math = betMath(item.id as BetId, rules);
+  return { pays: math.pays, edge: toNumber(math.edge) };
+}

@@ -397,11 +397,23 @@ const shots = process.argv[2];
     // Play on plan until a point is set, then take the odds and add a field bet the plan does not include.
     for (let i = 0; i < 60 && /OFF/i.test(await page.locator('.puck').innerText()); i++) {
       const pass = page.getByRole('button', { name: 'Pass line $10' });
-      if (await pass.isEnabled()) await pass.click();
+      if (await pass.count()) await pass.click();
       await page.getByRole('button', { name: 'Roll the dice' }).click();
     }
     assert.match(await page.locator('.puck').innerText(), /ON · point is (4|5|6|8|9|10)/i);
-    await page.getByRole('button', { name: /^Full odds \$(30|40|50)$/ }).click();
+    await page.getByRole('button', { name: /^Full odds \$(30|40|50) · pass line$/ }).click();
+    // The layout: a tap bets and explains the area; a bet can be taken down again.
+    const rackNow = () => page.locator('.scores div', { hasText: 'In the rack' }).locator('strong').innerText();
+    const rackBefore = await rackNow();
+    await page.getByRole('button', { name: 'Place 5 $10' }).click();
+    const panel = page.getByRole('region', { name: 'Selected area' });
+    assert.match(await panel.innerText(), /Place 5[\s\S]*rolls before a 7[\s\S]*Pays 7 to 5 · house edge 4\.00% · COSTLY[\s\S]*Place 5 \$10/);
+    assert.notEqual(await rackNow(), rackBefore);
+    await panel.getByRole('button', { name: 'Take down' }).click();
+    assert.equal(await rackNow(), rackBefore);
+    await page.getByRole('button', { name: /^Pass line: Pass line \$10 with \$(30|40|50) odds$/ }).click();
+    assert.match(await panel.innerText(), /house edge 1\.41% · LOW COST[\s\S]*Remove odds[\s\S]*Stays until it wins or loses/);
+    assert.equal(await page.getByRole('button', { name: 'Pass line $10', exact: true }).count(), 0);
     await page.getByRole('button', { name: 'Field $10' }).click();
     await shot('craps-table');
     await page.getByRole('button', { name: 'Roll the dice' }).click();
