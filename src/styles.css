@@ -374,3 +374,11 @@ select, .field input {
 .outcome-table td:first-child small { display: block; font-size: 11.5px; color: var(--sub); font-weight: 400; }
 .outcome-table td.pos strong { color: var(--pos); }
 .outcome-table td.neg strong { color: var(--neg); }
+.save-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.save-row input { flex: 1; min-width: 0; height: 44px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--rule); background: var(--field); color: var(--ink); font-size: 16px; }
+.save-row .btn { width: auto; padding: 0 18px; margin: 0; }
+.saved-pattern { padding: 10px 0; border-top: 1px solid var(--rule); }
+.saved-pattern h3 { margin: 0; font: 700 17px var(--serif); }
+.saved-pattern h3 small { font: 400 12px var(--sans); color: var(--sub); margin-left: 6px; }
+.craps-figures.four { grid-template-columns: repeat(4, 1fr); }
+.craps-figures.four strong { font-size: 13.5px; }

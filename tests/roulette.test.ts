@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { fracText, percent, toNumber } from '../src/craps/frac';
 import { DOT_MODES, modeOf, spotPoint, spotRect, VIEW } from '../src/roulette/layout';
-import { cleanPattern } from '../src/roulette/storage';
+import { sessionRisk } from '../src/roulette/session';
+import { addSaved, cleanPattern } from '../src/roulette/storage';
 import { analyse, colourOf, columnOf, DEFAULT_WHEEL, findSpot, remarks, rowOf, spotMath, spotsFor, wheel, WHEELS, type Pattern } from '../src/roulette/bets';
 
 const single = wheel('single'), double = wheel('double'), triple = wheel('triple');
@@ -159,5 +160,47 @@ describe('the drawn layout', () => {
   it('drops bets a wheel does not have', () => {
     expect(cleanPattern({ 'split:0-00': 100, red: 500, nonsense: 100, 'dozen:1': 0 }, 'single')).toEqual({ red: 500 });
     expect(cleanPattern({ 'split:0-00': 100, red: 500 }, 'double')).toEqual({ 'split:0-00': 100, red: 500 });
+  });
+});
+
+describe('session risk', () => {
+  const dozens: Pattern = { 'dozen:1': 1000, 'dozen:2': 1000 };
+  it('repeats for the same inputs and needs a pattern', () => {
+    expect(sessionRisk(dozens, double, 20000, 50, 500)).toEqual(sessionRisk(dozens, double, 20000, 50, 500));
+    expect(sessionRisk({}, double, 20000, 50, 500)).toBeNull();
+  });
+  it('gives the exact cost of the full session', () => {
+    expect(sessionRisk(dozens, double, 20000, 50, 200)?.fullCost).toBeCloseTo(50 * 2000 / 19, 6);
+  });
+  it('never busts with a bankroll that covers every spin, and always does with one too small to bet', () => {
+    expect(sessionRisk(dozens, double, 2000 * 50, 50, 500)?.bustChance).toBe(0);
+    const none = sessionRisk(dozens, double, 1500, 50, 500)!;
+    expect(none.bustChance).toBe(1);
+    expect(none.spins).toBe(0);
+    expect(none.median).toBe(0);
+  });
+  it('a smaller bankroll runs out more often, and the average result matches the cost', () => {
+    const small = sessionRisk(dozens, double, 10000, 100, 4000)!;
+    const large = sessionRisk(dozens, double, 40000, 100, 4000)!;
+    expect(small.bustChance).toBeGreaterThan(large.bustChance + 0.1);
+    expect(small.p10).toBeGreaterThanOrEqual(-10000);
+    // A long-shot pattern swings far more than an even-money one at the same total.
+    const straight = sessionRisk({ 'straight:17': 2000 }, double, 1_000_000, 100, 4000)!;
+    const red = sessionRisk({ red: 2000 }, double, 1_000_000, 100, 4000)!;
+    expect(straight.p90 - straight.p10).toBeGreaterThan(3 * (red.p90 - red.p10));
+    expect(Math.abs(red.median + red.fullCost)).toBeLessThan(3000);
+  });
+});
+
+describe('saved patterns', () => {
+  it('adds newest first, replaces the same name and caps the list', () => {
+    let list = addSaved([], ' Two dozens ', 'double', { 'dozen:1': 1000, nonsense: 5 }, 'a');
+    expect(list).toEqual([{ id: 'a', name: 'Two dozens', wheelId: 'double', pattern: { 'dozen:1': 1000 } }]);
+    list = addSaved(list, 'Other', 'single', { red: 500 }, 'b');
+    list = addSaved(list, 'two DOZENS', 'double', { 'dozen:2': 1000 }, 'c');
+    expect(list.map((p) => p.id)).toEqual(['c', 'b']);
+    for (let i = 0; i < 20; i++) list = addSaved(list, `P${i}`, 'double', { red: 100 }, `x${i}`);
+    expect(list).toHaveLength(12);
+    expect(addSaved([], '   ', 'double', { red: 100 }, 'z')[0].name).toBe('Pattern');
   });
 });

@@ -25,7 +25,13 @@
     "chipsCents": [100, 500, 1000, 2500],
     "defaultChipCents": 100,
     "spinsPerHourChoices": [30, 50, 80],
-    "defaultSpinsPerHour": 50
+    "defaultSpinsPerHour": 50,
+    "hoursChoices": [1, 2, 3],
+    "defaultHours": 1,
+    "defaultBankrollCents": 20000,
+    "sessions": 4000,
+    "thinBustChance": 0.25,
+    "maxSaved": 12
   },
   "greenBets": {
     "comment": "Inside bets that include a green pocket, by wheel. Triple-zero layouts differ between casinos, so only straight bets on the greens are offered there.",

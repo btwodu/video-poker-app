@@ -2,13 +2,17 @@ import { useMemo, useState } from 'react';
 import { percent, toNumber } from '../../craps/frac';
 import { analyse, findSpot, remarks, spotMath, wheel, WHEELS, type Spot, type WheelId } from '../../roulette/bets';
 import { DOT_MODES, type DotMode } from '../../roulette/layout';
-import { cleanPattern, loadBuilder, ROULETTE, saveBuilder, type BuilderState } from '../../roulette/storage';
+import { sessionRisk } from '../../roulette/session';
+import { addSaved, cleanPattern, loadBuilder, loadSaved, ROULETTE, saveBuilder, saveSaved, type BuilderState, type SavedPattern } from '../../roulette/storage';
 import { money } from '../../planner/math';
 import { Chips, Page, Section } from '../common';
+import { MoneyInput } from '../planner/MoneyInput';
 import { RouletteLayout } from './RouletteLayout';
 
 const signed = (cents: number) => `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${money(Math.abs(cents))}`;
 const chance = (p: number) => `${(p * 100).toFixed(1)}%`;
+const approx = (p: number) => (p > 0 && p < 0.005 ? '< 1%' : `≈ ${Math.round(p * 100)}%`);
+const whole = (cents: number) => `${cents < 0 ? '−' : '+'}$${Math.round(Math.abs(cents) / 100).toLocaleString('en-US')}`;
 const pocketList = (pockets: string[]) => (pockets.length > 14 ? `${pockets.slice(0, 12).join(', ')} and ${pockets.length - 12} more` : pockets.join(', '));
 
 export function RouletteScreen() {
@@ -17,6 +21,8 @@ export function RouletteScreen() {
   const [removing, setRemoving] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [history, setHistory] = useState<BuilderState['pattern'][]>([]);
+  const [saved, setSaved] = useState<SavedPattern[]>(loadSaved);
+  const [name, setName] = useState('');
   const update = (change: Partial<BuilderState>) => { const next = { ...state, ...change }; setState(next); saveBuilder(next); };
   const w = wheel(state.wheelId);
   const { builder } = ROULETTE;
@@ -44,6 +50,19 @@ export function RouletteScreen() {
   const perSpin = -toNumber(a.ev);
   const edgeText = percent(spotMath(findSpot(w, 'red') as Spot, w).edge);
   const betCount = Object.keys(state.pattern).length;
+  const spins = state.hours * state.spinsPerHour;
+  const risk = useMemo(() => sessionRisk(state.pattern, w, state.bankrollCents, spins, builder.sessions), [state.pattern, w, state.bankrollCents, spins, builder.sessions]);
+  // Saved patterns are compared under the same bankroll and session length, each on its own wheel.
+  const compared = useMemo(() => saved.map((p) => {
+    const pw = wheel(p.wheelId);
+    return { p, pw, a: analyse(p.pattern, pw), risk: sessionRisk(p.pattern, pw, state.bankrollCents, spins, builder.sessions) };
+  }), [saved, state.bankrollCents, spins, builder.sessions]);
+  const keep = () => {
+    const next = addSaved(saved, name || `Pattern ${saved.length + 1}`, state.wheelId, state.pattern, `p${Date.now()}`);
+    setSaved(next); saveSaved(next); setName('');
+  };
+  const removeSaved = (id: string) => { const next = saved.filter((p) => p.id !== id); setSaved(next); saveSaved(next); };
+  const openSaved = (p: SavedPattern) => { setHistory([]); setSelected(null); update({ wheelId: p.wheelId, pattern: { ...p.pattern } }); window.scrollTo(0, 0); };
 
   return (
     <Page title="Roulette bets">
@@ -113,17 +132,67 @@ export function RouletteScreen() {
             {notes.map((n) => <p key={n} className="notice">{n}</p>)}
           </Section>
 
-          <Section title="Cost per hour">
+          <Section title="Cost and session risk">
+            <p className="field-label">Bankroll for the session</p>
+            <MoneyInput label="Roulette bankroll" initial={state.bankrollCents} onChange={(c) => update({ bankrollCents: c ?? 0 })} />
             <p className="field-label">Spins per hour</p>
             <Chips label="Spins per hour" options={builder.spinsPerHourChoices} value={state.spinsPerHour} onChange={(v) => update({ spinsPerHour: v })} />
+            <p className="field-label">Hours</p>
+            <Chips label="Hours" options={builder.hoursChoices} value={state.hours} onChange={(v) => update({ hours: v })} format={(v) => `${v} h`} />
             <p>
               At {state.spinsPerHour} spins an hour this pattern costs about <strong>{money(Math.round(perSpin * state.spinsPerHour))}</strong> an
               hour on average, with {money(a.total * state.spinsPerHour)} bet.
             </p>
-            <p className="muted small">Pace is your own estimate; a machine can spin much faster than a table. The cost is exact for the bets shown. What happens in any one hour is mostly luck.</p>
+            {risk && (
+              <>
+                <div className="craps-figures">
+                  <div className={risk.bustChance >= builder.thinBustChance ? 'figure-warn' : ''}><strong>{approx(risk.bustChance)}</strong><span>Run out early</span></div>
+                  <div><strong>{whole(risk.p10)} to {whole(risk.p90)}</strong><span>Typical swing</span></div>
+                  <div><strong>{approx(risk.aheadChance)}</strong><span>Finish ahead</span></div>
+                </div>
+                <p className="small">
+                  Over {spins} spins with {money(state.bankrollCents)}: the full session costs {money(Math.round(risk.fullCost))} on average. "Run out early"
+                  means the bankroll could no longer cover the whole pattern before the last spin.
+                </p>
+              </>
+            )}
+            <p className="muted small">
+              Pace is your own estimate; a machine can spin much faster than a table. The cost is exact. The three figures above come
+              from {builder.sessions.toLocaleString('en-US')} simulated sessions and are estimates. Typical swing is the range 8 sessions in 10 end inside.
+            </p>
           </Section>
         </>
       )}
+
+      <Section title="Saved patterns">
+        {a.total > 0 && (
+          <div className="save-row">
+            <input aria-label="Pattern name" placeholder="Name this pattern" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+            <button type="button" className="btn secondary" onClick={keep}>Save</button>
+          </div>
+        )}
+        {compared.length === 0 ? <p className="muted">Save a pattern to compare it with others under the same bankroll and session length.</p> : (
+          <>
+            <p className="muted small">Each compared over {spins} spins with {money(state.bankrollCents)}. Saving under an existing name replaces it.</p>
+            {compared.map(({ p, pw, a: pa, risk: pr }) => (
+              <div key={p.id} className="saved-pattern" data-pattern={p.name}>
+                <h3>{p.name} <small>{pw.label}</small></h3>
+                <div className="craps-figures four">
+                  <div><strong>{money(pa.total)}</strong><span>Per spin</span></div>
+                  <div><strong>{chance(toNumber(pa.win))}</strong><span>Spins win</span></div>
+                  <div><strong>{money(Math.round(-toNumber(pa.ev) * state.spinsPerHour))}</strong><span>Cost per hour</span></div>
+                  <div className={pr && pr.bustChance >= builder.thinBustChance ? 'figure-warn' : ''}><strong>{pr ? approx(pr.bustChance) : '–'}</strong><span>Run out</span></div>
+                </div>
+                <p className="small">Worst spin {signed(pa.worst)}, best {signed(pa.best)}{pr ? `. Typical session ${whole(pr.p10)} to ${whole(pr.p90)}` : ''}.</p>
+                <div className="table-actions">
+                  <button type="button" className="btn secondary" onClick={() => openSaved(p)}>Open on the layout</button>
+                  <button type="button" className="btn secondary" onClick={() => removeSaved(p.id)}>Delete</button>
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+      </Section>
 
       <p className="muted small pad">
         Every bet on a wheel has the same house edge{w.id === 'double' ? ', except the top line (0, 00, 1, 2, 3), which is worse' : ''}. Spreading bets
