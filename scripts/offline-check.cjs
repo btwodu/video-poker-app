@@ -26,7 +26,7 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 11);
+    assert.equal(await page.locator('.tile').count(), 15);
     await shot('home');
     assert.match(await page.locator('.version-line').innerText(), /^Version built .+ · [0-9a-f]{7}$/);
     step('home shows 9 game tiles and the planner');
@@ -239,6 +239,7 @@ const shots = process.argv[2];
     assert.match(await byGame.innerText(), /every ≈ 150 spins \(k = 11, ±30%\)[\s\S]*switch them on from the Plan screen/);
     fs.writeFileSync(importPath, '{"format":"something-else"}');
     await page.getByLabel('Import file').setInputFiles(importPath);
+    await page.waitForSelector('text=Nothing was imported');
     assert.match(await page.locator('[role=status]').innerText(), /Nothing was imported\. That file is not a Rule Book planner export/);
 
     await page.reload();
@@ -293,6 +294,118 @@ const shots = process.argv[2];
     assert.match(help, /0\.93 for low, 0\.85 for medium, 0\.8 for high/);
     step('planner: profile editor, denominations, loss rate, help');
 
+    // Craps: bets for the table's rules, then the strategy comparison.
+    await page.goto(URL);
+    await page.locator('.tile', { hasText: 'Bets and odds' }).click();
+    await page.waitForSelector('.bet-row');
+    const betRow = (name) => page.locator('.bet-row', { hasText: name }).first().innerText();
+    assert.match(await betRow('Pass line'), /1\.41%\s*LOW COST/);
+    assert.match(await betRow('Any seven'), /16\.67%\s*AVOID/);
+    assert.match(await betRow('Field'), /5\.56%\s*COSTLY/);
+    assert.match(await page.locator('.notice').first().innerText(), /0\.37% on the pass line\s+and 0\.27% on don't pass/);
+    await page.getByRole('group', { name: 'Field pays on 12' }).getByRole('button', { name: 'Triple' }).click();
+    assert.match(await betRow('Field'), /2\.78%\s*FAIR/);
+    await page.getByRole('group', { name: 'Field pays on 12' }).getByRole('button', { name: 'Double' }).click();
+    await shot('craps-bets');
+    step('craps: bets, house edges and grades follow the table rules');
+
+    await page.getByRole('link', { name: 'Strategy and bankroll' }).click();
+    await page.waitForSelector('.strategy');
+    assert.equal(await page.locator('.strategy').count(), 6);
+    assert.match(await page.locator('.advice').innerText(), /LEAST LIKELY TO RUN OUT|Least likely to run out/);
+    const strategyText = (id) => page.locator(`.strategy[data-strategy="${id}"]`).innerText();
+    // $10 pass line, 100 rolls an hour: 100 x $10 x 7/495 / (557/165) = $4.19 an hour, with or without odds.
+    // A little more in practice, because the last bet of a session is finished after time is up.
+    assert.match(await strategyText('pass'), /≈ \$4\.(1|2)\d/);
+    assert.match(await strategyText('pass-odds'), /≈ \$4\.(1|2)\d/);
+    await shot('craps-plan');
+    await page.getByLabel('Bankroll').fill('60');
+    await page.waitForFunction(() => /thin for this/.test(document.querySelector('.strategy[data-strategy="pass-come-2"]')?.textContent ?? ''));
+    await shot('craps-plan-thin');
+    await page.getByLabel('Bankroll').fill('300');
+    await page.waitForFunction(() => !/thin for this/.test(document.querySelector('.strategy[data-strategy="pass"]')?.textContent ?? 'thin for this'));
+    await page.reload();
+    await page.waitForSelector('.strategy');
+    assert.equal(await page.getByLabel('Bankroll').inputValue(), '300.00');
+    step('craps: strategies compared on cost, swing and the chance of running out');
+
+    // Craps drills: answer one right and one wrong; the score and weak spot survive a reload.
+    await page.goto(URL);
+    await page.locator('.tile', { hasText: 'Practice drills' }).click();
+    await page.getByRole('group', { name: 'Drill' }).getByRole('button', { name: 'Cheapest bet' }).click();
+    const drillAnswer = async (right) => {
+      await page.waitForSelector('.drill-options .option:not([disabled])');
+      const explainNeeded = await page.locator('.drill-options .option').allInnerTexts();
+      // Work out the right answer from the bets screen's own figures is not possible here, so try the first option and read the marking.
+      await page.locator('.drill-options .option').first().click();
+      await page.waitForSelector('.grade-box');
+      const wasRight = /✓/.test(await page.locator('.drill-options .option').first().innerText());
+      assert.equal(explainNeeded.length, 3);
+      assert.match(await page.locator('.drill-explain').innerText(), /House edge: .+%, .+%, .+%/);
+      return wasRight === right;
+    };
+    let sawRight = false, sawWrong = false;
+    for (let i = 0; i < 40 && !(sawRight && sawWrong); i++) {
+      if (await drillAnswer(true)) sawRight = true; else sawWrong = true;
+      if (!(sawRight && sawWrong)) await page.getByRole('button', { name: 'Next question' }).click();
+    }
+    assert.ok(sawRight && sawWrong);
+    await shot('craps-drill');
+    const answered = await page.locator('.scores div', { hasText: 'Answered' }).locator('strong').innerText();
+    await page.getByRole('group', { name: 'Drill' }).getByRole('button', { name: 'Payouts' }).click();
+    assert.match(await page.locator('.drill-prompt').innerText(), /What (does it|do the odds) pay\?/);
+    assert.equal(await page.locator('.drill-options .option').count(), 4);
+    await shot('craps-drill-payout');
+    await page.getByRole('group', { name: 'Drill' }).getByRole('button', { name: 'Odds amounts' }).click();
+    assert.match(await page.locator('.drill-prompt').innerText(), /most you can take in odds|How much do you lay/);
+    await page.reload();
+    await page.waitForSelector('.drill-prompt');
+    assert.equal(await page.locator('.scores div', { hasText: 'Answered' }).locator('strong').innerText(), answered);
+    assert.match(await page.locator('.missed').innerText(), /Comparing .+\n?.*missed/);
+    step('craps: drills mark answers, explain them and keep the score');
+
+    // Craps table: follow the plan, then go off it, and see each roll checked.
+    await page.goto(URL);
+    await page.locator('.tile', { hasText: 'Practice table' }).click();
+    await page.waitForSelector('.puck');
+    assert.match(await page.locator('.puck').innerText(), /OFF/i);
+    await page.getByRole('button', { name: 'What does the plan say?' }).click();
+    assert.match(await page.locator('.verdict-neutral').innerText(), /Pass line, \$10/);
+    await page.getByRole('button', { name: 'Pass line $10' }).click();
+    assert.match(await page.locator('.verdict-neutral').innerText(), /Nothing more\. Roll\./);
+    assert.match(await page.locator('.scores').innerText(), /\$290[\s\S]*\$10/);
+    await page.getByRole('button', { name: 'Roll the dice' }).click();
+    assert.match(await page.locator('.roll-result .verdict').innerText(), /On plan[\s\S]*your bets for that roll: \$0\.14\. The plan's: \$0\.14/);
+    // Play on plan until a point is set, then take the odds and add a field bet the plan does not include.
+    for (let i = 0; i < 60 && /OFF/i.test(await page.locator('.puck').innerText()); i++) {
+      const pass = page.getByRole('button', { name: 'Pass line $10' });
+      if (await pass.isEnabled()) await pass.click();
+      await page.getByRole('button', { name: 'Roll the dice' }).click();
+    }
+    assert.match(await page.locator('.puck').innerText(), /ON · point is (4|5|6|8|9|10)/i);
+    await page.getByRole('button', { name: /^Full odds \$(30|40|50)$/ }).click();
+    await page.getByRole('button', { name: 'Field $10' }).click();
+    await shot('craps-table');
+    await page.getByRole('button', { name: 'Roll the dice' }).click();
+    assert.match(await page.locator('.roll-result .verdict').innerText(), /Off plan[\s\S]*Extra: Field, \$10: costs \$0\.56 on average/);
+    await shot('craps-table-graded');
+    // Skipping the plan's bet is marked as a miss.
+    for (let i = 0; i < 80 && !/OFF/i.test(await page.locator('.puck').innerText()); i++) await page.getByRole('button', { name: 'Roll the dice' }).click();
+    await page.getByRole('button', { name: 'Roll the dice' }).click();
+    assert.match(await page.locator('.roll-result .verdict').innerText(), /Off plan[\s\S]*Missed: Pass line, \$10/);
+    assert.match(await page.locator('.card', { hasText: 'How you are doing' }).innerText(), /All sessions: \d+ rolls, \d+% on plan/);
+    await page.reload();
+    await page.waitForSelector('.puck');
+    assert.doesNotMatch(await page.locator('.card', { hasText: 'How you are doing' }).innerText(), /All sessions: 0 rolls/);
+    await page.getByRole('link', { name: 'How this section works ›' }).click();
+    await page.waitForSelector('text=What is left out, and why');
+    const crapsHelp = await page.locator('main').innerText();
+    assert.match(crapsHelp, /Pass line: 7\/495 of the bet, 1\.41%/);
+    assert.match(crapsHelp, /Betting systems\.[\s\S]*Dice control\.[\s\S]*Hedges\./);
+    assert.match(crapsHelp, /The app assumes fair dice/);
+    await shot('craps-help');
+    step('craps: practice table checks each roll against the plan and prices the extras; help');
+
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
     await page.getByRole('button', { name: /Bonus Poker/ }).click();
@@ -321,6 +434,16 @@ const shots = process.argv[2];
     assert.match(await page.locator('.card', { hasText: 'Sessions (2)' }).innerText(), /Sessions \(2\)/i);
     await page.goto(URL + '#/planner-help');
     await page.waitForSelector('.formula');
+    await page.goto(URL + '#/craps');
+    await page.waitForSelector('.bet-row');
+    await page.goto(URL + '#/craps-plan');
+    await page.waitForSelector('.strategy');
+    await page.goto(URL + '#/craps-drills');
+    await page.waitForSelector('.drill-prompt');
+    await page.goto(URL + '#/craps-table');
+    await page.waitForSelector('.puck');
+    await page.goto(URL + '#/craps-help');
+    await page.waitForSelector('text=What is left out, and why');
     step('works offline after first load (home, detail, trainer, state check, planner and its log)');
 
     assert.deepEqual(errors, []);

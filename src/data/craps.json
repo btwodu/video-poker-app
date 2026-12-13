@@ -1,0 +1,45 @@
+{
+  "comment": "Craps payouts and table rules. Every house edge in the app is computed from these payouts and the 36 dice combinations; none is typed in. Payouts are 'to 1' (a 4 to 1 bet returns the stake plus 4), not 'for 1'.",
+  "payouts": {
+    "place": { "4": [9, 5], "5": [7, 5], "6": [7, 6], "8": [7, 6], "9": [7, 5], "10": [9, 5] },
+    "big": [1, 1],
+    "hardways": { "4": [7, 1], "6": [9, 1], "8": [9, 1], "10": [7, 1] },
+    "field": { "evenMoney": [3, 4, 9, 10, 11], "two": [2, 1] },
+    "anySeven": [4, 1],
+    "anyCraps": [7, 1],
+    "yo": [15, 1],
+    "aceDeuce": [15, 1],
+    "aces": [30, 1],
+    "boxcars": [30, 1],
+    "buyCommission": [1, 20]
+  },
+  "rules": {
+    "barNumber": 12,
+    "oddsPresets": [
+      { "id": "none", "label": "No odds", "multiples": { "4": 0, "5": 0, "6": 0, "8": 0, "9": 0, "10": 0 } },
+      { "id": "1x", "label": "1×", "multiples": { "4": 1, "5": 1, "6": 1, "8": 1, "9": 1, "10": 1 } },
+      { "id": "2x", "label": "2×", "multiples": { "4": 2, "5": 2, "6": 2, "8": 2, "9": 2, "10": 2 } },
+      { "id": "345", "label": "3-4-5×", "multiples": { "4": 3, "5": 4, "6": 5, "8": 5, "9": 4, "10": 3 } },
+      { "id": "5x", "label": "5×", "multiples": { "4": 5, "5": 5, "6": 5, "8": 5, "9": 5, "10": 5 } },
+      { "id": "10x", "label": "10×", "multiples": { "4": 10, "5": 10, "6": 10, "8": 10, "9": 10, "10": 10 } }
+    ],
+    "defaults": { "odds": "345", "field12": 2, "buyCommission": "upfront", "minimumCents": 1000 },
+    "field12Choices": [2, 3],
+    "minimumChoicesCents": [500, 1000, 1500, 2500]
+  },
+  "grades": [
+    { "id": "low", "label": "LOW COST", "maxEdge": 0.02 },
+    { "id": "fair", "label": "FAIR", "maxEdge": 0.03 },
+    { "id": "costly", "label": "COSTLY", "maxEdge": 0.07 },
+    { "id": "avoid", "label": "AVOID", "maxEdge": 1 }
+  ],
+  "session": {
+    "comment": "Assumptions for the session simulation. Rolls per hour is the player's own estimate of table pace, not a measured figure.",
+    "sessions": 4000,
+    "needSessions": 2000,
+    "rollsPerHourChoices": [60, 100, 140],
+    "hoursChoices": [1, 2, 3, 4],
+    "defaults": { "bankrollCents": 30000, "hours": 2, "rollsPerHour": 100, "winGoalCents": 0 },
+    "thinBustChance": 0.25
+  }
+}

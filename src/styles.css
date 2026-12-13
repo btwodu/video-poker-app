@@ -265,3 +265,51 @@ select, .field input {
 
 .formula { font: 400 18px var(--serif); text-align: center; padding: 8px 0; }
 .option strong { font-weight: 600; }
+
+/* Craps */
+.field-label { margin: 10px 0 6px; font: 600 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--sub); }
+.bet-row { border-bottom: 1px solid var(--rule); }
+.bet-row summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; cursor: pointer; list-style: none; }
+.bet-row summary::-webkit-details-marker { display: none; }
+.bet-name, .bet-edge { display: flex; flex-direction: column; gap: 1px; }
+.bet-name { font-weight: 600; }
+.bet-name small { font-weight: 400; font-size: 12.5px; color: var(--sub); }
+.bet-edge { align-items: flex-end; font: 700 17px var(--serif); font-variant-numeric: tabular-nums; flex: none; }
+.grade { font: 700 10px var(--sans); letter-spacing: .12em; }
+.grade-low { color: var(--pos); }
+.grade-fair { color: var(--info); }
+.grade-costly { color: var(--warn); }
+.grade-avoid { color: var(--neg); }
+.bet-row[open] { padding-bottom: 6px; }
+.strategy-best { outline: 2px solid var(--brass); outline-offset: 2px; }
+.craps-figures { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 6px; margin: 10px 0; }
+.craps-figures div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 2px; border-radius: 6px; background: #ebe3cc; text-align: center; min-width: 0; }
+.craps-figures strong { font: 700 15px var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.craps-figures span { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--sub); }
+.craps-figures .figure-warn strong { color: var(--neg); }
+.steps { margin: 0 0 8px; padding-left: 20px; font-size: 14px; }
+.steps li { padding: 3px 0; }
+.notice.on-felt { margin: 0 0 12px; }
+.drill-prompt { font: 400 19px/1.35 var(--serif); margin: 14px 0 16px; text-align: center; }
+.drill-options .option { text-align: center; min-height: 48px; font-size: 17px; font-variant-numeric: tabular-nums; }
+.drill-options .option:disabled { opacity: .55; }
+.drill-options .option.right { opacity: 1; background: #1f6048; border-color: #d4b46a; color: #f6f0df; font-weight: 700; }
+.drill-options .option.wrong { opacity: 1; background: #8f2f23; border-color: #8f2f23; color: #f6f0df; }
+.drill-explain { font-size: 15px; margin: 8px 0 14px; }
+.plan-select { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.plan-select select { width: 100%; height: 44px; border-radius: 6px; border: 1px solid var(--rule); background: var(--field); color: var(--ink); font-size: 16px; padding: 0 8px; }
+.puck { margin: 0 auto 12px; padding: 8px 14px; border-radius: 999px; width: fit-content; font: 700 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+.puck-off { background: #0c2e22; color: #f6f0df; border: 1px solid #d4b46a66; }
+.puck-on { background: #f6f0df; color: #1d2a22; }
+.roll-result { margin-bottom: 12px; }
+.dice { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 0 0 8px; }
+.dice span { width: 44px; height: 44px; border-radius: 8px; background: #f6f0df; color: #1d2a22; display: flex; align-items: center; justify-content: center; font: 700 24px var(--serif); }
+.dice strong { font: 400 30px var(--serif); margin-left: 8px; }
+.roll-lines, .layout-bets { list-style: none; margin: 0 0 8px; padding: 0; }
+.roll-lines li { padding: 3px 0; text-align: center; font-size: 15px; }
+.layout-bets li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 4px 0; border-bottom: 1px solid #d4b46a33; }
+.table-heading { margin: 12px 0 6px; font: 600 11px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--brass); text-align: center; }
+.center { text-align: center; }
+.table-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.card.felt .btn.ghost { color: #f6f0df; border-color: #d4b46a66; }
+.card.felt .btn.ghost:disabled { opacity: .4; }

@@ -7,6 +7,7 @@ import { money } from '../planner/math';
 import { loadActive } from '../planner/storage';
 import { versionLabel } from '../version';
 import { PLANNER_LINE } from './planner/PlannerFooter';
+import { CRAPS_LINE } from './craps/CrapsHelp';
 import { Badge } from './common';
 
 const RANK: Level[] = ['preferred', 'good', 'situational', 'unknown', 'pass'];
@@ -92,6 +93,36 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
           </a>
         </div>
         <p className="muted small pad">{PLANNER_LINE}</p>
+
+        <h2 className="section-title">Craps</h2>
+        <div className="tiles">
+          <a className="tile planner-tile" href="#/craps">
+            <span className="tile-main">
+              <span className="tile-name">Bets and odds</span>
+              <span className="tile-line">What every bet pays and costs, for your table's rules</span>
+            </span>
+          </a>
+          <a className="tile planner-tile" href="#/craps-plan">
+            <span className="tile-main">
+              <span className="tile-name">Strategy and bankroll</span>
+              <span className="tile-line">Cost per hour, swings and the chance of running out</span>
+            </span>
+          </a>
+          <a className="tile planner-tile" href="#/craps-drills">
+            <span className="tile-main">
+              <span className="tile-name">Practice drills</span>
+              <span className="tile-line">Payouts, odds amounts and which bet costs least</span>
+            </span>
+          </a>
+          <a className="tile planner-tile" href="#/craps-table">
+            <span className="tile-main">
+              <span className="tile-name">Practice table</span>
+              <span className="tile-line">Bet to a plan while the dice roll; every roll is checked</span>
+            </span>
+          </a>
+        </div>
+
+        <p className="muted small pad">{CRAPS_LINE} <a href="#/craps-help">Craps help ›</a></p>
 
         <nav className="footer-nav">
           <a href="#/log">Observation log</a>

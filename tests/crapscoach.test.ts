@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { defaultRules, oddsPreset, type TableRules } from '../src/craps/bets';
+import {
+  addMenuBet, addOdds, betCost, betName, gradeRoll, MENU, menuAmount, menuBlocked, oddsAvailable, planSteps, planTable, resolutionText, rollCost,
+} from '../src/craps/coach';
+import { findStrategy, STRATEGIES } from '../src/craps/strategies';
+import { bet, emptyTable, onTable, rollTable, type Table } from '../src/craps/table';
+
+const R: TableRules = defaultRules();
+const item = (id: string) => { const m = MENU.find((x) => x.id === id); if (!m) throw new Error(id); return m; };
+const strategy = (id: string) => { const s = findStrategy(id); if (!s) throw new Error(id); return s; };
+const table = (point: Table['point'], ...bets: Table['bets']): Table => ({ point, bets });
+
+describe('the bet menu', () => {
+  it('sizes bets to the table', () => {
+    expect(menuAmount(item('pass'), R)).toBe(1000);
+    expect(menuAmount(item('place6'), R)).toBe(1200);
+    expect(menuAmount(item('place5'), R)).toBe(1000);
+  });
+  it('allows line bets only on the come-out and come bets only with a point', () => {
+    expect(menuBlocked(emptyTable(), item('pass'), R, 10000)).toBeNull();
+    expect(menuBlocked(emptyTable(), item('come'), R, 10000)).toMatch(/point is set/);
+    expect(menuBlocked(table(6), item('pass'), R, 10000)).toMatch(/come-out/);
+    expect(menuBlocked(table(6), item('come'), R, 10000)).toBeNull();
+    expect(menuBlocked(table(6, bet('place', 1200, 6)), item('place6'), R, 10000)).toMatch(/Already/);
+    expect(menuBlocked(emptyTable(), item('pass'), R, 500)).toMatch(/Not enough/);
+  });
+  it('adds bets and odds without changing the table passed in', () => {
+    const start = emptyTable();
+    const one = addMenuBet(start, item('pass'), R, 10000);
+    expect(one.spent).toBe(1000);
+    expect(start.bets).toHaveLength(0);
+    const pointOn = rollTable(one.table, 2, 2, R).table;
+    expect(oddsAvailable(pointOn, pointOn.bets[0], R)).toBe(3000);
+    const two = addOdds(pointOn, 0, R, 9000);
+    expect(two.spent).toBe(3000);
+    expect(onTable(two.table)).toBe(4000);
+    expect(oddsAvailable(two.table, two.table.bets[0], R)).toBe(0);
+    expect(addOdds(pointOn, 0, R, 2000).spent).toBe(0);
+    expect(oddsAvailable(table(null, bet('pass', 1000)), bet('pass', 1000), R)).toBe(0);
+    expect(oddsAvailable(table(4, bet('dontPass', 1000)), bet('dontPass', 1000), R)).toBe(6000);
+    expect(oddsAvailable(table(4, bet('pass', 1000)), bet('pass', 1000), { ...R, oddsMultiples: oddsPreset('none') })).toBe(0);
+  });
+});
+
+describe('the plan', () => {
+  it('says what to add, and nothing once it is on the table', () => {
+    const s = strategy('pass-odds');
+    const start = emptyTable();
+    expect(planSteps(start, planTable(start, s, R, 30000))).toEqual(['Pass line, $10']);
+    const pointOn = table(5, bet('pass', 1000));
+    expect(planSteps(pointOn, planTable(pointOn, s, R, 30000))).toEqual(['$40 odds on the pass line']);
+    const done = table(5, bet('pass', 1000, null, 4000));
+    expect(planSteps(done, planTable(done, s, R, 30000))).toEqual([]);
+  });
+  it('every strategy is on plan when its own bets are made', () => {
+    for (const s of STRATEGIES) {
+      let t = emptyTable();
+      const dice = [[2, 2], [4, 5], [3, 3], [1, 2], [3, 4], [5, 6], [2, 3], [2, 3], [6, 6], [4, 4], [3, 4]];
+      for (const [a, b] of dice) {
+        const mine = planTable(t, s, R, 100000);
+        const grade = gradeRoll(t, mine, s, R, 100000);
+        expect(grade.onPlan).toBe(true);
+        expect(grade.myCost).toBeCloseTo(grade.planCost, 9);
+        t = rollTable(mine, a, b, R).table;
+      }
+    }
+  });
+});
+
+describe('grading a roll', () => {
+  it('prices an extra bet and flags it', () => {
+    const before = emptyTable();
+    const mine = table(null, bet('pass', 1000), bet('field', 1000));
+    const grade = gradeRoll(before, mine, strategy('pass'), R, 30000);
+    expect(grade.onPlan).toBe(false);
+    expect(grade.extra).toEqual(['Field, $10: costs $0.56 on average']);
+    expect(grade.missed).toEqual([]);
+    expect(grade.planCost).toBeCloseTo(1000 * 7 / 495, 9);
+    expect(grade.myCost).toBeCloseTo(1000 * 7 / 495 + 1000 / 18, 9);
+  });
+  it('flags a missed bet and missed odds', () => {
+    expect(gradeRoll(emptyTable(), emptyTable(), strategy('pass'), R, 30000).missed).toEqual(['Pass line, $10']);
+    const pointOn = table(6, bet('pass', 1000));
+    const grade = gradeRoll(pointOn, pointOn, strategy('pass-odds'), R, 30000);
+    expect(grade.missed).toEqual(['$50 odds on the pass line']);
+    // Odds cost nothing, so skipping them does not change the average cost.
+    expect(grade.myCost).toBe(grade.planCost);
+  });
+  it('notes odds beyond the plan as extra risk, not extra cost', () => {
+    const before = table(6, bet('pass', 1000));
+    const mine = table(6, bet('pass', 1000, null, 5000));
+    const grade = gradeRoll(before, mine, strategy('pass'), R, 30000);
+    expect(grade.onPlan).toBe(false);
+    expect(grade.extra[0]).toMatch(/\$50 odds on the pass line: no cost/);
+    expect(grade.myCost).toBe(grade.planCost);
+  });
+  it('charges standing bets for each roll they work, and nothing on the come-out', () => {
+    const six = bet('place', 1200, 6);
+    expect(betCost(six, R)).toEqual({ cents: 1200 / 216, perRoll: true });
+    expect(rollCost(table(4), table(4, six), R)).toBeCloseTo(1200 / 216, 9);
+    expect(rollCost(table(4, six), table(4, six), R)).toBeCloseTo(1200 / 216, 9);
+    expect(rollCost(table(null, six), table(null, six), R)).toBe(0);
+    // A line bet already on the table is not charged again.
+    expect(rollCost(table(4, bet('pass', 1000)), table(4, bet('pass', 1000)), R)).toBe(0);
+  });
+});
+
+describe('wording', () => {
+  it('names bets and results', () => {
+    expect(betName(bet('come', 1000, 9))).toBe('Come bet on the 9');
+    const win = rollTable(table(6, bet('place', 1200, 6)), 3, 3, R).resolutions[0];
+    expect(resolutionText(win)).toBe('Place 6 wins $14');
+    const travel = rollTable(table(6, bet('come', 1000)), 4, 5, R).resolutions[0];
+    expect(resolutionText(travel)).toBe('Come bet moves to the 9');
+    const lose = rollTable(table(null, bet('come', 1000, 9, 4000)), 3, 4, R).resolutions[0];
+    expect(resolutionText(lose)).toBe('Come bet on the 9 loses $10, $40 odds returned');
+  });
+});
