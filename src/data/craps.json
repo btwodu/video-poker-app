@@ -26,5 +26,20 @@
     "defaults": { "odds": "345", "field12": 2, "buyCommission": "upfront", "minimumCents": 1000 },
     "field12Choices": [2, 3],
     "minimumChoicesCents": [500, 1000, 1500, 2500]
+  },
+  "grades": [
+    { "id": "low", "label": "LOW COST", "maxEdge": 0.02 },
+    { "id": "fair", "label": "FAIR", "maxEdge": 0.03 },
+    { "id": "costly", "label": "COSTLY", "maxEdge": 0.07 },
+    { "id": "avoid", "label": "AVOID", "maxEdge": 1 }
+  ],
+  "session": {
+    "comment": "Assumptions for the session simulation. Rolls per hour is the player's own estimate of table pace, not a measured figure.",
+    "sessions": 4000,
+    "needSessions": 2000,
+    "rollsPerHourChoices": [60, 100, 140],
+    "hoursChoices": [1, 2, 3, 4],
+    "defaults": { "bankrollCents": 30000, "hours": 2, "rollsPerHour": 100, "winGoalCents": 0 },
+    "thinBustChance": 0.25
   }
 }

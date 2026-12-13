@@ -93,6 +93,22 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
         </div>
         <p className="muted small pad">{PLANNER_LINE}</p>
 
+        <h2 className="section-title">Craps</h2>
+        <div className="tiles">
+          <a className="tile planner-tile" href="#/craps">
+            <span className="tile-main">
+              <span className="tile-name">Bets and odds</span>
+              <span className="tile-line">What every bet pays and costs, for your table's rules</span>
+            </span>
+          </a>
+          <a className="tile planner-tile" href="#/craps-plan">
+            <span className="tile-main">
+              <span className="tile-name">Strategy and bankroll</span>
+              <span className="tile-line">Cost per hour, swings and the chance of running out</span>
+            </span>
+          </a>
+        </div>
+
         <nav className="footer-nav">
           <a href="#/log">Observation log</a>
           <a href="#/sources">Sources</a>

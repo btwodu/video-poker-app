@@ -26,7 +26,7 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 11);
+    assert.equal(await page.locator('.tile').count(), 13);
     await shot('home');
     assert.match(await page.locator('.version-line').innerText(), /^Version built .+ · [0-9a-f]{7}$/);
     step('home shows 9 game tiles and the planner');
@@ -239,6 +239,7 @@ const shots = process.argv[2];
     assert.match(await byGame.innerText(), /every ≈ 150 spins \(k = 11, ±30%\)[\s\S]*switch them on from the Plan screen/);
     fs.writeFileSync(importPath, '{"format":"something-else"}');
     await page.getByLabel('Import file').setInputFiles(importPath);
+    await page.waitForSelector('text=Nothing was imported');
     assert.match(await page.locator('[role=status]').innerText(), /Nothing was imported\. That file is not a Rule Book planner export/);
 
     await page.reload();
@@ -293,6 +294,41 @@ const shots = process.argv[2];
     assert.match(help, /0\.93 for low, 0\.85 for medium, 0\.8 for high/);
     step('planner: profile editor, denominations, loss rate, help');
 
+    // Craps: bets for the table's rules, then the strategy comparison.
+    await page.goto(URL);
+    await page.locator('.tile', { hasText: 'Bets and odds' }).click();
+    await page.waitForSelector('.bet-row');
+    const betRow = (name) => page.locator('.bet-row', { hasText: name }).first().innerText();
+    assert.match(await betRow('Pass line'), /1\.41%\s*LOW COST/);
+    assert.match(await betRow('Any seven'), /16\.67%\s*AVOID/);
+    assert.match(await betRow('Field'), /5\.56%\s*COSTLY/);
+    assert.match(await page.locator('.notice').first().innerText(), /0\.37% on the pass line\s+and 0\.27% on don't pass/);
+    await page.getByRole('group', { name: 'Field pays on 12' }).getByRole('button', { name: 'Triple' }).click();
+    assert.match(await betRow('Field'), /2\.78%\s*FAIR/);
+    await page.getByRole('group', { name: 'Field pays on 12' }).getByRole('button', { name: 'Double' }).click();
+    await shot('craps-bets');
+    step('craps: bets, house edges and grades follow the table rules');
+
+    await page.getByRole('link', { name: 'Strategy and bankroll' }).click();
+    await page.waitForSelector('.strategy');
+    assert.equal(await page.locator('.strategy').count(), 6);
+    assert.match(await page.locator('.advice').innerText(), /LEAST LIKELY TO RUN OUT|Least likely to run out/);
+    const strategyText = (id) => page.locator(`.strategy[data-strategy="${id}"]`).innerText();
+    // $10 pass line, 100 rolls an hour: 100 x $10 x 7/495 / (557/165) = $4.19 an hour, with or without odds.
+    // A little more in practice, because the last bet of a session is finished after time is up.
+    assert.match(await strategyText('pass'), /≈ \$4\.(1|2)\d/);
+    assert.match(await strategyText('pass-odds'), /≈ \$4\.(1|2)\d/);
+    await shot('craps-plan');
+    await page.getByLabel('Bankroll').fill('60');
+    await page.waitForFunction(() => /thin for this/.test(document.querySelector('.strategy[data-strategy="pass-come-2"]')?.textContent ?? ''));
+    await shot('craps-plan-thin');
+    await page.getByLabel('Bankroll').fill('300');
+    await page.waitForFunction(() => !/thin for this/.test(document.querySelector('.strategy[data-strategy="pass"]')?.textContent ?? 'thin for this'));
+    await page.reload();
+    await page.waitForSelector('.strategy');
+    assert.equal(await page.getByLabel('Bankroll').inputValue(), '300.00');
+    step('craps: strategies compared on cost, swing and the chance of running out');
+
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
     await page.getByRole('button', { name: /Bonus Poker/ }).click();
@@ -321,6 +357,10 @@ const shots = process.argv[2];
     assert.match(await page.locator('.card', { hasText: 'Sessions (2)' }).innerText(), /Sessions \(2\)/i);
     await page.goto(URL + '#/planner-help');
     await page.waitForSelector('.formula');
+    await page.goto(URL + '#/craps');
+    await page.waitForSelector('.bet-row');
+    await page.goto(URL + '#/craps-plan');
+    await page.waitForSelector('.strategy');
     step('works offline after first load (home, detail, trainer, state check, planner and its log)');
 
     assert.deepEqual(errors, []);
