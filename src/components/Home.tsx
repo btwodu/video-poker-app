@@ -54,7 +54,7 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
   return (
     <div className="page">
       <header className="home-header">
-        <span className="eyebrow">Video Poker</span>
+        <span className="eyebrow">Casino</span>
         <h1>Rule Book</h1>
         <label className="goal">
           <span>Goal</span>
