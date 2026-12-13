@@ -8,6 +8,7 @@
  * average cost of the bets made, so luck can be told apart from cost.
  */
 import { toNumber } from '../craps/frac';
+import config from '../data/roulette.json';
 import { analyse, findSpot, type Cents, type Pattern, type Wheel } from './bets';
 
 /** A limit of 0 means "not set". */
@@ -38,7 +39,7 @@ export interface Practice {
   extra: Cents;
   /** Exact average cost of that extra money. */
   extraCost: number;
-  /** Pockets that came up, oldest first. */
+  /** The most recent pockets that came up, oldest first. */
   history: string[];
 }
 
@@ -133,7 +134,7 @@ export function playSpin(p: Practice, bets: Pattern, plan: Plan, w: Wheel, pocke
     state: {
       ...p, rack: p.rack + settled.net, spins: p.spins + 1, onPlan: p.onPlan + (grade.onPlan ? 1 : 0),
       wagered: p.wagered + a.total, cost: p.cost + cost, variance: p.variance + a.sd ** 2,
-      extra: p.extra + grade.extra, extraCost: p.extraCost + extraCost, history: [...p.history, pocket],
+      extra: p.extra + grade.extra, extraCost: p.extraCost + extraCost, history: [...p.history, pocket].slice(-config.practice.historyKept),
     },
   };
 }

@@ -67,6 +67,21 @@ export function RouletteHelp() {
         </ul>
       </Section>
 
+      <Section title="The practice table">
+        <p>
+          The practice table spins a fair wheel and settles the pattern you chose. No roulette bet on a wheel is a better buy than another, so
+          there is no clever play to grade. What it checks is whether you did what you planned.
+        </p>
+        <ul className="plain">
+          <li><strong>On plan</strong> means the bets matched the pattern exactly and none of your limits had been reached.</li>
+          <li><strong>Off plan</strong> means you raised, added, lowered or left off a bet, or spun after a limit. Raising after a loss is the usual way a session costs more than intended.</li>
+          <li><strong>Limits</strong> (a loss limit, a win goal, a number of spins) do not change the house edge. They cap how much money goes through the wheel, and the cost follows that.</li>
+          <li><strong>Average for the bets you made</strong> is exact: the house edge times the money bet. <strong>Result so far</strong> is luck around it.</li>
+          <li>The line comparing the two is a rough guide. “About what these bets usually do” covers roughly two sessions in three; “much better” or “much worse” roughly one in twenty between them.</li>
+          <li>A good practice session does not show that a pattern works, and a bad one does not show that a win is coming. The spins are random and the money is not real.</li>
+        </ul>
+      </Section>
+
       <Section title="What is left out, and why">
         <ul className="plain">
           <li>

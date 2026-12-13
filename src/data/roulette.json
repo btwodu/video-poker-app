@@ -34,6 +34,15 @@
     "thinBustChance": 0.25,
     "maxSaved": 12
   },
+  "practice": {
+    "comment": "Practice table choices. These are the app's own, not sourced figures.",
+    "spinChoices": [0, 10, 25, 50, 100],
+    "defaultSpins": 50,
+    "defaultLossLimitCents": 10000,
+    "defaultWinGoalCents": 0,
+    "historyShown": 12,
+    "historyKept": 20
+  },
   "greenBets": {
     "comment": "Inside bets that include a green pocket, by wheel. Triple-zero layouts differ between casinos, so only straight bets on the greens are offered there.",
     "single": {
