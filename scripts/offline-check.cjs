@@ -26,7 +26,7 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 13);
+    assert.equal(await page.locator('.tile').count(), 14);
     await shot('home');
     assert.match(await page.locator('.version-line').innerText(), /^Version built .+ · [0-9a-f]{7}$/);
     step('home shows 9 game tiles and the planner');
@@ -329,6 +329,41 @@ const shots = process.argv[2];
     assert.equal(await page.getByLabel('Bankroll').inputValue(), '300.00');
     step('craps: strategies compared on cost, swing and the chance of running out');
 
+    // Craps drills: answer one right and one wrong; the score and weak spot survive a reload.
+    await page.goto(URL);
+    await page.locator('.tile', { hasText: 'Practice drills' }).click();
+    await page.getByRole('group', { name: 'Drill' }).getByRole('button', { name: 'Cheapest bet' }).click();
+    const drillAnswer = async (right) => {
+      await page.waitForSelector('.drill-options .option:not([disabled])');
+      const explainNeeded = await page.locator('.drill-options .option').allInnerTexts();
+      // Work out the right answer from the bets screen's own figures is not possible here, so try the first option and read the marking.
+      await page.locator('.drill-options .option').first().click();
+      await page.waitForSelector('.grade-box');
+      const wasRight = /✓/.test(await page.locator('.drill-options .option').first().innerText());
+      assert.equal(explainNeeded.length, 3);
+      assert.match(await page.locator('.drill-explain').innerText(), /House edge: .+%, .+%, .+%/);
+      return wasRight === right;
+    };
+    let sawRight = false, sawWrong = false;
+    for (let i = 0; i < 40 && !(sawRight && sawWrong); i++) {
+      if (await drillAnswer(true)) sawRight = true; else sawWrong = true;
+      if (!(sawRight && sawWrong)) await page.getByRole('button', { name: 'Next question' }).click();
+    }
+    assert.ok(sawRight && sawWrong);
+    await shot('craps-drill');
+    const answered = await page.locator('.scores div', { hasText: 'Answered' }).locator('strong').innerText();
+    await page.getByRole('group', { name: 'Drill' }).getByRole('button', { name: 'Payouts' }).click();
+    assert.match(await page.locator('.drill-prompt').innerText(), /What (does it|do the odds) pay\?/);
+    assert.equal(await page.locator('.drill-options .option').count(), 4);
+    await shot('craps-drill-payout');
+    await page.getByRole('group', { name: 'Drill' }).getByRole('button', { name: 'Odds amounts' }).click();
+    assert.match(await page.locator('.drill-prompt').innerText(), /most you can take in odds|How much do you lay/);
+    await page.reload();
+    await page.waitForSelector('.drill-prompt');
+    assert.equal(await page.locator('.scores div', { hasText: 'Answered' }).locator('strong').innerText(), answered);
+    assert.match(await page.locator('.missed').innerText(), /Comparing .+\n?.*missed/);
+    step('craps: drills mark answers, explain them and keep the score');
+
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
     await page.getByRole('button', { name: /Bonus Poker/ }).click();
@@ -361,6 +396,8 @@ const shots = process.argv[2];
     await page.waitForSelector('.bet-row');
     await page.goto(URL + '#/craps-plan');
     await page.waitForSelector('.strategy');
+    await page.goto(URL + '#/craps-drills');
+    await page.waitForSelector('.drill-prompt');
     step('works offline after first load (home, detail, trainer, state check, planner and its log)');
 
     assert.deepEqual(errors, []);

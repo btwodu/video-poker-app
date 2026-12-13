@@ -290,3 +290,9 @@ select, .field input {
 .steps { margin: 0 0 8px; padding-left: 20px; font-size: 14px; }
 .steps li { padding: 3px 0; }
 .notice.on-felt { margin: 0 0 12px; }
+.drill-prompt { font: 400 19px/1.35 var(--serif); margin: 14px 0 16px; text-align: center; }
+.drill-options .option { text-align: center; min-height: 48px; font-size: 17px; font-variant-numeric: tabular-nums; }
+.drill-options .option:disabled { opacity: .55; }
+.drill-options .option.right { opacity: 1; background: #1f6048; border-color: #d4b46a; color: #f6f0df; font-weight: 700; }
+.drill-options .option.wrong { opacity: 1; background: #8f2f23; border-color: #8f2f23; color: #f6f0df; }
+.drill-explain { font-size: 15px; margin: 8px 0 14px; }

@@ -107,6 +107,12 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
               <span className="tile-line">Cost per hour, swings and the chance of running out</span>
             </span>
           </a>
+          <a className="tile planner-tile" href="#/craps-drills">
+            <span className="tile-main">
+              <span className="tile-name">Practice drills</span>
+              <span className="tile-line">Payouts, odds amounts and which bet costs least</span>
+            </span>
+          </a>
         </div>
 
         <nav className="footer-nav">
