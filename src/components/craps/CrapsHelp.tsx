@@ -121,6 +121,11 @@ export function CrapsHelp() {
         <ul className="plain">
           <li><strong>Drills</strong> ask what a bet pays, what a whole roll leaves you up or down, how much to take or lay in odds, and which of three bets is cheapest. Answers come from the same payouts and exact figures as the bets screen.</li>
           <li><strong>The practice table</strong> rolls fair dice and checks your bets against the strategy you chose. "On plan" means you made that strategy's bets and no others. It measures discipline; it is not a prediction of results.</li>
+          <li>
+            The practice table can also follow <strong>a betting system</strong> on the pass line, don't pass or the field. The system's bet is
+            placed for you each time it is due; adding other bets, or taking the system's bet down, is off plan. The system moves on only when
+            its own bet wins or loses, so on the pass line it waits while a point is being decided.
+          </li>
           <li>Average cost on the practice table is what your bets lose in the long run. What you actually win or lose on a few rolls is luck.</li>
         </ul>
       </Section>

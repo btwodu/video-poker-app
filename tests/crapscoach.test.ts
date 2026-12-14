@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { defaultRules, oddsPreset, type TableRules } from '../src/craps/bets';
 import {
   addMenuBet, addOdds, AREA_HELP, menuCost, areaFacts, areaOf, betCost, canTakeDown, takeDown, takeDownOdds, betName, gradeRoll, MENU, menuAmount, menuBlocked, oddsAvailable, planSteps, planTable, resolutionText, rollCost,
+  advanceSystem, placeSystemBet, systemStrategy, type TableSystem,
 } from '../src/craps/coach';
+import { firstStage, type ProgressionId } from '../src/roulette/progressions';
 import { findStrategy, STRATEGIES } from '../src/craps/strategies';
 import { bet, emptyTable, onTable, rollTable, type Table } from '../src/craps/table';
 
@@ -184,5 +186,89 @@ describe('the fuller layout', () => {
   it('prices the big 6 worse than the place 6', () => {
     expect(areaFacts(item('big6'), R).edge).toBeCloseTo(1 / 11, 12);
     expect(areaFacts(item('big6'), R).edge).toBeGreaterThan(5 * areaFacts(item('place6'), R).edge);
+  });
+});
+
+describe('a betting system as the plan', () => {
+  const sys = (id: ProgressionId, kind: 'pass' | 'dontPass' | 'field' = 'pass', over: Partial<TableSystem> = {}): TableSystem => ({ id, kind, base: 1000, maxBet: 50000, targetUnits: 5, ...over });
+  /** Follow the system exactly through the given rolls; returns each bet placed and how each roll was graded. */
+  function follow(system: TableSystem, rolls: [number, number][], bankroll = 50000) {
+    let stage = firstStage(), rack = bankroll, t = emptyTable();
+    const placed: number[] = [], flags: boolean[] = [], graded: boolean[] = [];
+    for (const [a, b] of rolls) {
+      const p = placeSystemBet(t, system, stage, rack);
+      placed.push(p.amount); flags.push(p.abandoned);
+      const grade = gradeRoll(t, p.table, systemStrategy(system, p.amount), R, rack);
+      graded.push(grade.onPlan);
+      const rolled = rollTable(p.table, a, b, R);
+      rack = rack - p.spent + rolled.credit;
+      stage = advanceSystem(system, p.stage, rolled.resolutions);
+      t = rolled.table;
+    }
+    return { placed, flags, graded, rack, next: placeSystemBet(t, system, stage, rack) };
+  }
+  const CRAPS: [number, number] = [1, 1], NATURAL: [number, number] = [3, 4];
+
+  it('doubles a pass line martingale after each loss and resets after a win', () => {
+    const r = follow(sys('martingale'), [CRAPS, CRAPS, CRAPS, NATURAL, CRAPS]);
+    expect(r.placed).toEqual([1000, 2000, 4000, 8000, 1000]);
+    expect(r.graded.every(Boolean)).toBe(true);
+    expect(r.rack).toBe(50000 - 1000 - 2000 - 4000 + 8000 - 1000);
+    expect(r.next.amount).toBe(2000);
+  });
+  it('waits while its pass line bet rides on a point, and moves only when the bet settles', () => {
+    // Come-out 6 sets the point; 5 and 9 settle nothing; 7 loses the bet.
+    const r = follow(sys('martingale'), [[2, 4], [2, 3], [4, 5], [3, 4]]);
+    expect(r.placed).toEqual([1000, 0, 0, 0]);
+    expect(r.graded.every(Boolean)).toBe(true);
+    expect(r.next.amount).toBe(2000);
+    const waiting = placeSystemBet({ point: 6, bets: [bet('pass', 1000)] }, sys('martingale'), firstStage(), 50000);
+    expect(waiting).toMatchObject({ amount: 0, spent: 0, waiting: 'up' });
+    expect(placeSystemBet(table(6), sys('martingale'), firstStage(), 50000).waiting).toBe('point');
+  });
+  it('bets the field every roll', () => {
+    // 7 loses the field; 4 wins it.
+    const r = follow(sys('martingale', 'field'), [[3, 4], [3, 4], [1, 3], [3, 4]]);
+    expect(r.placed).toEqual([1000, 2000, 4000, 1000]);
+    expect(placeSystemBet(table(6), sys('flat', 'field'), firstStage(), 50000).amount).toBe(1000);
+  });
+  it("leaves a don't pass bet and the system alone on a barred 12", () => {
+    const r = follow(sys('martingale', 'dontPass'), [[6, 6], [3, 4]]);
+    // The 12 is a push and the bet stays; the 7 on the next come-out loses it.
+    expect(r.placed).toEqual([1000, 0]);
+    expect(r.next.amount).toBe(2000);
+  });
+  it('abandons a run over the table maximum or the money left', () => {
+    const capped = follow(sys('martingale', 'pass', { maxBet: 4000 }), [CRAPS, CRAPS, CRAPS, CRAPS]);
+    expect(capped.placed).toEqual([1000, 2000, 4000, 1000]);
+    expect(capped.flags).toEqual([false, false, false, true]);
+    const short = follow(sys('martingale'), [CRAPS, CRAPS, CRAPS, CRAPS], 10000);
+    // $70 is gone after three losses; $80 is called for and $30 is left.
+    expect(short.placed).toEqual([1000, 2000, 4000, 1000]);
+    expect(short.flags[3]).toBe(true);
+  });
+  it('has no bet when the base bet cannot be covered', () => {
+    expect(placeSystemBet(emptyTable(), sys('flat'), firstStage(), 900)).toMatchObject({ amount: 0, waiting: 'broke' });
+  });
+  it('follows the other systems', () => {
+    expect(follow(sys('grand'), [CRAPS, CRAPS, CRAPS]).placed).toEqual([1000, 3000, 7000]);
+    expect(follow(sys('target'), [CRAPS, CRAPS, CRAPS]).placed).toEqual([1000, 6000, 12000]);
+    expect(follow(sys('paroli'), [NATURAL, NATURAL, NATURAL, NATURAL]).placed).toEqual([1000, 2000, 4000, 1000]);
+    expect(follow(sys('fibonacci'), [CRAPS, CRAPS, CRAPS, CRAPS]).placed).toEqual([1000, 1000, 2000, 3000]);
+  });
+  it('marks an added bet as extra and a removed system bet as missed, and prices the system bet', () => {
+    const system = sys('martingale');
+    const p = placeSystemBet(emptyTable(), system, firstStage(), 50000);
+    const plan = systemStrategy(system, p.amount);
+    const withField = addMenuBet(p.table, item('field'), R, 49000).table;
+    const extra = gradeRoll(emptyTable(), withField, plan, R, 50000);
+    expect(extra.onPlan).toBe(false);
+    expect(extra.extra[0]).toMatch(/^Field, \$10/);
+    // The plan's cost is the house edge on the pass line bet: 1.41% of $10.
+    expect(extra.planCost).toBeCloseTo((1000 * 7) / 495, 6);
+    expect(extra.myCost).toBeGreaterThan(extra.planCost);
+    const removed = gradeRoll(emptyTable(), emptyTable(), plan, R, 50000);
+    expect(removed.onPlan).toBe(false);
+    expect(removed.missed[0]).toMatch(/^Pass line, \$10/);
   });
 });
