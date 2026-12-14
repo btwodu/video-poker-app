@@ -84,6 +84,15 @@ export function RouletteHelp() {
         </ul>
       </Section>
 
+      <Section title="Payout drills">
+        <ul className="plain">
+          <li><strong>What it wins</strong> is the payout “to 1”: the money added on top of your bet.</li>
+          <li><strong>What comes back</strong> is that win plus your own bet. A payout written “for 1” is counted this way.</li>
+          <li><strong>A whole spin</strong> adds the winning bets and takes off the losing ones, which is what a pattern actually does to your balance.</li>
+          <li>The drills use the wheel and payouts set in the bet builder. They practise reading payouts, which helps you check a machine. They do not make any bet cheaper.</li>
+        </ul>
+      </Section>
+
       <Section title="Betting systems">
         <p>
           A betting system, or progression, is a rule for changing the size of a bet after a win or a loss. The comparison screen plays five of

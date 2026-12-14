@@ -58,6 +58,10 @@
     "targetChoices": [2, 3, 5, 10],
     "defaultTarget": 5
   },
+  "drills": {
+    "comment": "Bet sizes used in the payout drills. The app's own choices.",
+    "amountsCents": [100, 200, 300, 500, 1000, 2500]
+  },
   "greenBets": {
     "comment": "Inside bets that include a green pocket, by wheel. Triple-zero layouts differ between casinos, so only straight bets on the greens are offered there.",
     "single": {
