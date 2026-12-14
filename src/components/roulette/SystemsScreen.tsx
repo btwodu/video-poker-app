@@ -21,8 +21,8 @@ export function SystemsScreen() {
   const spot = (findSpot(w, st.betId) ?? findSpot(w, cfg.defaultBet)) as Spot;
   const math = spotMath(spot, w);
   const plan: SessionPlan = useMemo(
-    () => ({ base: st.baseCents, maxBet: st.maxBetCents, bankroll: st.bankrollCents, spins: st.spins, lossLimit: st.lossLimit, winGoal: st.winGoal }),
-    [st.baseCents, st.maxBetCents, st.bankrollCents, st.spins, st.lossLimit, st.winGoal],
+    () => ({ base: st.baseCents, maxBet: st.maxBetCents, bankroll: st.bankrollCents, spins: st.spins, lossLimit: st.lossLimit, winGoal: st.winGoal, targetUnits: st.targetUnits }),
+    [st.baseCents, st.maxBetCents, st.bankrollCents, st.spins, st.lossLimit, st.winGoal, st.targetUnits],
   );
   const results = useMemo(() => compareProgressions(spot, w, plan), [spot, w, plan]);
   const flat = results.find((r) => r.id === 'flat');
@@ -31,7 +31,7 @@ export function SystemsScreen() {
     <Page title="Betting systems" back="#/">
       <Section title="What this compares">
         <p>
-          Five standard ways of sizing one bet from spin to spin. None of them changes the house edge. Raising bets puts more money through the
+          Flat betting and six standard ways of changing one bet from spin to spin. None of them changes the house edge. Raising bets puts more money through the
           wheel, so it costs more; what you get for it is a different mix of small wins and large losses.
         </p>
       </Section>
@@ -48,6 +48,9 @@ export function SystemsScreen() {
         </p>
         <p className="field-label">Base bet</p>
         <Chips label="Base bet" options={builder.chipsCents} value={st.baseCents} onChange={(v) => update({ baseCents: v })} format={(v) => `$${v / 100}`} />
+        <p className="field-label">Target per run</p>
+        <Chips label="Target per run" options={cfg.targetChoices} value={st.targetUnits} onChange={(v) => update({ targetUnits: v })} format={(v) => dollars(v * st.baseCents)} />
+        <p className="muted small">Used only by the “Target per run” system below: what one win should leave you ahead after a run of losses.</p>
         <p className="field-label">Largest bet the machine takes</p>
         <MoneyInput label="Maximum bet" initial={st.maxBetCents} onChange={(c) => update({ maxBetCents: c ?? 0 })} />
         <p className="field-label">Bankroll for the session</p>
@@ -65,12 +68,12 @@ export function SystemsScreen() {
         <Section title="Results"><p className="notice">The bankroll and the maximum bet must each cover at least one base bet.</p></Section>
       ) : results.map((r) => {
         const p = findProgression(r.id);
-        const run = losingRun(r.id, spot, w, st.baseCents, st.maxBetCents);
+        const run = losingRun(r.id, spot, w, st.baseCents, st.maxBetCents, cfg.ladderSteps, st.targetUnits);
         const times = flat && flat.cost > 0 ? r.cost / flat.cost : 1;
         return (
           <Section key={r.id} title={p.name}>
             <div data-system={r.id}>
-              <p className="small">{p.summary}</p>
+              <p className="small">{p.summary}{r.id === 'target' ? ` Target: ${dollars(st.targetUnits * st.baseCents)}.` : ''}</p>
               <div className="craps-figures four">
                 <div><strong>{approx(r.aheadChance)}</strong><span>Finish ahead</span></div>
                 <div><strong>{whole(r.median)}</strong><span>Middle result</span></div>

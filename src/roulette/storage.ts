@@ -106,6 +106,8 @@ export const saveTable = (state: TableState) => save('roulette.table', state);
 /** The betting systems comparison: one bet, its sizing and the session it is played over. */
 export interface SystemsState {
   betId: string; baseCents: number; maxBetCents: number; bankrollCents: number; spins: number;
+  /** What a "target per run" win should leave you ahead, in base bets. */
+  targetUnits: number;
   /** 0 means not set. */
   lossLimit: number; winGoal: number;
 }
@@ -114,12 +116,13 @@ export function loadSystems(): SystemsState {
   const p = config.progressions;
   const base: SystemsState = {
     betId: p.defaultBet, baseCents: p.defaultBaseCents, maxBetCents: p.defaultMaxBetCents, bankrollCents: config.builder.defaultBankrollCents,
-    spins: p.defaultSpins, lossLimit: 0, winGoal: 0,
+    spins: p.defaultSpins, lossLimit: 0, winGoal: 0, targetUnits: p.defaultTarget,
   };
   const merged = { ...base, ...load<Partial<SystemsState>>('roulette.systems', {}) };
   if (!p.betChoices.includes(merged.betId)) merged.betId = p.defaultBet;
   if (!config.builder.chipsCents.includes(merged.baseCents)) merged.baseCents = p.defaultBaseCents;
   if (!p.spinChoices.includes(merged.spins)) merged.spins = p.defaultSpins;
+  if (!p.targetChoices.includes(merged.targetUnits)) merged.targetUnits = p.defaultTarget;
   for (const key of ['maxBetCents', 'bankrollCents', 'lossLimit', 'winGoal'] as const) if (!(Number.isFinite(merged[key]) && merged[key] >= 0)) merged[key] = base[key];
   return merged;
 }
