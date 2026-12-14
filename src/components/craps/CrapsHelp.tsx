@@ -101,7 +101,7 @@ export function CrapsHelp() {
 
       <Section title="The trainers">
         <ul className="plain">
-          <li><strong>Drills</strong> ask what a bet pays, how much to take or lay in odds, and which of three bets is cheapest. Answers come from the same payouts and exact figures as the bets screen.</li>
+          <li><strong>Drills</strong> ask what a bet pays, what a whole roll leaves you up or down, how much to take or lay in odds, and which of three bets is cheapest. Answers come from the same payouts and exact figures as the bets screen.</li>
           <li><strong>The practice table</strong> rolls fair dice and checks your bets against the strategy you chose. "On plan" means you made that strategy's bets and no others. It measures discipline; it is not a prediction of results.</li>
           <li>Average cost on the practice table is what your bets lose in the long run. What you actually win or lose on a few rolls is luck.</li>
         </ul>
