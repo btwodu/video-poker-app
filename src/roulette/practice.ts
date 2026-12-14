@@ -10,6 +10,7 @@
 import { toNumber } from '../craps/frac';
 import config from '../data/roulette.json';
 import { analyse, findSpot, type Cents, type Pattern, type Wheel } from './bets';
+import { firstStage, nextStage, unitsAt, type ProgressionId, type Stage } from './progressions';
 
 /** A limit of 0 means "not set". */
 export interface Limits {
@@ -162,4 +163,52 @@ export function luck(p: Practice): Luck | null {
   const size = Math.abs(swings);
   const band: LuckBand = size < 1 ? 'ordinary' : swings > 0 ? (size < 2 ? 'above' : 'well above') : (size < 2 ? 'below' : 'well below');
   return { expected, actual, swings, band };
+}
+
+/** A betting system used as the plan: one bet, sized by a progression. */
+export interface SystemPlan {
+  id: ProgressionId;
+  betId: string;
+  base: Cents;
+  /** Largest single bet the table or machine takes. */
+  maxBet: Cents;
+  /** What a "target per run" win should leave you ahead, in base bets. */
+  targetUnits: number;
+}
+
+export interface SystemBet {
+  /** The bet the system calls for now; empty when even the base bet cannot be covered. */
+  pattern: Pattern;
+  units: number;
+  /** The stage the bet is made from: a fresh start if the run was abandoned. */
+  stage: Stage;
+  /** The run was abandoned because the next bet was over the maximum or the money left. */
+  abandoned: boolean;
+}
+
+/**
+ * The bet a system calls for at a stage. As in the comparison, a bet over the maximum
+ * or over the money left ends the run and the system restarts at the base bet.
+ */
+export function systemBet(sys: SystemPlan, stage: Stage, w: Wheel, rack: Cents): SystemBet {
+  const spot = findSpot(w, sys.betId);
+  const none: SystemBet = { pattern: {}, units: 0, stage: firstStage(), abandoned: false };
+  if (!spot || sys.base <= 0) return none;
+  let units = unitsAt(sys.id, stage, spot.pays, sys.targetUnits), at = stage, abandoned = false;
+  if (units * sys.base > sys.maxBet || units * sys.base > rack) {
+    abandoned = units > 1;
+    at = firstStage(); units = 1;
+    if (sys.base > rack || sys.base > sys.maxBet) return { ...none, abandoned };
+  }
+  return { pattern: { [sys.betId]: units * sys.base }, units, stage: at, abandoned };
+}
+
+/**
+ * Where the system stands after a spin. It moves by its own bet and the pocket that
+ * came up, whatever the player actually staked, so the plan stays the plan.
+ */
+export function systemAdvance(sys: SystemPlan, bet: SystemBet, w: Wheel, pocket: string): Stage {
+  const spot = findSpot(w, sys.betId);
+  if (!spot || bet.units === 0) return bet.stage;
+  return nextStage(sys.id, bet.stage, spot.pockets.includes(pocket), bet.units, spot.pays);
 }

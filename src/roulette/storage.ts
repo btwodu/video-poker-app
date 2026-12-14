@@ -1,7 +1,8 @@
 /** The roulette bet builder's working state, kept on the device. */
 import config from '../data/roulette.json';
 import { load, save } from '../storage/store';
-import { startPractice, type Limits, type Practice } from './practice';
+import { startPractice, type Limits, type Practice, type SystemPlan } from './practice';
+import { firstStage, PROGRESSIONS, type Stage } from './progressions';
 import { DEFAULT_WHEEL, findSpot, wheel, WHEELS, withPayouts, type Pattern, type Wheel, type WheelId } from './bets';
 
 export const ROULETTE = config;
@@ -66,6 +67,12 @@ export function addSaved(list: SavedPattern[], name: string, wheelId: WheelId, p
 
 /** The practice table: the plan being followed, the bets on the felt and the session so far. */
 export interface TableState {
+  /** What the session follows: a fixed pattern of bets, or one bet sized by a betting system. */
+  mode: 'pattern' | 'system';
+  /** The system and its bet, copied when the session began. */
+  system: SystemPlan;
+  /** Where the system stands. */
+  stage: Stage;
   /** 'builder' or a saved pattern's id. */
   source: string;
   name: string;
@@ -82,7 +89,10 @@ export interface TableState {
 
 export function loadTable(): TableState {
   const p = config.practice;
+  const g = config.progressions;
   const base: TableState = {
+    mode: 'pattern', stage: firstStage(),
+    system: { id: 'martingale', betId: g.defaultBet, base: g.defaultBaseCents, maxBet: g.defaultMaxBetCents, targetUnits: g.defaultTarget },
     source: 'builder', name: 'Bet builder pattern', wheelId: DEFAULT_WHEEL, highPays: 1, pattern: {},
     limits: { lossLimit: p.defaultLossLimitCents, winGoal: p.defaultWinGoalCents, spins: p.defaultSpins },
     bankrollCents: config.builder.defaultBankrollCents, chipCents: config.builder.defaultChipCents, bets: {},
@@ -93,6 +103,11 @@ export function loadTable(): TableState {
   if (!config.builder.highPaysChoices.includes(merged.highPays)) merged.highPays = 1;
   if (!config.builder.chipsCents.includes(merged.chipCents)) merged.chipCents = config.builder.defaultChipCents;
   merged.limits = { ...base.limits, ...merged.limits };
+  if (merged.mode !== 'system') merged.mode = 'pattern';
+  merged.system = { ...base.system, ...merged.system };
+  if (!PROGRESSIONS.some((x) => x.id === merged.system.id)) merged.system.id = base.system.id;
+  const stage = merged.stage;
+  if (!stage || ![stage.level, stage.lost, stage.stake].every((n) => Number.isFinite(n) && n >= 0)) merged.stage = firstStage();
   if (!p.spinChoices.includes(merged.limits.spins)) merged.limits.spins = p.defaultSpins;
   merged.pattern = cleanPattern(merged.pattern ?? {}, merged.wheelId);
   merged.bets = cleanPattern(merged.bets ?? {}, merged.wheelId);

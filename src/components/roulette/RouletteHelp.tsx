@@ -73,7 +73,9 @@ export function RouletteHelp() {
           there is no clever play to grade. What it checks is whether you did what you planned.
         </p>
         <ul className="plain">
-          <li><strong>On plan</strong> means the bets matched the pattern exactly and none of your limits had been reached.</li>
+          <li><strong>On plan</strong> means the bets matched the plan exactly and none of your limits had been reached.</li>
+          <li>The plan can be <strong>a pattern of bets</strong>, the same every spin, or <strong>a betting system</strong>, where one bet is resized after each spin by the system's rule. The system's next bet is placed for you; adding to it, or spinning past a limit, is off plan.</li>
+          <li>A system moves on by its own bet and the number that came up, whatever you actually staked. When it calls for a bet over the maximum or the money left, that run is abandoned and it restarts at the base bet.</li>
           <li><strong>Off plan</strong> means you raised, added, lowered or left off a bet, or spun after a limit. Raising after a loss is the usual way a session costs more than intended.</li>
           <li><strong>Limits</strong> (a loss limit, a win goal, a number of spins) do not change the house edge. They cap how much money goes through the wheel, and the cost follows that.</li>
           <li><strong>Average for the bets you made</strong> is exact: the house edge times the money bet. <strong>Result so far</strong> is luck around it.</li>

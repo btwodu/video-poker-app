@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { seeded } from '../src/craps/simulate';
 import { toNumber } from '../src/craps/frac';
 import { analyse, wheel, type Pattern } from '../src/roulette/bets';
+import { firstStage, type ProgressionId } from '../src/roulette/progressions';
 import {
-  gradeSpin, limitReached, luck, playSpin, sessionNet, settleSpin, spinBlocked, spinPocket, startPractice, totalOf, type Plan,
+  gradeSpin, limitReached, luck, playSpin, sessionNet, settleSpin, spinBlocked, spinPocket, startPractice, systemAdvance, systemBet, totalOf, type Plan, type SystemPlan,
 } from '../src/roulette/practice';
 
 const W = wheel('double');
@@ -132,5 +133,62 @@ describe('cost against luck', () => {
     expect(ordinary / 2000).toBeGreaterThan(0.62);
     expect(ordinary / 2000).toBeLessThan(0.74);
     expect(unusual / 2000).toBeLessThan(0.08);
+  });
+});
+
+describe('a betting system as the plan', () => {
+  const sys = (id: ProgressionId, over: Partial<SystemPlan> = {}): SystemPlan => ({ id, betId: 'red', base: 500, maxBet: 50000, targetUnits: 5, ...over });
+  /** Follow the system exactly over the given pockets; returns each bet made and the money left. */
+  function follow(plan: SystemPlan, pockets: string[], bankroll = 20000) {
+    let state = startPractice(bankroll), stage = firstStage();
+    const made: number[] = [], flags: boolean[] = [];
+    for (const pocket of pockets) {
+      const sb = systemBet(plan, stage, W, state.rack);
+      made.push(totalOf(sb.pattern)); flags.push(sb.abandoned);
+      const played = playSpin(state, sb.pattern, { pattern: sb.pattern, limits: NONE }, W, pocket);
+      expect(played.grade.onPlan).toBe(true);
+      state = played.state;
+      stage = systemAdvance(plan, sb, W, pocket);
+    }
+    return { made, flags, state, next: systemBet(plan, stage, W, state.rack) };
+  }
+  // 2 is black, 1 is red.
+  it('doubles a martingale after each loss and returns to the base bet after a win', () => {
+    const r = follow(sys('martingale'), ['2', '2', '2', '1', '2']);
+    expect(r.made).toEqual([500, 1000, 2000, 4000, 500]);
+    expect(sessionNet(r.state)).toBe(-500 - 1000 - 2000 + 4000 - 500);
+    expect(totalOf(r.next.pattern)).toBe(1000);
+  });
+  it('abandons a run the bankroll cannot cover and restarts at the base bet', () => {
+    const r = follow(sys('martingale'), ['2', '2', '2', '2', '2', '2']);
+    // $155 is gone after five losses; $160 is called for and $45 is left.
+    expect(r.made).toEqual([500, 1000, 2000, 4000, 8000, 500]);
+    expect(r.flags).toEqual([false, false, false, false, false, true]);
+    expect(totalOf(r.next.pattern)).toBe(1000);
+  });
+  it('abandons a run at the maximum bet', () => {
+    const r = follow(sys('martingale', { maxBet: 2000 }), ['2', '2', '2', '2']);
+    expect(r.made).toEqual([500, 1000, 2000, 500]);
+    expect(r.flags[3]).toBe(true);
+  });
+  it('follows the other systems by their own rules', () => {
+    expect(follow(sys('grand'), ['2', '2', '2']).made).toEqual([500, 1500, 3500]);
+    expect(follow(sys('target'), ['2', '2', '2']).made).toEqual([500, 3000, 6000]);
+    expect(follow(sys('paroli'), ['1', '1', '1', '1']).made).toEqual([500, 1000, 2000, 500]);
+    expect(follow(sys('martingale', { betId: 'dozen:1' }), ['20', '20', '20', '20']).made).toEqual([500, 500, 1000, 1500]);
+  });
+  it('has no bet when even the base bet cannot be covered', () => {
+    const sb = systemBet(sys('flat'), firstStage(), W, 400);
+    expect(sb.pattern).toEqual({});
+    expect(sb.units).toBe(0);
+    expect(systemBet(sys('flat', { betId: 'nowhere' }), firstStage(), W, 20000).pattern).toEqual({});
+  });
+  it('marks chips added on top of the system bet as off plan, and moves on by its own bet', () => {
+    const plan = sys('martingale');
+    const sb = systemBet(plan, firstStage(), W, 20000);
+    const played = playSpin(startPractice(20000), { red: 2500 }, { pattern: sb.pattern, limits: NONE }, W, '2');
+    expect(played.grade).toMatchObject({ onPlan: false, extra: 2000 });
+    const next = systemBet(plan, systemAdvance(plan, sb, W, '2'), W, played.state.rack);
+    expect(next.pattern).toEqual({ red: 1000 });
   });
 });
