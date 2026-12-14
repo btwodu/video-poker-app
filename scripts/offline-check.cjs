@@ -582,7 +582,7 @@ const shots = process.argv[2];
     assert.equal(await score('Bankroll'), '$200.00');
     await page.evaluate(() => { if (window.__random) Math.random = window.__random; });
     await page.goto(URL + '#/roulette-help');
-    assert.match(await tableText(), /The practice table[\s\S]*On plan means the bets matched the pattern exactly/);
+    assert.match(await tableText(), /The practice table[\s\S]*On plan means the bets matched the plan exactly/);
     step('roulette: practice table spins the pattern, flags raised bets and spins past a limit, tells cost from luck');
 
     // Betting systems: five progressions on one bet, compared on the same session.
@@ -631,6 +631,51 @@ const shots = process.argv[2];
     await page.goto(URL + '#/roulette-help');
     assert.match(await tableText(), /Betting systems[\s\S]*No progression changes the house edge/i);
     step('roulette: betting systems compared on finishing ahead, bad sessions, cost and the losing run');
+
+    // The practice table following a betting system. The wheel is pinned to 2, a black number, so red loses every spin.
+    await page.evaluate(() => {
+      localStorage.removeItem('crb.v1.roulette.systems');
+      localStorage.setItem('crb.v1.roulette.table', JSON.stringify({ limits: { lossLimit: 0, winGoal: 0, spins: 0 } }));
+      window.__random = Math.random;
+      Math.random = () => 3.5 / 38;
+    });
+    await page.goto(URL + '#/roulette-table');
+    await page.waitForSelector('.roulette-layout');
+    await page.getByRole('group', { name: 'Plan type' }).getByRole('button', { name: 'A betting system' }).click();
+    await page.getByLabel('System to follow').selectOption('martingale');
+    const nextBet = page.getByRole('status', { name: "The plan's next bet" });
+    assert.match(await tableText(), /\$5\.00 base on Red, \$500\.00 maximum, on a double zero wheel/);
+    assert.match(await nextBet.innerText(), /next bet: \$5\.00 on Red\./);
+    assert.equal(await score('Bet this spin'), '$5.00');
+    for (const [lost, next] of [['5', '10'], ['10', '20'], ['20', '40'], ['40', '80']]) {
+      await spinButton.click();
+      assert.match(await page.locator('.roll-result').innerText(), new RegExp(`Red lost \\$${lost}\\.00[\\s\\S]*On plan`));
+      assert.match(await nextBet.innerText(), new RegExp(`next bet: \\$${next}\\.00 on Red\\.`));
+      assert.equal(await score('Bet this spin'), `$${next}.00`);
+    }
+    // After $155 lost, $160 is called for and $45 is left: the run is abandoned.
+    await spinButton.click();
+    assert.equal(await score('Bankroll'), '$45.00');
+    assert.match(await nextBet.innerText(), /next bet: \$5\.00 on Red\.[\s\S]*that run is abandoned and it restarts at the base bet/);
+    assert.match(await tableText(), /5 spins, 5 on plan/);
+    // Adding chips to the system's bet is off plan.
+    await page.getByRole('group', { name: 'Chip' }).getByRole('button', { name: '$5', exact: true }).click();
+    await page.getByRole('button', { name: 'Red, $5 bet', exact: true }).click();
+    assert.match(await against.innerText(), /The bets differ from the plan[\s\S]*Raised: Red \$5\.00 to \$10\.00/);
+    await shot('roulette-table-system');
+    await spinButton.click();
+    assert.match(await page.locator('.roll-result').innerText(), /Red lost \$10\.00[\s\S]*Off plan[\s\S]*beyond the plan on that spin: \$5\.00/);
+    assert.match(await nextBet.innerText(), /next bet: \$10\.00 on Red\./);
+    await page.reload();
+    await page.waitForSelector('.roulette-layout');
+    assert.match(await tableText(), /6 spins, 5 on plan/);
+    assert.match(await nextBet.innerText(), /next bet: \$10\.00 on Red\./);
+    // Back to a pattern plan: the bet builder's pattern returns.
+    await page.getByRole('group', { name: 'Plan type' }).getByRole('button', { name: 'A pattern of bets' }).click();
+    assert.match(await tableText(), /\$23\.00 a spin on a double zero wheel/);
+    assert.equal(await page.getByRole('status', { name: "The plan's next bet" }).count(), 0);
+    await page.evaluate(() => { if (window.__random) Math.random = window.__random; });
+    step('roulette: practice table follows a betting system, abandons a run it cannot cover, flags added chips');
 
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
