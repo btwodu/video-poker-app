@@ -1,7 +1,7 @@
 /** The craps table and session settings the player last used, kept on the device. */
 import config from '../data/craps.json';
 import { load, save } from '../storage/store';
-import { oddsPreset, type TableRules } from './bets';
+import { oddsPreset, type BetId, type TableRules } from './bets';
 
 export interface CrapsSettings {
   oddsId: string;
@@ -67,3 +67,17 @@ export const oddsTakenLabel = (s: Pick<CrapsSettings, 'oddsId' | 'oddsTakenId'>)
 export const takesFullOdds = (s: Pick<CrapsSettings, 'oddsId' | 'oddsTakenId'>): boolean => oddsTakenLabel(s).startsWith('Full');
 
 export const oddsLabel = (id: string): string => config.rules.oddsPresets.find((p) => p.id === id)?.label ?? id;
+
+/** The betting systems comparison: the bet, the table maximum and the optional limits. */
+export interface CrapsSystemsState { betId: BetId; maxBetCents: number; targetUnits: number; lossLimit: number; winGoal: number }
+
+export function loadCrapsSystems(): CrapsSystemsState {
+  const c = config.systems;
+  const base: CrapsSystemsState = { betId: c.defaultBet as BetId, maxBetCents: c.defaultMaxBetCents, targetUnits: c.defaultTarget, lossLimit: 0, winGoal: 0 };
+  const merged = { ...base, ...load<Partial<CrapsSystemsState>>('craps.systems', {}) };
+  if (!c.bets.includes(merged.betId)) merged.betId = base.betId;
+  if (!c.targetChoices.includes(merged.targetUnits)) merged.targetUnits = base.targetUnits;
+  for (const key of ['maxBetCents', 'lossLimit', 'winGoal'] as const) if (!(Number.isFinite(merged[key]) && merged[key] >= 0)) merged[key] = base[key];
+  return merged;
+}
+export const saveCrapsSystems = (state: CrapsSystemsState) => save('craps.systems', state);

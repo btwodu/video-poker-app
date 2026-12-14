@@ -83,7 +83,8 @@ export function CrapsHelp() {
           <li>
             <strong>Betting systems.</strong> Raising bets after losses, pressing after wins, or any other pattern of sizing changes how the
             results are spread out, not their average. Each bet carries its own house edge whatever came before it, so a series of them
-            carries the same edge. Systems that chase losses also raise the chance of losing the whole bankroll quickly.
+            carries the same edge. Systems that chase losses also raise the chance of losing the whole bankroll quickly. The betting systems screen
+            shows that spread so you can see it; it does not recommend any of them.
           </li>
           <li>
             <strong>Dice control.</strong> The app assumes fair dice: every one of the 36 combinations is equally likely on every roll. It has no
@@ -96,6 +97,23 @@ export function CrapsHelp() {
             <strong>Stop-losses and win goals as an edge.</strong> They are useful for deciding in advance what a session may cost and when
             it ends. They do not make the bets any cheaper.
           </li>
+        </ul>
+      </Section>
+
+      <Section title="Betting systems">
+        <p>
+          A betting system is a rule for changing the size of a bet after it wins or loses. The comparison screen plays six of them, and flat
+          betting, on one craps bet over many simulated sessions.
+        </p>
+        <ul className="plain">
+          <li>No system changes the house edge. A session's average cost is the edge times the money bet, and raising bets raises the money bet.</li>
+          <li>A system moves once per decision of the bet, not once per roll. A pass line bet takes about 3.4 rolls to settle, so an hour holds far fewer decisions than rolls.</li>
+          <li><strong>Raising after a loss</strong> (Martingale, Grand Martingale, Target per run, Fibonacci, D'Alembert) makes losing sessions much larger. The bankroll or the table maximum ends every such run eventually.</li>
+          <li><strong>Raising after a win</strong> (Paroli) keeps losses nearer flat betting and makes large wins rare but possible.</li>
+          <li>The pass line's edge is small, so flat betting already finishes ahead nearly half the time over a short session. Most systems do not improve on that.</li>
+          <li><strong>Odds are the craps player's alternative.</strong> They add swing at no cost, where a system adds swing by putting more money under the house edge. They also need a bankroll to match.</li>
+          <li>The 6 and 8 are bet in $6 steps so a win is paid in full, and a don't pass push leaves the bet and the system where they were.</li>
+          <li>The losing-run tables are exact. The session figures are estimates from simulated sessions.</li>
         </ul>
       </Section>
 

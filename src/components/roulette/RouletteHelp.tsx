@@ -115,7 +115,7 @@ export function RouletteHelp() {
           <li>
             <strong>Betting systems.</strong> Doubling after a loss, raising after a win and similar plans change how results are spread out, not
             their average. Each spin carries the same edge whatever came before. Systems that chase losses also raise the chance of losing the
-            whole bankroll quickly.
+            whole bankroll quickly. The betting systems screen shows that spread so you can see it; it does not recommend any of them.
           </li>
           <li><strong>“Due” numbers and hot or cold streaks.</strong> On a fair wheel every spin is independent. Past results say nothing about the next one.</li>
           <li><strong>Covering the table.</strong> Betting most or all of the numbers makes wins frequent and small. The cost is still the house edge on everything bet, so covering more usually costs more per spin.</li>

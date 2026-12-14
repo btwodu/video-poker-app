@@ -121,6 +121,12 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
               <span className="tile-line">Bet to a plan while the dice roll; every roll is checked</span>
             </span>
           </a>
+          <a className="tile planner-tile" href="#/craps-systems">
+            <span className="tile-main">
+              <span className="tile-name">Betting systems</span>
+              <span className="tile-line">Martingale and others against flat bets and against odds</span>
+            </span>
+          </a>
         </div>
 
         <p className="muted small pad">{CRAPS_LINE} <a href="#/craps-help">Craps help ›</a></p>

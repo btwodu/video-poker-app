@@ -26,7 +26,7 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 19);
+    assert.equal(await page.locator('.tile').count(), 20);
     await shot('home');
     assert.match(await page.locator('.version-line').innerText(), /^Version built .+ · [0-9a-f]{7}$/);
     step('home shows 9 game tiles and the planner');
@@ -457,6 +457,46 @@ const shots = process.argv[2];
     await shot('craps-help');
     step('craps: practice table checks each roll against the plan and prices the extras; help');
 
+    // Craps betting systems: seven systems on one bet, per decision, with the odds reference beside them.
+    await page.evaluate(() => { localStorage.removeItem('crb.v1.craps.systems'); localStorage.removeItem('crb.v1.craps.settings'); });
+    await page.goto(URL + '#/');
+    await page.locator('a.tile[href="#/craps-systems"]').click();
+    await page.waitForSelector('[data-system=odds]');
+    const cSystem = (id) => page.locator(`[data-system=${id}]`).innerText();
+    const cFigure = (id, label) => page.locator(`[data-system=${id}] .craps-figures div`, { hasText: label }).locator('strong').innerText();
+    const num = (text) => Number(text.replace('−', '-').replace(/[^0-9.-]/g, ''));
+    const cMain = () => page.locator('main').innerText();
+    assert.match(await cMain(), /House edge 1\.41%\. A settled bet loses 50\.7% of the time and takes 3\.4 rolls on average\. Base bet \$10\.00/);
+    assert.match(await cMain(), /200 rolls is about 59 decisions of this bet/);
+    assert.equal(await page.locator('[data-system]').count(), 8);
+    // Flat pass line: 59 decisions at $10 is $590 bet, costing $8.
+    assert.match(await cSystem('flat'), /\$8\s*AVERAGE COST[\s\S]*Money bet: \$590 on average/i);
+    assert.ok(num(await cFigure('martingale', 'Average cost')) > 1.5 * num(await cFigure('flat', 'Average cost')));
+    assert.ok(num(await cFigure('martingale', '1 in 10 worse than')) < num(await cFigure('flat', '1 in 10 worse than')));
+    assert.match(await cSystem('martingale'), /times what flat betting does/);
+    await page.locator('[data-system=martingale] summary').click();
+    assert.match(await page.locator('[data-system=martingale] table').innerText(), /5\s+\$320\s+\$630\s+1\.7%[\s\S]*\$640 · over the maximum/);
+    // The reference: a flat pass line with odds costs about what the flat bet costs, with far wider swings.
+    assert.match(await cSystem('odds'), /\$10\.00 on the pass line every time, taking full \(3-4-5×\) odds once a point is set/);
+    assert.ok(num(await cFigure('odds', 'Average cost')) < num(await cFigure('martingale', 'Average cost')));
+    await shot('craps-systems');
+    // The 6 is bet in $6 steps and the system raises by less than doubling.
+    await page.getByLabel('Bet', { exact: true }).selectOption('place6');
+    assert.match(await cMain(), /House edge 1\.52%[\s\S]*Base bet \$12\.00[\s\S]*the 6 and 8 are bet in \$6 steps/);
+    assert.match(await page.locator('[data-system=martingale] table').innerText(), /0\s+\$12\s[\s\S]*1\s+\$24\s[\s\S]*2\s+\$48\s[\s\S]*3\s+\$84\s/);
+    assert.match(await cSystem('target'), /Target: \$60\./);
+    // A win goal is counted on every card, the reference included; the choices survive a reload.
+    await page.getByLabel('Systems win goal').fill('100');
+    assert.match(await cSystem('paroli'), /Reached the win goal: ≈ \d+% of sessions/);
+    assert.match(await cSystem('odds'), /Reached the win goal: ≈ \d+% of sessions/);
+    await page.reload();
+    await page.waitForSelector('[data-system=odds]');
+    assert.equal(await page.getByLabel('Bet', { exact: true }).inputValue(), 'place6');
+    assert.match(await cSystem('flat'), /Reached the win goal/);
+    await page.goto(URL + '#/craps-help');
+    assert.match(await cMain(), /Odds are the craps player's alternative\./);
+    step('craps: betting systems compared per decision, with the losing run and the odds reference');
+
     // Roulette: build the two-dozen pattern and read off the outcome table.
     await page.goto(URL);
     await page.locator('.tile', { hasText: 'Bet builder' }).click();
@@ -755,6 +795,8 @@ const shots = process.argv[2];
     await page.waitForSelector('.drill-prompt');
     await page.goto(URL + '#/craps-table');
     await page.waitForSelector('.puck');
+    await page.goto(URL + '#/craps-systems');
+    await page.waitForSelector('[data-system=odds]');
     await page.goto(URL + '#/craps-help');
     await page.waitForSelector('text=What is left out, and why');
     await page.goto(URL + '#/roulette');
