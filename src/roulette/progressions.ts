@@ -36,6 +36,9 @@ export const firstStage = (): Stage => ({ level: 0, lost: 0, stake: 1 });
 const FIB: number[] = [1, 1];
 const fib = (i: number): number => { while (FIB.length <= i) FIB.push(FIB[FIB.length - 1] + FIB[FIB.length - 2]); return FIB[i]; };
 
+/** Whole base bets needed to bring in `x` of them; tolerant of rounding when the payout is a fraction such as 7 to 6. */
+const need = (x: number): number => Math.max(1, Math.ceil(x - 1e-9));
+
 /**
  * The bet the progression calls for now, in base bets. `pays` is the bet's payout "to 1";
  * `target` is what a "target per run" win should leave you ahead, in base bets.
@@ -43,9 +46,9 @@ const fib = (i: number): number => { while (FIB.length <= i) FIB.push(FIB[FIB.le
 export function unitsAt(id: ProgressionId, st: Stage, pays: number, target = config.progressions.defaultTarget): number {
   switch (id) {
     case 'flat': return 1;
-    case 'martingale': return Math.ceil((st.lost + 1) / pays);
-    case 'grand': return Math.ceil((st.lost + st.level + 1) / pays);
-    case 'target': return st.level === 0 ? 1 : Math.ceil((st.lost + target) / pays);
+    case 'martingale': return need((st.lost + 1) / pays);
+    case 'grand': return need((st.lost + st.level + 1) / pays);
+    case 'target': return st.level === 0 ? 1 : need((st.lost + target) / pays);
     case 'fibonacci': return fib(st.level);
     case 'dalembert': return 1 + st.level;
     case 'paroli': return st.stake;
@@ -59,7 +62,7 @@ export function nextStage(id: ProgressionId, st: Stage, won: boolean, units: num
     case 'martingale': case 'grand': case 'target': return won ? firstStage() : { ...st, level: st.level + 1, lost: st.lost + units };
     case 'fibonacci': return { ...st, level: won ? Math.max(0, st.level - 2) : st.level + 1 };
     case 'dalembert': return { ...st, level: won ? Math.max(0, st.level - 1) : st.level + 1 };
-    case 'paroli': return won && st.level + 1 < PAROLI_WINS ? { ...st, level: st.level + 1, stake: units * (1 + pays) } : firstStage();
+    case 'paroli': return won && st.level + 1 < PAROLI_WINS ? { ...st, level: st.level + 1, stake: Math.floor(units * (1 + pays) + 1e-9) } : firstStage();
   }
 }
 

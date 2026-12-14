@@ -41,5 +41,16 @@
     "hoursChoices": [1, 2, 3, 4],
     "defaults": { "bankrollCents": 30000, "hours": 2, "rollsPerHour": 100, "winGoalCents": 0 },
     "thinBustChance": 0.25
+  },
+  "systems": {
+    "comment": "Betting systems compared on one craps bet. The choices are the app's own, not sourced figures.",
+    "sessions": 4000,
+    "ladderSteps": 12,
+    "bets": ["pass", "dontPass", "place6", "place8", "field"],
+    "defaultBet": "pass",
+    "defaultMaxBetCents": 50000,
+    "targetChoices": [2, 3, 5, 10],
+    "defaultTarget": 5,
+    "heavyLossShare": 0.75
   }
 }
