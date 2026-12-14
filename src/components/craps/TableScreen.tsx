@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   addMenuBet, addOdds, advanceSystem, AREA_HELP, areaFacts, areaOf, betName, canTakeDown, gradeRoll, MENU, menuBlocked, oddsAvailable, placeSystemBet,
-  planSteps, planTable, resolutionText, SYSTEM_KINDS, systemStrategy, takeDown, takeDownOdds,
+  planSteps, planTable, resolutionText, SYSTEM_KINDS, systemBase, systemStrategy, takeDown, takeDownOdds,
   type Grade, type MenuItem, type SystemKind, type SystemPlacement, type TableSystem,
 } from '../../craps/coach';
 import { findProgression, PROGRESSIONS, type ProgressionId } from '../../craps/systems';
@@ -25,7 +25,7 @@ interface Turn { table: Table; rack: number }
 
 type PlanMode = 'strategy' | 'system';
 interface PlanChoice { mode: PlanMode; systemId: ProgressionId }
-const BET_WORDS: Record<SystemKind, string> = { pass: 'the pass line', dontPass: "don't pass", field: 'the field' };
+const BET_WORDS: Record<SystemKind, string> = { pass: 'the pass line', dontPass: "don't pass", field: 'the field', place6: 'the 6', place8: 'the 8' };
 
 const whole = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
@@ -40,13 +40,15 @@ export function TableScreen() {
     return { mode: saved.mode === 'system' ? 'system' : 'strategy', systemId: PROGRESSIONS.some((x) => x.id === saved.systemId) ? (saved.systemId as ProgressionId) : 'martingale' };
   });
   const isSystem = choice.mode === 'system';
-  // The system's bet and sizes come from the betting systems screen. A place bet stays up after a win, so it falls back to the pass line here.
+  // The system's bet and sizes come from the betting systems screen.
   const systemsState = useMemo(loadCrapsSystems, []);
   const wanted = systemsState.betId as string;
-  const sys: TableSystem = useMemo(() => ({
-    id: choice.systemId, kind: (SYSTEM_KINDS as string[]).includes(wanted) ? (wanted as SystemKind) : 'pass',
-    base: rules.minimumCents, maxBet: systemsState.maxBetCents, targetUnits: systemsState.targetUnits,
-  }), [choice.systemId, wanted, rules.minimumCents, systemsState.maxBetCents, systemsState.targetUnits]);
+  const sys: TableSystem = useMemo(() => {
+    const kind: SystemKind = (SYSTEM_KINDS as string[]).includes(wanted) ? (wanted as SystemKind) : 'pass';
+    return {
+    id: choice.systemId, kind,
+    base: systemBase(kind, rules.minimumCents), maxBet: systemsState.maxBetCents, targetUnits: systemsState.targetUnits,
+  }; }, [choice.systemId, wanted, rules.minimumCents, systemsState.maxBetCents, systemsState.targetUnits]);
   /** A fresh table, with the system's first bet already placed when a system is the plan. */
   const opening = (c: PlanChoice, system: TableSystem) => {
     const base: Turn = { table: emptyTable(), rack: settings.bankrollCents };
@@ -107,6 +109,7 @@ export function TableScreen() {
 
   const target = planTable(gradeFrom.table, planStrategy, rules, gradeFrom.rack);
   const prog = findProgression(choice.systemId);
+  const isPlace = sys.kind === 'place6' || sys.kind === 'place8';
   const steps = planSteps(table, target);
   const changed = table !== start.table;
   const oddsOffers = table.bets.map((b, index) => ({ b, index, amount: oddsAvailable(table, b, rules) })).filter((o) => o.amount > 0);
@@ -135,10 +138,10 @@ export function TableScreen() {
               {sys.id === 'target' ? `, ${money(sys.targetUnits * sys.base)} target per run` : ''}. Change the bet and the sizes on the{' '}
               <a href="#/craps-systems">betting systems</a> screen. Choosing a system starts a new session.
             </p>
-            {wanted !== sys.kind && (
-              <p className="notice">
-                The betting systems screen is set to a place bet. A place bet stays up after it wins, so the practice table follows the system on the
-                pass line instead.
+            {isPlace && (
+              <p className="muted small">
+                A place bet goes up once a point is set and stays up after it wins, so the system changes its size for you instead of placing a
+                new bet. It settles on about one roll in three; on the others the system waits.
               </p>
             )}
           </>
@@ -186,9 +189,10 @@ export function TableScreen() {
 
         {isSystem && placed && (
           <p className="small center layout-hint" role="status" aria-label="The system's bet">
-            {placed.amount > 0 ? `The system's bet for this turn: ${money(placed.amount)} on ${BET_WORDS[sys.kind]}, placed for you.`
+            {placed.was > 0 ? `The system changed its bet on ${BET_WORDS[sys.kind]} from ${money(placed.was)} to ${money(placed.amount)} for you.`
+              : placed.amount > 0 ? `The system's bet for this turn: ${money(placed.amount)} on ${BET_WORDS[sys.kind]}, placed for you.`
               : placed.waiting === 'up' ? `The system's bet is on ${BET_WORDS[sys.kind]} and stays there until it wins or loses.`
-                : placed.waiting === 'point' ? `The system's next bet goes on ${BET_WORDS[sys.kind]} at the next come-out roll.`
+                : placed.waiting === 'point' ? `The system's next bet goes on ${BET_WORDS[sys.kind]} ${isPlace ? 'once a point is set' : 'at the next come-out roll'}.`
                   : 'The system has no bet it can make.'}
             {placed.abandoned && !broke && ' The system called for a bet over the maximum or the money left, so that run is abandoned and it restarts at the base bet.'}
           </p>
