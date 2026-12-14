@@ -86,6 +86,7 @@ claims no edge and leaves out betting systems and "due number" tracking (the hel
 | Screen | Route | What it does |
 |---|---|---|
 | Practice table | `#/roulette-table` | Spin a pattern against a plan: the bets, a loss limit, a win goal and a spin count; each spin marked on or off plan; exact average cost beside the actual result |
+| Betting systems | `#/roulette-systems` | Flat, Martingale, Fibonacci, D'Alembert and Paroli on one bet: chance of finishing ahead, typical and worst sessions, average cost, and the exact losing-run ladder |
 | Bet builder | `#/roulette` | Wheel choice, tappable layout, result on every number, outcome table, cost per spin and hour, session risk, saved patterns |
 | Help | `#/roulette-help` | What the wheel costs, what to check on a machine ("to 1" against "for 1"), what is an estimate, what is left out |
 

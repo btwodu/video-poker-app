@@ -26,7 +26,7 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 17);
+    assert.equal(await page.locator('.tile').count(), 18);
     await shot('home');
     assert.match(await page.locator('.version-line').innerText(), /^Version built .+ · [0-9a-f]{7}$/);
     step('home shows 9 game tiles and the planner');
@@ -585,6 +585,44 @@ const shots = process.argv[2];
     assert.match(await tableText(), /The practice table[\s\S]*On plan means the bets matched the pattern exactly/);
     step('roulette: practice table spins the pattern, flags raised bets and spins past a limit, tells cost from luck');
 
+    // Betting systems: five progressions on one bet, compared on the same session.
+    await page.evaluate(() => localStorage.removeItem('crb.v1.roulette.systems'));
+    await page.goto(URL + '#/roulette-systems');
+    await page.waitForSelector('[data-system=martingale]');
+    const system = (id) => page.locator(`[data-system=${id}]`).innerText();
+    const figure = async (id, label) => (await page.locator(`[data-system=${id}] .craps-figures div`, { hasText: label }).locator('strong').innerText());
+    const pct = (text) => Number(text.replace(/[^0-9]/g, ''));
+    const cash = (text) => Number(text.replace('−', '-').replace(/[^0-9.-]/g, ''));
+    assert.match(await tableText(), /Double zero wheel[\s\S]*This bet wins 47\.4% of spins; house edge 5\.26%/);
+    assert.equal(await page.locator('[data-system]').count(), 5);
+    // Flat: $5 a spin for 100 spins is $500 bet, costing $26.
+    assert.match(await system('flat'), /\$26\s*AVERAGE COST[\s\S]*Money bet: \$500 on average/i);
+    assert.ok(pct(await figure('martingale', 'Finish ahead')) > pct(await figure('flat', 'Finish ahead')));
+    assert.ok(cash(await figure('martingale', '1 in 10 worse than')) < cash(await figure('flat', '1 in 10 worse than')));
+    assert.ok(cash(await figure('martingale', 'Average cost')) > 2 * cash(await figure('flat', 'Average cost')));
+    assert.match(await system('martingale'), /times what flat betting does[\s\S]*A run had to be abandoned/);
+    assert.doesNotMatch(await system('paroli'), /A run had to be abandoned/);
+    // The losing-run ladder is exact: six straight losses on red is $315 down, 2.1%.
+    await page.locator('[data-system=martingale] summary').click();
+    const ladder = await page.locator('[data-system=martingale] table').innerText();
+    assert.match(ladder, /5\s+\$160\s+\$315\s+2\.1%/);
+    assert.match(ladder, /\$640 · over the maximum/);
+    await shot('roulette-systems');
+    // A dozen pays 2 to 1, so the Martingale raises by less than doubling.
+    await page.getByLabel('Bet', { exact: true }).selectOption('dozen:1');
+    assert.match(await tableText(), /This bet wins 31\.6% of spins/);
+    assert.match(await page.locator('[data-system=martingale] table').innerText(), /0\s+\$5\s[\s\S]*1\s+\$5\s[\s\S]*2\s+\$10\s[\s\S]*3\s+\$15\s[\s\S]*4\s+\$20\s[\s\S]*5\s+\$30\s/);
+    // A win goal is counted, and the choices survive a reload.
+    await page.getByLabel('Systems win goal').fill('50');
+    assert.match(await system('martingale'), /Reached the win goal: ≈ \d+% of sessions/);
+    await page.reload();
+    await page.waitForSelector('[data-system=martingale]');
+    assert.equal(await page.getByLabel('Bet', { exact: true }).inputValue(), 'dozen:1');
+    assert.match(await system('flat'), /Reached the win goal/);
+    await page.goto(URL + '#/roulette-help');
+    assert.match(await tableText(), /Betting systems[\s\S]*No progression changes the house edge/i);
+    step('roulette: betting systems compared on finishing ahead, bad sessions, cost and the losing run');
+
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
     await page.getByRole('button', { name: /Bonus Poker/ }).click();
@@ -627,6 +665,8 @@ const shots = process.argv[2];
     await page.waitForSelector('.roulette-layout');
     await page.goto(URL + '#/roulette-table');
     await page.waitForSelector('.roulette-layout');
+    await page.goto(URL + '#/roulette-systems');
+    await page.waitForSelector('[data-system=martingale]');
     await page.goto(URL + '#/roulette-help');
     await page.waitForSelector('text=What to check on a machine');
     step('works offline after first load (home, detail, trainer, state check, planner and its log)');

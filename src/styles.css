@@ -394,3 +394,8 @@ select, .field input {
 .pocket-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 10px; }
 .luck { margin: 8px 0 12px; padding: 10px 12px; border-left: 3px solid var(--rule); background: #00000008; }
 .card.felt .notice { color: #1d2a22; margin: 0 0 12px; }
+
+/* Roulette betting systems */
+.run-details { margin-top: 8px; }
+.run-details summary { cursor: pointer; padding: 10px 0; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.run-details tr.over-max td { color: #8a2a20; }
