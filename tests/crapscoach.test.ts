@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultRules, oddsPreset, type TableRules } from '../src/craps/bets';
 import {
   addMenuBet, addOdds, AREA_HELP, menuCost, areaFacts, areaOf, betCost, canTakeDown, takeDown, takeDownOdds, betName, gradeRoll, MENU, menuAmount, menuBlocked, oddsAvailable, planSteps, planTable, resolutionText, rollCost,
-  advanceSystem, placeSystemBet, systemStrategy, type TableSystem,
+  advanceSystem, placeSystemBet, systemBase, systemStrategy, type TableSystem,
 } from '../src/craps/coach';
 import { firstStage, type ProgressionId } from '../src/roulette/progressions';
 import { findStrategy, STRATEGIES } from '../src/craps/strategies';
@@ -190,7 +190,7 @@ describe('the fuller layout', () => {
 });
 
 describe('a betting system as the plan', () => {
-  const sys = (id: ProgressionId, kind: 'pass' | 'dontPass' | 'field' = 'pass', over: Partial<TableSystem> = {}): TableSystem => ({ id, kind, base: 1000, maxBet: 50000, targetUnits: 5, ...over });
+  const sys = (id: ProgressionId, kind: TableSystem['kind'] = 'pass', over: Partial<TableSystem> = {}): TableSystem => ({ id, kind, base: 1000, maxBet: 50000, targetUnits: 5, ...over });
   /** Follow the system exactly through the given rolls; returns each bet placed and how each roll was graded. */
   function follow(system: TableSystem, rolls: [number, number][], bankroll = 50000) {
     let stage = firstStage(), rack = bankroll, t = emptyTable();
@@ -270,5 +270,52 @@ describe('a betting system as the plan', () => {
     const removed = gradeRoll(emptyTable(), emptyTable(), plan, R, 50000);
     expect(removed.onPlan).toBe(false);
     expect(removed.missed[0]).toMatch(/^Pass line, \$10/);
+  });
+
+  describe('on a place bet', () => {
+    const place = (id: ProgressionId, over: Partial<TableSystem> = {}) => sys(id, 'place6', { base: 1200, ...over });
+    const FIVE: [number, number] = [2, 3], SIX: [number, number] = [3, 3], SEVEN: [number, number] = [3, 4];
+    it('bases the bet on the next $6 step so 7 to 6 is paid in full', () => {
+      expect(systemBase('place6', 1000)).toBe(1200);
+      expect(systemBase('place8', 1500)).toBe(1800);
+      expect(systemBase('pass', 1000)).toBe(1000);
+    });
+    it('waits for a point, raises after each seven and takes the bet back down after a win', () => {
+      // At 7 to 6 a martingale needs $24 to recover $12 and $48 to recover $36: 2 and 4 base bets.
+      const r = follow(place('martingale'), [FIVE, SEVEN, FIVE, SEVEN, FIVE, SIX, [1, 2], SIX]);
+      expect(r.placed).toEqual([0, 1200, 0, 2400, 0, 4800, 1200, 0]);
+      expect(r.graded.every(Boolean)).toBe(true);
+      // Lost $12 and $24; $48 won $56; $36 came back when the bet was cut to $12, which then won $14.
+      expect(r.rack).toBe(50000 - 1200 - 2400 - 4800 + 5600 + 3600 + 1400);
+      expect(r.next).toMatchObject({ amount: 0, waiting: 'up' });
+      expect(placeSystemBet(emptyTable(), place('martingale'), firstStage(), 50000).waiting).toBe('point');
+    });
+    it('resizes the bet that stayed up instead of adding a second one', () => {
+      const up = table(5, bet('place', 4800, 6));
+      const p = placeSystemBet(up, place('martingale'), firstStage(), 1000);
+      expect(p).toMatchObject({ amount: 1200, was: 4800, spent: -3600, waiting: null });
+      expect(p.table.bets).toEqual([bet('place', 1200, 6)]);
+      expect(up.bets[0].amount).toBe(4800);
+      const grade = gradeRoll(up, p.table, systemStrategy(place('martingale'), p.amount), R, 1000);
+      expect(grade.onPlan).toBe(true);
+      expect(grade.planCost).toBeCloseTo(grade.myCost, 9);
+    });
+    it('presses a paroli after each win and goes back to the base bet after the third', () => {
+      const r = follow(place('paroli'), [FIVE, SIX, SIX, SIX, [1, 2]]);
+      expect(r.placed).toEqual([0, 1200, 2400, 4800, 1200]);
+    });
+    it('is left alone by a seven on the come-out roll, when place bets do not work', () => {
+      const up = table(null, bet('place', 1200, 8));
+      const system = sys('martingale', 'place8', { base: 1200 });
+      const rolled = rollTable(up, 3, 4, R);
+      expect(rolled.table.bets).toEqual([bet('place', 1200, 8)]);
+      expect(advanceSystem(system, firstStage(), rolled.resolutions)).toEqual(firstStage());
+      expect(placeSystemBet(rolled.table, system, firstStage(), 50000).waiting).toBe('up');
+    });
+    it('abandons a run over the table maximum', () => {
+      const r = follow(place('martingale', { maxBet: 3000 }), [FIVE, SEVEN, FIVE, SEVEN, FIVE, SEVEN]);
+      expect(r.placed).toEqual([0, 1200, 0, 2400, 0, 1200]);
+      expect(r.flags[5]).toBe(true);
+    });
   });
 });

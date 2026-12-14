@@ -533,16 +533,32 @@ const shots = process.argv[2];
     await page.getByRole('button', { name: 'Field $10', exact: true }).click();
     await page.getByRole('button', { name: 'Roll the dice' }).click();
     assert.match(await page.locator('.roll-result .verdict').innerText(), /Off plan[\s\S]*Extra: Field, \$10/);
-    // The choice survives a reload; a place bet on the systems screen falls back to the pass line.
+    // The choice survives a reload; a place bet waits for a point, then goes up at the $6 step.
     await page.evaluate(() => localStorage.setItem('crb.v1.craps.systems', JSON.stringify({ betId: 'place6', maxBetCents: 50000, targetUnits: 5, lossLimit: 0, winGoal: 0 })));
     await page.reload();
     await page.waitForSelector('.puck');
     assert.equal(await page.getByLabel('System to follow').inputValue(), 'martingale');
-    assert.match(await cMain(), /set to a place bet\. A place bet stays up after it wins, so the practice table follows the system on the\s+pass line instead/);
+    assert.match(await cMain(), /Here: \$12\.00 base on the 6, \$500\.00 table maximum/);
+    assert.match(await sysBet.innerText(), /The system's next bet goes on the 6 once a point is set\./);
+    assert.equal(await onFelt(), '$0');
+    let placeUp = false, placeChanged = false;
+    const placeSizes = new Set([12, 24, 48, 84, 156, 288]);
+    for (let i = 0; i < 80 && !(placeUp && placeChanged); i++) {
+      await page.getByRole('button', { name: 'Roll the dice' }).click();
+      assert.match(await page.locator('.roll-result .verdict').innerText(), /On plan/);
+      const text = await sysBet.innerText();
+      const m = /this turn: \$(\d+)\.00 on the 6, placed for you/.exec(text);
+      if (m) { assert.ok(placeSizes.has(Number(m[1])), text); placeUp = true; }
+      const c = /changed its bet on the 6 from \$(\d+)\.00 to \$(\d+)\.00 for you/.exec(text);
+      if (c) { assert.ok(Number(c[1]) > 12 && Number(c[2]) === 12, text); placeChanged = true; }
+      if (/no bet it can make/.test(text)) break;
+    }
+    assert.ok(placeUp, 'the place bet should go up once a point is set');
+    await shot('craps-table-place-system');
     await page.getByRole('group', { name: 'Plan type' }).getByRole('button', { name: 'A strategy' }).click();
     assert.equal(await sysBet.count(), 0);
     assert.equal(await onFelt(), '$0');
-    step('craps: practice table follows a betting system, waits on a point, flags other bets');
+    step('craps: practice table follows a betting system on a line bet and a place bet, flags other bets');
 
     // Roulette: build the two-dozen pattern and read off the outcome table.
     await page.goto(URL);
