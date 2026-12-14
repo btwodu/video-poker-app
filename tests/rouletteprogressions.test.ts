@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { seeded } from '../src/craps/simulate';
-import { findSpot, wheel, type Spot } from '../src/roulette/bets';
+import { findSpot, spotMath, spotRisk, wheel, type Spot } from '../src/roulette/bets';
+import { toNumber } from '../src/craps/frac';
 import {
-  compareProgressions, findProgression, firstStage, losingRun, nextStage, playProgression, PROGRESSIONS, summarise, unitsAt,
+  compareProgressions, findProgression, firstStage, fits, losingRun, nextStage, playProgression, PROGRESSIONS, summarise, unitsAt,
   type ProgressionId, type SessionPlan,
 } from '../src/roulette/progressions';
 
@@ -185,5 +186,72 @@ describe('comparing progressions over many sessions', () => {
     let reds = 0;
     for (let i = 0; i < 38000; i++) if (RED.pockets.includes(W.pockets[Math.floor(random() * 38)])) reds++;
     expect(reds / 38000).toBeCloseTo(18 / 38, 2);
+  });
+});
+
+describe('two dozens or two columns bet together', () => {
+  const PAIR = spot('dozen:1+dozen:2');
+  it('is one bet that wins a base bet on 24 pockets and loses two on the rest', () => {
+    expect(PAIR).toMatchObject({ label: '1st and 2nd dozens', pays: 1, parts: ['dozen:1', 'dozen:2'] });
+    expect(PAIR.pockets).toHaveLength(24);
+    expect(spotRisk(PAIR)).toBe(2);
+    expect(spotRisk(RED)).toBe(1);
+    expect(spot('column:1+column:3').label).toBe('Columns 1 and 3');
+    expect(findSpot(wheel('single'), 'dozen:2+dozen:3')?.pockets).toHaveLength(24);
+  });
+  it('is only made from two different dozens or two different columns, named in order', () => {
+    for (const id of ['dozen:2+dozen:1', 'dozen:1+dozen:1', 'dozen:1+column:1', 'red+black', 'dozen:1+dozen:2+dozen:3', 'dozen:1+nowhere']) {
+      expect(findSpot(W, id)).toBeUndefined();
+    }
+  });
+  it('wins 24 spins in 38 at the same house edge as any other bet', () => {
+    const m = spotMath(PAIR, W);
+    expect(toNumber(m.win)).toBeCloseTo(24 / 38, 12);
+    // Per $1 on each box: win $1 on 24 pockets, lose $2 on 14, for $2 staked.
+    expect(toNumber(m.edge)).toBeCloseTo((14 * 2 - 24) / (38 * 2), 12);
+    expect(toNumber(m.edge)).toBeCloseTo(toNumber(spotMath(RED, W).edge), 12);
+  });
+  it('triples a martingale, because a win brings in half of what was staked', () => {
+    const run = (id: ProgressionId, n: number) => {
+      const out: number[] = [];
+      let st = firstStage();
+      for (let i = 0; i < n; i++) { const u = unitsAt(id, st, PAIR.pays, 5); out.push(u); st = nextStage(id, st, false, u, PAIR.pays, 2); }
+      return out;
+    };
+    expect(run('martingale', 5)).toEqual([1, 3, 9, 27, 81]);
+    expect(run('grand', 4)).toEqual([1, 4, 13, 40]);
+    expect(run('target', 4)).toEqual([1, 7, 21, 63]);
+  });
+  it('lays out the losing run with the whole stake and the chance of 14 losing pockets each spin', () => {
+    const rungs = losingRun('martingale', PAIR, W, 500, 50000);
+    expect(rungs.map((r) => r.bet)).toEqual([1000, 3000, 9000, 27000, 81000, 243000]);
+    expect(rungs[3].lostIfLoses).toBe(40000);
+    expect(rungs[4].lostIfLoses).toBe(121000);
+    expect(rungs[3].chance).toBeCloseTo((14 / 38) ** 4, 12);
+    // $405 on each box is allowed at a $500 maximum; $1,215 is not.
+    expect(rungs.map((r) => r.overMax)).toEqual([false, false, false, false, false, true]);
+  });
+  it('pays one base bet on a win and costs two on a loss', () => {
+    const one: SessionPlan = { ...PLAN, spins: 1 };
+    const landing = (pocket: string) => () => (W.pockets.indexOf(pocket) + 0.5) / W.pockets.length;
+    expect(playProgression('flat', PAIR, W, one, landing('5'))).toMatchObject({ net: 500, wagered: 1000, biggest: 1000 });
+    expect(playProgression('flat', PAIR, W, one, landing('30'))).toMatchObject({ net: -1000, wagered: 1000 });
+    expect(playProgression('flat', PAIR, W, one, landing('0')).net).toBe(-1000);
+  });
+  it('leaves paroli out: a win is less than a whole base bet more to leave on each box', () => {
+    expect(fits('paroli', PAIR)).toBe(false);
+    expect(fits('paroli', RED)).toBe(true);
+    expect(fits('paroli', DOZEN)).toBe(true);
+    expect(fits('martingale', PAIR)).toBe(true);
+    expect(compareProgressions(PAIR, W, PLAN, 200).map((s) => s.id)).toEqual(['flat', 'martingale', 'grand', 'target', 'fibonacci', 'dalembert']);
+    expect(summarise('paroli', PAIR, W, PLAN, 200)).toBeNull();
+  });
+  it('costs the house edge on everything staked, and cannot start without money for both boxes', () => {
+    for (const s of compareProgressions(PAIR, W, PLAN, 500)) expect(s.cost).toBeCloseTo(s.wagered / 19, 6);
+    const flat = summarise('flat', PAIR, W, PLAN, 2000)!;
+    // 100 spins at $10 a spin.
+    expect(flat.wagered).toBe(100000);
+    expect(Math.abs(flat.mean + flat.cost)).toBeLessThan(1500);
+    expect(summarise('flat', PAIR, W, { ...PLAN, bankroll: 900 })).toBeNull();
   });
 });

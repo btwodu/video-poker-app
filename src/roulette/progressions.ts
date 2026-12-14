@@ -8,7 +8,7 @@
 import config from '../data/roulette.json';
 import { seeded } from '../craps/simulate';
 import { toNumber } from '../craps/frac';
-import { spotMath, type Cents, type Spot, type Wheel } from './bets';
+import { spotMath, spotRisk, type Cents, type Spot, type Wheel } from './bets';
 
 export type ProgressionId = 'flat' | 'martingale' | 'grand' | 'target' | 'dalembert' | 'fibonacci' | 'paroli';
 export interface Progression { id: ProgressionId; name: string; raises: 'never' | 'after a loss' | 'after a win'; summary: string }
@@ -55,14 +55,17 @@ export function unitsAt(id: ProgressionId, st: Stage, pays: number, target = con
   }
 }
 
-/** The stage after a spin on which `units` base bets were staked. */
-export function nextStage(id: ProgressionId, st: Stage, won: boolean, units: number, pays: number): Stage {
+/**
+ * The stage after a spin on which `units` base bets were staked. `risk` is what a loss costs per unit:
+ * 1 for a single bet, 2 for the same amount on each of two boxes.
+ */
+export function nextStage(id: ProgressionId, st: Stage, won: boolean, units: number, pays: number, risk = 1): Stage {
   switch (id) {
     case 'flat': return st;
-    case 'martingale': case 'grand': case 'target': return won ? firstStage() : { ...st, level: st.level + 1, lost: st.lost + units };
+    case 'martingale': case 'grand': case 'target': return won ? firstStage() : { ...st, level: st.level + 1, lost: st.lost + units * risk };
     case 'fibonacci': return { ...st, level: won ? Math.max(0, st.level - 2) : st.level + 1 };
     case 'dalembert': return { ...st, level: won ? Math.max(0, st.level - 1) : st.level + 1 };
-    case 'paroli': return won && st.level + 1 < PAROLI_WINS ? { ...st, level: st.level + 1, stake: Math.floor(units * (1 + pays) + 1e-9) } : firstStage();
+    case 'paroli': return won && st.level + 1 < PAROLI_WINS ? { ...st, level: st.level + 1, stake: Math.floor(units * (1 + pays / risk) + 1e-9) } : firstStage();
   }
 }
 
@@ -83,15 +86,16 @@ export interface Rung {
  * loss, the money down, and the exact chance of a losing run that long.
  */
 export function losingRun(id: ProgressionId, spot: Spot, w: Wheel, base: Cents, maxBet: Cents, steps = config.progressions.ladderSteps, target?: number): Rung[] {
-  const lose = 1 - toNumber(spotMath(spot, w).win);
+  const lose = 1 - toNumber(spotMath(spot, w).win), risk = spotRisk(spot);
   const rungs: Rung[] = [];
   let st = firstStage(), down = 0;
   for (let i = 0; i < steps; i++) {
-    const units = unitsAt(id, st, spot.pays, target), bet = units * base;
+    // `bet` is everything staked on the spin; the maximum applies to each box.
+    const units = unitsAt(id, st, spot.pays, target), bet = units * base * risk, over = units * base > maxBet;
     down += bet;
-    rungs.push({ losses: i, bet, lostIfLoses: down, chance: lose ** (i + 1), overMax: bet > maxBet });
-    if (bet > maxBet) break;
-    st = nextStage(id, st, false, units, spot.pays);
+    rungs.push({ losses: i, bet, lostIfLoses: down, chance: lose ** (i + 1), overMax: over });
+    if (over) break;
+    st = nextStage(id, st, false, units, spot.pays, risk);
   }
   return rungs;
 }
@@ -118,21 +122,23 @@ export interface SessionResult { net: Cents; spins: number; wagered: Cents; bigg
  */
 export function playProgression(id: ProgressionId, spot: Spot, w: Wheel, plan: SessionPlan, random: () => number): SessionResult {
   let money = plan.bankroll, st = firstStage(), spins = 0, wagered = 0, biggest = 0, broke = false, ranOut = false;
+  const risk = spotRisk(spot);
   while (spins < plan.spins) {
     const net = money - plan.bankroll;
     if ((plan.lossLimit > 0 && net <= -plan.lossLimit) || (plan.winGoal > 0 && net >= plan.winGoal)) break;
     let units = unitsAt(id, st, spot.pays, plan.targetUnits);
-    if (units * plan.base > plan.maxBet || units * plan.base > money) {
+    if (units * plan.base > plan.maxBet || units * plan.base * risk > money) {
       if (units > 1) broke = true;
       st = firstStage(); units = 1;
-      if (plan.base > money || plan.base > plan.maxBet) { ranOut = true; break; }
+      if (plan.base * risk > money || plan.base > plan.maxBet) { ranOut = true; break; }
     }
-    const bet = units * plan.base;
+    // `bet` goes on each box; `staked` is everything on the spin.
+    const bet = units * plan.base, staked = bet * risk;
     const won = spot.pockets.includes(w.pockets[Math.floor(random() * w.pockets.length)]);
-    money += won ? bet * spot.pays : -bet;
-    wagered += bet; spins++;
-    if (bet > biggest) biggest = bet;
-    st = nextStage(id, st, won, units, spot.pays);
+    money += won ? bet * spot.pays : -staked;
+    wagered += staked; spins++;
+    if (staked > biggest) biggest = staked;
+    st = nextStage(id, st, won, units, spot.pays, risk);
   }
   return { net: money - plan.bankroll, spins, wagered, biggest, broke, ranOut };
 }
@@ -162,7 +168,7 @@ export interface ProgressionSummary {
 }
 
 export function summarise(id: ProgressionId, spot: Spot, w: Wheel, plan: SessionPlan, sessions = config.progressions.sessions, seed = 20261213): ProgressionSummary | null {
-  if (plan.base <= 0 || plan.spins <= 0 || plan.bankroll < plan.base || plan.maxBet < plan.base) return null;
+  if (plan.base <= 0 || plan.spins <= 0 || plan.bankroll < plan.base * spotRisk(spot) || plan.maxBet < plan.base || !fits(id, spot)) return null;
   const random = seeded(seed);
   const nets: number[] = [], bigs: number[] = [];
   let ahead = 0, goal = 0, broke = 0, ranOut = 0, wagered = 0, spins = 0, total = 0;
@@ -186,6 +192,12 @@ export function summarise(id: ProgressionId, spot: Spot, w: Wheel, plan: Session
   };
 }
 
-/** Every progression on the same bet and plan, each from the same seed. */
+/**
+ * Whether a progression can be played on a bet. Paroli leaves the winnings on the bet; when a win is
+ * smaller than the stake, as with two dozens, that is less than a whole base bet more and it never raises.
+ */
+export const fits = (id: ProgressionId, spot: Spot): boolean => id !== 'paroli' || spot.pays >= spotRisk(spot);
+
+/** Every progression that fits the bet, on the same plan, each from the same seed. */
 export const compareProgressions = (spot: Spot, w: Wheel, plan: SessionPlan, sessions?: number, seed?: number): ProgressionSummary[] =>
   PROGRESSIONS.map((p) => summarise(p.id, spot, w, plan, sessions, seed)).filter((s): s is ProgressionSummary => s !== null);
