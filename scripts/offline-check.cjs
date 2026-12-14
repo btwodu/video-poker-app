@@ -733,6 +733,21 @@ const shots = process.argv[2];
     await page.getByLabel('Bet', { exact: true }).selectOption('dozen:1');
     assert.match(await tableText(), /This bet wins 31\.6% of spins/);
     assert.match(await page.locator('[data-system=martingale] table').innerText(), /0\s+\$5\s[\s\S]*1\s+\$5\s[\s\S]*2\s+\$10\s[\s\S]*3\s+\$15\s[\s\S]*4\s+\$20\s[\s\S]*5\s+\$30\s/);
+    // Two dozens together: wins 24 of 38, a win brings in one base bet for two staked, so the Martingale triples.
+    await page.getByLabel('Bet', { exact: true }).selectOption('dozen:1+dozen:2');
+    assert.match(await page.getByLabel('Bet', { exact: true }).locator('option:checked').innerText(), /1st and 2nd dozens · wins 1 for 2 staked/);
+    assert.match(await tableText(), /This bet wins 63\.2% of spins; house edge 5\.26%/);
+    assert.match(await tableText(), /a win brings in one\s+base bet and a loss costs two\. A base bet of \$5 is \$10 a spin/);
+    const tripled = await page.locator('[data-system=martingale] table').innerText();
+    assert.match(tripled, /Next bet, both boxes/i);
+    assert.match(tripled, /0\s+\$10\s[\s\S]*1\s+\$30\s[\s\S]*2\s+\$90\s[\s\S]*3\s+\$270\s+\$400\s+1\.8%[\s\S]*4\s+\$810\s+\$1,210\s+0\.7%/);
+    assert.match(tripled, /\$2,430 · over the maximum/);
+    assert.equal(await page.locator('[data-system]').count(), 7);
+    assert.match(await system('paroli'), /Not offered on this bet/);
+    assert.match(await system('martingale'), /Most staked on one spin, both boxes together/);
+    await shot('roulette-systems-pair');
+    await page.getByLabel('Bet', { exact: true }).selectOption('dozen:1');
+    assert.match(await system('paroli'), /Finish ahead/i);
     // A win goal is counted, and the choices survive a reload.
     await page.getByLabel('Systems win goal').fill('50');
     assert.match(await system('martingale'), /Reached the win goal: ≈ \d+% of sessions/);
@@ -786,8 +801,36 @@ const shots = process.argv[2];
     await page.getByRole('group', { name: 'Plan type' }).getByRole('button', { name: 'A pattern of bets' }).click();
     assert.match(await tableText(), /\$23\.00 a spin on a double zero wheel/);
     assert.equal(await page.getByRole('status', { name: "The plan's next bet" }).count(), 0);
-    await page.evaluate(() => { if (window.__random) Math.random = window.__random; });
-    step('roulette: practice table follows a betting system, abandons a run it cannot cover, flags added chips');
+    // A system on two dozens at once: both boxes are bet for you. The wheel still lands on 2, which loses both.
+    await page.evaluate(() => {
+      localStorage.setItem('crb.v1.roulette.systems', JSON.stringify({ betId: 'dozen:2+dozen:3' }));
+      localStorage.setItem('crb.v1.roulette.table', JSON.stringify({ limits: { lossLimit: 0, winGoal: 0, spins: 0 } }));
+    });
+    await page.reload();
+    await page.waitForSelector('.roulette-layout');
+    // The reload dropped the pinned wheel, so pin it again.
+    await page.evaluate(() => { Math.random = () => 3.5 / 38; });
+    await page.getByRole('group', { name: 'Plan type' }).getByRole('button', { name: 'A betting system' }).click();
+    assert.equal(await page.getByLabel('System to follow').locator('option').count(), 6);
+    await page.getByLabel('System to follow').selectOption('martingale');
+    assert.match(await tableText(), /\$5\.00 base on each box \(2nd and 3rd dozens, \$10\.00 a spin\), \$500\.00 maximum a box/);
+    assert.match(await tableText(), /a win brings in one base bet and a loss costs two/);
+    assert.match(await nextBet.innerText(), /next bet: \$5\.00 on each box \(2nd and 3rd dozens\), \$10\.00 in all\./);
+    assert.equal(await score('Bet this spin'), '$10.00');
+    for (const [each, all] of [['15', '30'], ['45', '90']]) {
+      await spinButton.click();
+      assert.match(await page.locator('.roll-result').innerText(), /On plan/);
+      assert.match(await nextBet.innerText(), new RegExp(`next bet: \\$${each}\\.00 on each box \\(2nd and 3rd dozens\\), \\$${all}\\.00 in all\\.`));
+      assert.equal(await score('Bet this spin'), `$${all}.00`);
+    }
+    await shot('roulette-table-pair');
+    // After $130 lost, $270 is called for and $70 is left: the run is abandoned.
+    await spinButton.click();
+    assert.equal(await score('Bankroll'), '$70.00');
+    assert.match(await nextBet.innerText(), /next bet: \$5\.00 on each box[\s\S]*that run is abandoned and it restarts at the base bet/);
+    await page.reload();
+    await page.waitForSelector('.roulette-layout');
+    step('roulette: practice table follows a betting system on one bet and on two dozens, abandons a run it cannot cover, flags added chips');
 
     // Roulette payout drills: each drill asks its own kind of question, marks it and explains it.
     await page.evaluate(() => localStorage.removeItem('crb.v1.trainer.roulette-drills'));

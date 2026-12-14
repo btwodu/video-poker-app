@@ -105,6 +105,11 @@ export function RouletteHelp() {
           <li>A session with a win goal is reached most often by betting more and sooner, because less money passes through the house edge. A single bet of the whole bankroll on an even-money box is the limit of that idea.</li>
           <li><strong>Raising after a win</strong> (Paroli) keeps losses near flat betting and makes large wins rare but possible.</li>
           <li>When a progression calls for a bet over the maximum or over the money left, the comparison abandons that run and restarts at the base bet.</li>
+          <li>
+            <strong>Two dozens or two columns together</strong> count as one bet with the same amount on each box. It wins on 24 numbers, but a win
+            brings in one base bet and a loss costs two, so a system that recovers its losses has to raise much faster: a Martingale triples
+            where it would double on red. The house edge is unchanged. Paroli is not offered on it, because the winnings are too small to leave on both boxes.
+          </li>
           <li>The losing-run tables are exact. The session figures are estimates from simulated sessions.</li>
           <li>“Finish ahead” over a short session says little about a long one: the more spins, the more likely the one run that undoes the wins.</li>
         </ul>

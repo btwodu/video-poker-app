@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { toNumber } from '../../craps/frac';
 import { DOT_MODES, type DotMode } from '../../roulette/layout';
-import { analyse, colourOf, findSpot, type Pattern, type Spot } from '../../roulette/bets';
+import { analyse, colourOf, findSpot, spotRisk, type Pattern, type Spot } from '../../roulette/bets';
 import {
   gradeSpin, LIMIT_TEXT, limitReached, luck, playSpin, sessionNet, spinBlocked, spinPocket, startPractice, systemAdvance, systemBet, totalOf,
   type Grade, type LuckBand, type Settled,
 } from '../../roulette/practice';
-import { findProgression, firstStage, PROGRESSIONS, type ProgressionId } from '../../roulette/progressions';
+import { findProgression, firstStage, fits, PROGRESSIONS, type ProgressionId } from '../../roulette/progressions';
 import { loadBuilder, loadSaved, loadSystems, loadTable, playWheel, ROULETTE, saveTable, type TableState } from '../../roulette/storage';
 import { money } from '../../planner/math';
 import { Chips, Page, Section } from '../common';
@@ -37,9 +37,12 @@ function sources(): Source[] {
 /** A fresh session following a betting system, with its bet and sizes taken from the betting systems screen. */
 function beginSystem(keep: TableState): TableState {
   const b = loadBuilder(), y = loadSystems();
-  const system = { id: keep.system.id, betId: y.betId, base: y.baseCents, maxBet: y.maxBetCents, targetUnits: y.targetUnits };
-  const session = startPractice(keep.bankrollCents);
   const w = playWheel(b.wheelId, b.highPays);
+  const spot = findSpot(w, y.betId);
+  // Paroli cannot be played on two boxes at once, so such a session falls back to flat betting.
+  const id: ProgressionId = spot && !fits(keep.system.id, spot) ? 'flat' : keep.system.id;
+  const system = { id, betId: y.betId, base: y.baseCents, maxBet: y.maxBetCents, targetUnits: y.targetUnits };
+  const session = startPractice(keep.bankrollCents);
   return { ...keep, mode: 'system', wheelId: b.wheelId, highPays: b.highPays, system, stage: firstStage(), session, bets: systemBet(system, firstStage(), w, session.rack).pattern };
 }
 
@@ -78,6 +81,7 @@ export function RouletteTableScreen() {
   const plan = { pattern: planPattern, limits: st.limits };
   const sysSpot = isSystem ? findSpot(w, st.system.betId) : undefined;
   const prog = findProgression(st.system.id);
+  const boxes = sysSpot ? spotRisk(sysSpot) : 1, paired = boxes > 1;
   const total = totalOf(st.bets);
   const net = sessionNet(s);
   const hit = limitReached(s, st.limits);
@@ -87,7 +91,7 @@ export function RouletteTableScreen() {
   const results = a.total > 0 ? new Map(a.byPocket.map((r) => [r.pocket, r.net])) : null;
   const l = luck(s);
   const options = list.some((x) => x.id === st.source) ? list : [{ id: st.source, name: st.name, wheelId: st.wheelId, highPays: st.highPays, pattern: st.pattern }, ...list];
-  const cannotCover = isSystem ? st.system.base > s.rack : s.rack < totalOf(st.pattern) && s.rack < total;
+  const cannotCover = isSystem ? st.system.base * boxes > s.rack : s.rack < totalOf(st.pattern) && s.rack < total;
 
   const restart = (change: Partial<TableState> = {}) => {
     const base = { ...st, ...change };
@@ -130,14 +134,22 @@ export function RouletteTableScreen() {
             <label className="plan-select">
               <span>System to follow</span>
               <select aria-label="System to follow" value={st.system.id} onChange={(e) => restart({ system: { ...st.system, id: e.target.value as ProgressionId } })}>
-                {PROGRESSIONS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                {PROGRESSIONS.filter((x) => !sysSpot || fits(x.id, sysSpot)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
             </label>
             <p className="muted small">
-              {prog.summary} Here: {money(st.system.base)} base on {sysSpot?.label ?? 'a bet this wheel does not have'}, {money(st.system.maxBet)} maximum
+              {prog.summary} Here: {paired
+                ? `${money(st.system.base)} base on each box (${sysSpot?.label}, ${money(st.system.base * boxes)} a spin), ${money(st.system.maxBet)} maximum a box`
+                : `${money(st.system.base)} base on ${sysSpot?.label ?? 'a bet this wheel does not have'}, ${money(st.system.maxBet)} maximum`}
               {st.system.id === 'target' ? `, ${money(st.system.targetUnits * st.system.base)} target per run` : ''}, on a {w.label.toLowerCase()} wheel. Change the bet
               and the sizes on the <a href="#/roulette-systems">betting systems</a> screen. Choosing a system starts a new session.
             </p>
+            {paired && (
+              <p className="muted small">
+                At most one of the two boxes can win, so a win brings in one base bet and a loss costs two; the systems are sized on that.
+                Paroli is not offered on this bet.
+              </p>
+            )}
           </>
         ) : noPattern ? (
           <>
@@ -202,7 +214,8 @@ export function RouletteTableScreen() {
 
         {sb && (
           <p className="small center layout-hint" role="status" aria-label="The plan's next bet">
-            {sb.units === 0 ? 'The system has no bet it can make.' : `The plan's next bet: ${money(totalOf(sb.pattern))} on ${sysSpot?.label}.`}
+            {sb.units === 0 ? 'The system has no bet it can make.' : paired ? `The plan's next bet: ${money(totalOf(sb.pattern) / boxes)} on each box (${sysSpot?.label}), ${money(totalOf(sb.pattern))} in all.`
+              : `The plan's next bet: ${money(totalOf(sb.pattern))} on ${sysSpot?.label}.`}
             {sb.abandoned && ' The system called for a bet over the maximum or the money left, so that run is abandoned and it restarts at the base bet.'}
           </p>
         )}
