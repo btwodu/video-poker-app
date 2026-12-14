@@ -139,6 +139,12 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
               <span className="tile-line">Spin your pattern; keep to your limits; tell cost from luck</span>
             </span>
           </a>
+          <a className="tile planner-tile" href="#/roulette-drills">
+            <span className="tile-main">
+              <span className="tile-name">Payout drills</span>
+              <span className="tile-line">What a win pays, what comes back, what a whole spin leaves</span>
+            </span>
+          </a>
           <a className="tile planner-tile" href="#/roulette-systems">
             <span className="tile-main">
               <span className="tile-name">Betting systems</span>

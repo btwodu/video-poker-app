@@ -26,7 +26,7 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 18);
+    assert.equal(await page.locator('.tile').count(), 19);
     await shot('home');
     assert.match(await page.locator('.version-line').innerText(), /^Version built .+ · [0-9a-f]{7}$/);
     step('home shows 9 game tiles and the planner');
@@ -677,6 +677,39 @@ const shots = process.argv[2];
     await page.evaluate(() => { if (window.__random) Math.random = window.__random; });
     step('roulette: practice table follows a betting system, abandons a run it cannot cover, flags added chips');
 
+    // Roulette payout drills: each drill asks its own kind of question, marks it and explains it.
+    await page.evaluate(() => localStorage.removeItem('crb.v1.trainer.roulette-drills'));
+    await page.goto(URL + '#/roulette-drills');
+    await page.waitForSelector('.drill-prompt');
+    const drillPick = (name) => page.getByRole('group', { name: 'Drill' }).getByRole('button', { name, exact: true }).click();
+    const prompt = () => page.locator('.drill-prompt').innerText();
+    await drillPick('What it wins');
+    let asked = /^You have \$([\d.]+) on (.+) and it wins\. What does it win, not counting your bet\?$/.exec(await prompt());
+    assert.ok(asked, await prompt());
+    assert.equal(await page.locator('.drill-options .option').count(), 4);
+    await page.locator('.drill-options .option').first().click();
+    assert.match(await page.locator('.grade-box').innerText(), /Correct|Not quite/);
+    const paid = /pays (\d+) to 1: \$[\d.]+ × \d+ = \$([\d,.]+)\./.exec(await page.locator('.drill-explain').innerText());
+    assert.ok(paid);
+    assert.equal(Number(paid[2].replace(/,/g, '')), Number(asked[1]) * Number(paid[1]));
+    assert.match(await page.locator('.drill-options .option.right').innerText(), new RegExp(`^\\$${paid[2].replace('.', '\\.')} ✓$`));
+    await page.getByRole('button', { name: 'Next question' }).click();
+    await drillPick('What comes back');
+    assert.match(await prompt(), /How much comes back in total, counting your bet\?$/);
+    await page.locator('.drill-options .option').last().click();
+    assert.match(await page.locator('.drill-explain').innerText(), /in total\. Written “for 1”, this bet pays \d+ for 1\./);
+    await drillPick('A whole spin');
+    assert.match(await prompt(), /^You have \$.+ and \$.+\. The ball lands on \d+\. What is the spin's result\?$/);
+    await page.locator('.drill-options .option').first().click();
+    assert.match(await page.locator('.drill-explain').innerText(), /(won|lost) \$[\s\S]*: (\+|−)?\$[\d,.]+\.$/);
+    await shot('roulette-drill');
+    assert.equal(await page.locator('.scores div', { hasText: 'Answered' }).locator('strong').innerText(), '3');
+    await page.reload();
+    await page.waitForSelector('.drill-prompt');
+    assert.equal(await page.locator('.scores div', { hasText: 'Answered' }).locator('strong').innerText(), '3');
+    assert.match(await tableText(), /Questions use your wheel and its payouts: double zero/);
+    step('roulette: payout drills ask, mark and explain; the score survives a reload');
+
     await page.goto(URL + '#/game/ten-play');
     await shot('ten-play-links');
     await page.getByRole('button', { name: /Bonus Poker/ }).click();
@@ -721,6 +754,8 @@ const shots = process.argv[2];
     await page.waitForSelector('.roulette-layout');
     await page.goto(URL + '#/roulette-systems');
     await page.waitForSelector('[data-system=martingale]');
+    await page.goto(URL + '#/roulette-drills');
+    await page.waitForSelector('.drill-prompt');
     await page.goto(URL + '#/roulette-help');
     await page.waitForSelector('text=What to check on a machine');
     step('works offline after first load (home, detail, trainer, state check, planner and its log)');
