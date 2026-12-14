@@ -6,6 +6,7 @@
 import { betMath, type BetId, type Point, type TableRules } from './bets';
 import { toNumber } from './frac';
 import type { Strategy } from './strategies';
+import { firstStage, nextStage, unitsAt, type ProgressionId, type Stage } from '../roulette/progressions';
 import { bet, buyCommission, oddsAmount, placeSixEightUnit, type BetKind, type Cents, type Resolution, type Table, type TableBet } from './table';
 
 export const cloneTable = (table: Table): Table => ({ point: table.point, bets: table.bets.map((b) => ({ ...b })) });
@@ -264,4 +265,69 @@ export const AREA_HELP: Record<string, string> = {
 export function areaFacts(item: MenuItem, rules: TableRules): { pays: string; edge: number } {
   const math = betMath(item.id as BetId, rules);
   return { pays: math.pays, edge: toNumber(math.edge) };
+}
+
+/**
+ * A betting system as the practice table's plan: one bet, resized after each win or loss.
+ * Only bets that leave the table when they settle are offered (pass line, don't pass, field);
+ * a place bet stays up after a win and would have to be resized by hand.
+ */
+export type SystemKind = 'pass' | 'dontPass' | 'field';
+export const SYSTEM_KINDS: SystemKind[] = ['pass', 'dontPass', 'field'];
+export interface TableSystem {
+  id: ProgressionId;
+  kind: SystemKind;
+  base: Cents;
+  /** Largest single bet the table takes. */
+  maxBet: Cents;
+  /** What a "target per run" win should leave you ahead, in base bets. */
+  targetUnits: number;
+}
+
+export interface SystemPlacement {
+  table: Table;
+  spent: Cents;
+  /** The stage the bet was made from: a fresh start if the run was abandoned. */
+  stage: Stage;
+  /** The bet placed now, or 0 when none was. */
+  amount: Cents;
+  /** The run was abandoned because the next bet was over the maximum or the money left. */
+  abandoned: boolean;
+  /** Why no bet was placed: one is already up, the bet cannot be made on this roll, or the money has run out. */
+  waiting: 'up' | 'point' | 'broke' | null;
+}
+
+/** Put the system's next bet on the table if it is due. All three bets pay even money on their ordinary win. */
+export function placeSystemBet(table: Table, sys: TableSystem, stage: Stage, rack: Cents): SystemPlacement {
+  const none = (waiting: SystemPlacement['waiting'], at = stage, abandoned = false): SystemPlacement => ({ table, spent: 0, stage: at, amount: 0, abandoned, waiting });
+  if (table.bets.some((b) => b.kind === sys.kind && b.number === null)) return none('up');
+  if (sys.kind !== 'field' && table.point !== null) return none('point');
+  let units = unitsAt(sys.id, stage, 1, sys.targetUnits), at = stage, abandoned = false;
+  if (units * sys.base > sys.maxBet || units * sys.base > rack) {
+    abandoned = units > 1;
+    at = firstStage(); units = 1;
+    if (sys.base > rack || sys.base > sys.maxBet) return none('broke', at, abandoned);
+  }
+  const next = cloneTable(table), amount = units * sys.base;
+  next.bets.push(bet(sys.kind, amount));
+  return { table: next, spent: amount, stage: at, amount, abandoned, waiting: null };
+}
+
+/** Where the system stands after a roll: it moves when its own bet wins or loses, and stays put otherwise. */
+export function advanceSystem(sys: TableSystem, stage: Stage, resolutions: Resolution[]): Stage {
+  const r = resolutions.find((x) => x.bet.kind === sys.kind && (x.outcome === 'win' || x.outcome === 'lose'));
+  return r ? nextStage(sys.id, stage, r.outcome === 'win', Math.max(1, Math.round(r.bet.amount / sys.base)), 1) : stage;
+}
+
+/** The system's bet for this turn as a plan the roll can be graded against. */
+export function systemStrategy(sys: TableSystem, amount: Cents): Strategy {
+  return {
+    id: `system-${sys.id}`, name: 'Betting system', summary: '', steps: [], notes: '',
+    act(table) {
+      if (amount <= 0 || table.bets.some((b) => b.kind === sys.kind && b.number === null)) return 0;
+      if (sys.kind !== 'field' && table.point !== null) return 0;
+      table.bets.push(bet(sys.kind, amount));
+      return amount;
+    },
+  };
 }

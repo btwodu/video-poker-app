@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react';
 import {
-  addMenuBet, addOdds, AREA_HELP, areaFacts, areaOf, betName, canTakeDown, gradeRoll, MENU, menuBlocked, oddsAvailable, planSteps, planTable,
-  resolutionText, takeDown, takeDownOdds, type Grade, type MenuItem,
+  addMenuBet, addOdds, advanceSystem, AREA_HELP, areaFacts, areaOf, betName, canTakeDown, gradeRoll, MENU, menuBlocked, oddsAvailable, placeSystemBet,
+  planSteps, planTable, resolutionText, SYSTEM_KINDS, systemStrategy, takeDown, takeDownOdds,
+  type Grade, type MenuItem, type SystemKind, type SystemPlacement, type TableSystem,
 } from '../../craps/coach';
+import { findProgression, PROGRESSIONS, type ProgressionId } from '../../craps/systems';
+import { firstStage, type Stage } from '../../roulette/progressions';
 import { seeded } from '../../craps/simulate';
-import { loadCrapsSettings, oddsTakenLabel, playRulesFrom, takesFullOdds } from '../../craps/storage';
+import { loadCrapsSettings, loadCrapsSystems, oddsTakenLabel, playRulesFrom, takesFullOdds } from '../../craps/storage';
 import { findStrategy, STRATEGIES } from '../../craps/strategies';
 import { emptyTable, onTable, rollTable, type Table } from '../../craps/table';
 import { load, save } from '../../storage/store';
 import { money } from '../../planner/math';
-import { Page, Section } from '../common';
+import { Chips, Page, Section } from '../common';
 import { gradeFor } from './BetsScreen';
 import { CrapsFooter } from './CrapsHelp';
 import { TableLayout } from './TableLayout';
@@ -20,6 +23,10 @@ interface LastRoll { die1: number; die2: number; lines: string[]; grade: Grade; 
 /** The table as it stood when this turn began, to grade against and to undo to. */
 interface Turn { table: Table; rack: number }
 
+type PlanMode = 'strategy' | 'system';
+interface PlanChoice { mode: PlanMode; systemId: ProgressionId }
+const BET_WORDS: Record<SystemKind, string> = { pass: 'the pass line', dontPass: "don't pass", field: 'the field' };
+
 const whole = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
 export function TableScreen() {
@@ -28,7 +35,30 @@ export function TableScreen() {
   const random = useMemo(() => seeded(Date.now()), []);
   const [strategyId, setStrategyId] = useState<string>(() => load('craps.tableStrategy', 'pass-odds'));
   const strategy = findStrategy(strategyId) ?? STRATEGIES[0];
-  const [start, setStart] = useState<Turn>(() => ({ table: emptyTable(), rack: settings.bankrollCents }));
+  const [choice, setChoice] = useState<PlanChoice>(() => {
+    const saved = load<Partial<PlanChoice>>('craps.tablePlan', {});
+    return { mode: saved.mode === 'system' ? 'system' : 'strategy', systemId: PROGRESSIONS.some((x) => x.id === saved.systemId) ? (saved.systemId as ProgressionId) : 'martingale' };
+  });
+  const isSystem = choice.mode === 'system';
+  // The system's bet and sizes come from the betting systems screen. A place bet stays up after a win, so it falls back to the pass line here.
+  const systemsState = useMemo(loadCrapsSystems, []);
+  const wanted = systemsState.betId as string;
+  const sys: TableSystem = useMemo(() => ({
+    id: choice.systemId, kind: (SYSTEM_KINDS as string[]).includes(wanted) ? (wanted as SystemKind) : 'pass',
+    base: rules.minimumCents, maxBet: systemsState.maxBetCents, targetUnits: systemsState.targetUnits,
+  }), [choice.systemId, wanted, rules.minimumCents, systemsState.maxBetCents, systemsState.targetUnits]);
+  /** A fresh table, with the system's first bet already placed when a system is the plan. */
+  const opening = (c: PlanChoice, system: TableSystem) => {
+    const base: Turn = { table: emptyTable(), rack: settings.bankrollCents };
+    const placed = c.mode === 'system' ? placeSystemBet(base.table, system, firstStage(), base.rack) : null;
+    return { base, placed, start: placed ? { table: placed.table, rack: base.rack - placed.spent } : base };
+  };
+  const first = useMemo(() => opening(choice, sys), []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The table before the system's bet for this turn went on: what a roll is graded from. */
+  const [base, setBase] = useState<Turn>(first.base);
+  const [placed, setPlaced] = useState<SystemPlacement | null>(first.placed);
+  const [stage, setStage] = useState<Stage>(first.placed?.stage ?? firstStage());
+  const [start, setStart] = useState<Turn>(first.start);
   const [table, setTable] = useState<Table>(start.table);
   const [rack, setRack] = useState(start.rack);
   const [last, setLast] = useState<LastRoll | null>(null);
@@ -37,11 +67,16 @@ export function TableScreen() {
   const [showPlan, setShowPlan] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
 
-  const newSession = (id = strategyId) => {
-    const fresh = { table: emptyTable(), rack: settings.bankrollCents };
-    setStart(fresh); setTable(fresh.table); setRack(fresh.rack); setLast(null); setSession(emptyTally()); setShowPlan(false); setSelected(null);
+  const newSession = (id = strategyId, next: PlanChoice = choice) => {
+    const o = opening(next, { ...sys, id: next.systemId });
+    setBase(o.base); setPlaced(o.placed); setStage(o.placed?.stage ?? firstStage());
+    setStart(o.start); setTable(o.start.table); setRack(o.start.rack); setLast(null); setSession(emptyTally()); setShowPlan(false); setSelected(null);
     setStrategyId(id); save('craps.tableStrategy', id);
+    setChoice(next); save('craps.tablePlan', next);
   };
+  /** The plan a roll is graded against: the chosen strategy, or the system's bet for this turn. */
+  const planStrategy = isSystem ? systemStrategy(sys, placed?.amount ?? 0) : strategy;
+  const gradeFrom = isSystem ? base : start;
   const apply = (result: { table: Table; spent: number }) => { setTable(result.table); setRack(rack - result.spent); };
   const give = (result: { table: Table; returned: number }) => { setTable(result.table); setRack(rack + result.returned); };
   const undo = () => { setTable(start.table); setRack(start.rack); };
@@ -53,7 +88,7 @@ export function TableScreen() {
   };
 
   const roll = () => {
-    const grade = gradeRoll(start.table, table, strategy, rules, start.rack);
+    const grade = gradeRoll(gradeFrom.table, table, planStrategy, rules, gradeFrom.rack);
     const die1 = 1 + Math.floor(random() * 6), die2 = 1 + Math.floor(random() * 6);
     const result = rollTable(table, die1, die2, rules);
     const nextRack = rack + result.credit;
@@ -61,10 +96,17 @@ export function TableScreen() {
     const total = add(allTime);
     setSession(add(session)); setAllTime(total); save('craps.tableTally', total);
     setLast({ die1, die2, lines: result.resolutions.map(resolutionText), grade, credit: result.credit });
-    setTable(result.table); setRack(nextRack); setStart({ table: result.table, rack: nextRack }); setShowPlan(false);
+    setShowPlan(false);
+    if (isSystem) {
+      // The system moves on if its bet settled, and its next bet goes on the table.
+      const p = placeSystemBet(result.table, sys, advanceSystem(sys, stage, result.resolutions), nextRack);
+      setStage(p.stage); setPlaced(p); setBase({ table: result.table, rack: nextRack });
+      setTable(p.table); setRack(nextRack - p.spent); setStart({ table: p.table, rack: nextRack - p.spent });
+    } else { setTable(result.table); setRack(nextRack); setStart({ table: result.table, rack: nextRack }); }
   };
 
-  const target = planTable(start.table, strategy, rules, start.rack);
+  const target = planTable(gradeFrom.table, planStrategy, rules, gradeFrom.rack);
+  const prog = findProgression(choice.systemId);
   const steps = planSteps(table, target);
   const changed = table !== start.table;
   const oddsOffers = table.bets.map((b, index) => ({ b, index, amount: oddsAvailable(table, b, rules) })).filter((o) => o.amount > 0);
@@ -79,15 +121,40 @@ export function TableScreen() {
   return (
     <Page title="Craps table">
       <Section title="The plan">
-        <label className="plan-select">
-          <span>Strategy to follow</span>
-          <select aria-label="Strategy to follow" value={strategy.id} onChange={(e) => newSession(e.target.value)}>
-            {STRATEGIES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </label>
-        <p className="muted small">
-          {strategy.summary} Your table: {money(settings.minimumCents)} minimum, taking {oddsTakenLabel(settings).toLowerCase()} odds (set on the strategy screen). Changing the strategy starts a new session.
-        </p>
+        <Chips label="Plan type" options={['strategy', 'system'] as const} value={choice.mode} onChange={(m) => newSession(strategyId, { ...choice, mode: m })} format={(m) => (m === 'strategy' ? 'A strategy' : 'A betting system')} />
+        {isSystem ? (
+          <>
+            <label className="plan-select">
+              <span>System to follow</span>
+              <select aria-label="System to follow" value={choice.systemId} onChange={(e) => newSession(strategyId, { ...choice, systemId: e.target.value as ProgressionId })}>
+                {PROGRESSIONS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            </label>
+            <p className="muted small">
+              {prog.summary} Here: {money(sys.base)} base on {BET_WORDS[sys.kind]}, {money(sys.maxBet)} table maximum
+              {sys.id === 'target' ? `, ${money(sys.targetUnits * sys.base)} target per run` : ''}. Change the bet and the sizes on the{' '}
+              <a href="#/craps-systems">betting systems</a> screen. Choosing a system starts a new session.
+            </p>
+            {wanted !== sys.kind && (
+              <p className="notice">
+                The betting systems screen is set to a place bet. A place bet stays up after it wins, so the practice table follows the system on the
+                pass line instead.
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <label className="plan-select">
+              <span>Strategy to follow</span>
+              <select aria-label="Strategy to follow" value={strategy.id} onChange={(e) => newSession(e.target.value)}>
+                {STRATEGIES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </label>
+            <p className="muted small">
+              {strategy.summary} Your table: {money(settings.minimumCents)} minimum, taking {oddsTakenLabel(settings).toLowerCase()} odds (set on the strategy screen). Changing the strategy starts a new session.
+            </p>
+          </>
+        )}
       </Section>
 
       <Section title="Table" felt>
@@ -115,6 +182,16 @@ export function TableScreen() {
               </span>
             </div>
           </div>
+        )}
+
+        {isSystem && placed && (
+          <p className="small center layout-hint" role="status" aria-label="The system's bet">
+            {placed.amount > 0 ? `The system's bet for this turn: ${money(placed.amount)} on ${BET_WORDS[sys.kind]}, placed for you.`
+              : placed.waiting === 'up' ? `The system's bet is on ${BET_WORDS[sys.kind]} and stays there until it wins or loses.`
+                : placed.waiting === 'point' ? `The system's next bet goes on ${BET_WORDS[sys.kind]} at the next come-out roll.`
+                  : 'The system has no bet it can make.'}
+            {placed.abandoned && ' The system called for a bet over the maximum or the money left, so that run is abandoned and it restarts at the base bet.'}
+          </p>
         )}
 
         <TableLayout table={table} rules={rules} rack={rack} selected={selected} onTap={tap} />

@@ -497,6 +497,53 @@ const shots = process.argv[2];
     assert.match(await cMain(), /Odds are the craps player's alternative\./);
     step('craps: betting systems compared per decision, with the losing run and the odds reference');
 
+    // The craps practice table following a betting system. The dice are random, so the checks hold for any roll.
+    await page.evaluate(() => {
+      localStorage.setItem('crb.v1.craps.systems', JSON.stringify({ betId: 'pass', maxBetCents: 50000, targetUnits: 5, lossLimit: 0, winGoal: 0 }));
+      localStorage.removeItem('crb.v1.craps.tablePlan');
+    });
+    await page.goto(URL + '#/');
+    await page.locator('a.tile[href="#/craps-table"]').click();
+    await page.waitForSelector('.puck');
+    await page.getByRole('group', { name: 'Plan type' }).getByRole('button', { name: 'A betting system' }).click();
+    await page.getByLabel('System to follow').selectOption('martingale');
+    const sysBet = page.getByRole('status', { name: "The system's bet" });
+    const onFelt = () => page.locator('.scores div', { hasText: 'On the table' }).locator('strong').innerText();
+    assert.match(await cMain(), /Here: \$10\.00 base on the pass line, \$500\.00 table maximum/);
+    assert.match(await sysBet.innerText(), /The system's bet for this turn: \$10\.00 on the pass line, placed for you\./);
+    assert.equal(await onFelt(), '$10');
+    // Rolling the system's bet as placed is always on plan, and the next bet is one the Martingale can call for.
+    const allowed = new Set([10, 20, 40, 80, 160, 320]);
+    let sawWait = false, sawRaise = false;
+    for (let i = 0; i < 40; i++) {
+      await page.getByRole('button', { name: 'Roll the dice' }).click();
+      assert.match(await page.locator('.roll-result .verdict').innerText(), /On plan/);
+      const text = await sysBet.innerText();
+      const m = /this turn: \$(\d+)\.00 on the pass line/.exec(text);
+      if (m) { assert.ok(allowed.has(Number(m[1])), text); if (Number(m[1]) > 10) sawRaise = true; }
+      else { assert.match(text, /stays there until it wins or loses|no bet it can make/); sawWait = true; }
+      if (/no bet it can make/.test(text)) break;
+    }
+    assert.ok(sawWait, 'the system should wait while a point is on');
+    assert.ok(sawRaise, 'a loss should raise the next bet');
+    await shot('craps-table-system');
+    // Any other bet is off plan. Start clean so the field can be afforded.
+    await page.getByRole('button', { name: 'New session' }).click();
+    assert.match(await sysBet.innerText(), /this turn: \$10\.00 on the pass line/);
+    await page.getByRole('button', { name: 'Field $10', exact: true }).click();
+    await page.getByRole('button', { name: 'Roll the dice' }).click();
+    assert.match(await page.locator('.roll-result .verdict').innerText(), /Off plan[\s\S]*Extra: Field, \$10/);
+    // The choice survives a reload; a place bet on the systems screen falls back to the pass line.
+    await page.evaluate(() => localStorage.setItem('crb.v1.craps.systems', JSON.stringify({ betId: 'place6', maxBetCents: 50000, targetUnits: 5, lossLimit: 0, winGoal: 0 })));
+    await page.reload();
+    await page.waitForSelector('.puck');
+    assert.equal(await page.getByLabel('System to follow').inputValue(), 'martingale');
+    assert.match(await cMain(), /set to a place bet\. A place bet stays up after it wins, so the practice table follows the system on the\s+pass line instead/);
+    await page.getByRole('group', { name: 'Plan type' }).getByRole('button', { name: 'A strategy' }).click();
+    assert.equal(await sysBet.count(), 0);
+    assert.equal(await onFelt(), '$0');
+    step('craps: practice table follows a betting system, waits on a point, flags other bets');
+
     // Roulette: build the two-dozen pattern and read off the outcome table.
     await page.goto(URL);
     await page.locator('.tile', { hasText: 'Bet builder' }).click();
