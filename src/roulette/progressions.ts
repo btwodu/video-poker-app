@@ -10,13 +10,15 @@ import { seeded } from '../craps/simulate';
 import { toNumber } from '../craps/frac';
 import { spotMath, type Cents, type Spot, type Wheel } from './bets';
 
-export type ProgressionId = 'flat' | 'martingale' | 'dalembert' | 'fibonacci' | 'paroli';
+export type ProgressionId = 'flat' | 'martingale' | 'grand' | 'target' | 'dalembert' | 'fibonacci' | 'paroli';
 export interface Progression { id: ProgressionId; name: string; raises: 'never' | 'after a loss' | 'after a win'; summary: string }
 
 const PAROLI_WINS = config.progressions.paroliWins;
 export const PROGRESSIONS: Progression[] = [
   { id: 'flat', name: 'Flat bet', raises: 'never', summary: 'The same bet every spin.' },
   { id: 'martingale', name: 'Martingale', raises: 'after a loss', summary: 'After a loss, bet enough that one win recovers every loss in the run plus one base bet; on an even-money bet that is doubling. After a win, back to the base bet.' },
+  { id: 'grand', name: 'Grand Martingale', raises: 'after a loss', summary: 'Like the Martingale, but each loss adds one more base bet to what a win must bring in; on an even-money bet that is doubling plus one base bet (1, 3, 7, 15…). After a win, back to the base bet.' },
+  { id: 'target', name: 'Target per run', raises: 'after a loss', summary: 'Start at the base bet. After a loss, bet enough that one win recovers the run and leaves you the target ahead. After a win, back to the base bet.' },
   { id: 'fibonacci', name: 'Fibonacci', raises: 'after a loss', summary: 'Bets follow 1, 1, 2, 3, 5, 8, 13… base bets. One step up after a loss, two steps back after a win.' },
   { id: 'dalembert', name: "D'Alembert", raises: 'after a loss', summary: 'One base bet more after a loss, one less after a win, never below the base bet.' },
   { id: 'paroli', name: 'Paroli', raises: 'after a win', summary: `After a win, leave the winnings on the bet. After ${PAROLI_WINS} wins in a row, or any loss, back to the base bet.` },
@@ -34,11 +36,16 @@ export const firstStage = (): Stage => ({ level: 0, lost: 0, stake: 1 });
 const FIB: number[] = [1, 1];
 const fib = (i: number): number => { while (FIB.length <= i) FIB.push(FIB[FIB.length - 1] + FIB[FIB.length - 2]); return FIB[i]; };
 
-/** The bet the progression calls for now, in base bets. `pays` is the bet's payout "to 1". */
-export function unitsAt(id: ProgressionId, st: Stage, pays: number): number {
+/**
+ * The bet the progression calls for now, in base bets. `pays` is the bet's payout "to 1";
+ * `target` is what a "target per run" win should leave you ahead, in base bets.
+ */
+export function unitsAt(id: ProgressionId, st: Stage, pays: number, target = config.progressions.defaultTarget): number {
   switch (id) {
     case 'flat': return 1;
     case 'martingale': return Math.ceil((st.lost + 1) / pays);
+    case 'grand': return Math.ceil((st.lost + st.level + 1) / pays);
+    case 'target': return st.level === 0 ? 1 : Math.ceil((st.lost + target) / pays);
     case 'fibonacci': return fib(st.level);
     case 'dalembert': return 1 + st.level;
     case 'paroli': return st.stake;
@@ -49,7 +56,7 @@ export function unitsAt(id: ProgressionId, st: Stage, pays: number): number {
 export function nextStage(id: ProgressionId, st: Stage, won: boolean, units: number, pays: number): Stage {
   switch (id) {
     case 'flat': return st;
-    case 'martingale': return won ? firstStage() : { ...st, level: st.level + 1, lost: st.lost + units };
+    case 'martingale': case 'grand': case 'target': return won ? firstStage() : { ...st, level: st.level + 1, lost: st.lost + units };
     case 'fibonacci': return { ...st, level: won ? Math.max(0, st.level - 2) : st.level + 1 };
     case 'dalembert': return { ...st, level: won ? Math.max(0, st.level - 1) : st.level + 1 };
     case 'paroli': return won && st.level + 1 < PAROLI_WINS ? { ...st, level: st.level + 1, stake: units * (1 + pays) } : firstStage();
@@ -72,12 +79,12 @@ export interface Rung {
  * What a run of straight losses does: the bet the progression calls for after each
  * loss, the money down, and the exact chance of a losing run that long.
  */
-export function losingRun(id: ProgressionId, spot: Spot, w: Wheel, base: Cents, maxBet: Cents, steps = config.progressions.ladderSteps): Rung[] {
+export function losingRun(id: ProgressionId, spot: Spot, w: Wheel, base: Cents, maxBet: Cents, steps = config.progressions.ladderSteps, target?: number): Rung[] {
   const lose = 1 - toNumber(spotMath(spot, w).win);
   const rungs: Rung[] = [];
   let st = firstStage(), down = 0;
   for (let i = 0; i < steps; i++) {
-    const units = unitsAt(id, st, spot.pays), bet = units * base;
+    const units = unitsAt(id, st, spot.pays, target), bet = units * base;
     down += bet;
     rungs.push({ losses: i, bet, lostIfLoses: down, chance: lose ** (i + 1), overMax: bet > maxBet });
     if (bet > maxBet) break;
@@ -95,6 +102,8 @@ export interface SessionPlan {
   /** 0 means not set. */
   lossLimit: Cents;
   winGoal: Cents;
+  /** What a "target per run" win should leave you ahead, in base bets. */
+  targetUnits?: number;
 }
 
 export interface SessionResult { net: Cents; spins: number; wagered: Cents; biggest: Cents; broke: boolean; ranOut: boolean }
@@ -109,7 +118,7 @@ export function playProgression(id: ProgressionId, spot: Spot, w: Wheel, plan: S
   while (spins < plan.spins) {
     const net = money - plan.bankroll;
     if ((plan.lossLimit > 0 && net <= -plan.lossLimit) || (plan.winGoal > 0 && net >= plan.winGoal)) break;
-    let units = unitsAt(id, st, spot.pays);
+    let units = unitsAt(id, st, spot.pays, plan.targetUnits);
     if (units * plan.base > plan.maxBet || units * plan.base > money) {
       if (units > 1) broke = true;
       st = firstStage(); units = 1;

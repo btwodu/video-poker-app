@@ -12,17 +12,17 @@ const RED = spot('red'), DOZEN = spot('dozen:1');
 const PLAN: SessionPlan = { base: 500, maxBet: 50000, bankroll: 50000, spins: 100, lossLimit: 0, winGoal: 0 };
 
 /** The bets a progression makes over a given run of wins (true) and losses (false), in base bets. */
-function bets(id: ProgressionId, results: boolean[], pays = 1): number[] {
+function bets(id: ProgressionId, results: boolean[], pays = 1, target?: number): number[] {
   const out: number[] = [];
   let st = firstStage();
-  for (const won of results) { const u = unitsAt(id, st, pays); out.push(u); st = nextStage(id, st, won, u, pays); }
+  for (const won of results) { const u = unitsAt(id, st, pays, target); out.push(u); st = nextStage(id, st, won, u, pays); }
   return out;
 }
 const L = false, Wn = true;
 
 describe('the progressions', () => {
-  it('are the five standard ones', () => {
-    expect(PROGRESSIONS.map((p) => p.id)).toEqual(['flat', 'martingale', 'fibonacci', 'dalembert', 'paroli']);
+  it('are flat betting and six standard ways of raising', () => {
+    expect(PROGRESSIONS.map((p) => p.id)).toEqual(['flat', 'martingale', 'grand', 'target', 'fibonacci', 'dalembert', 'paroli']);
     expect(() => findProgression('labouchere')).toThrow();
   });
   it('flat never changes', () => {
@@ -37,6 +37,26 @@ describe('the progressions', () => {
     // A win at any point nets at least one base bet over the whole run.
     let lost = 0;
     for (const u of run) { expect(2 * u - lost).toBeGreaterThanOrEqual(1); lost += u; }
+  });
+  it('grand martingale doubles and adds a base bet, so a later win is worth more', () => {
+    const run = bets('grand', [L, L, L, L, Wn, L]);
+    expect(run).toEqual([1, 3, 7, 15, 31, 1]);
+    // A win on the nth bet of a run nets n base bets.
+    let lost = 0;
+    run.slice(0, 5).forEach((u, i) => { expect(u - lost).toBe(i + 1); lost += u; });
+    expect(bets('grand', [L, L, L, L], 2)).toEqual([1, 2, 3, 5]);
+  });
+  it('target per run starts at the base bet, then bets to finish the run the target ahead', () => {
+    const run = bets('target', [L, L, L, Wn, L], 1, 5);
+    expect(run).toEqual([1, 6, 12, 24, 1]);
+    let lost = 0;
+    run.slice(1, 4).forEach((u, i) => { lost += run[i]; expect(u - lost).toBe(5); });
+    // On a 2 to 1 bet the raise is smaller, and a win still clears the target.
+    const dozen = bets('target', [L, L, L, L], 2, 5);
+    expect(dozen).toEqual([1, 3, 5, 7]);
+    expect(2 * 7 - (1 + 3 + 5)).toBeGreaterThanOrEqual(5);
+    // A target of one base bet is the plain Martingale.
+    expect(bets('target', [L, L, L, L], 1, 1)).toEqual(bets('martingale', [L, L, L, L]));
   });
   it('fibonacci steps up one on a loss and back two on a win', () => {
     expect(bets('fibonacci', [L, L, L, L, L, Wn, Wn, Wn, L])).toEqual([1, 1, 2, 3, 5, 8, 3, 1, 1]);
@@ -130,6 +150,14 @@ describe('comparing progressions over many sessions', () => {
     expect(by('paroli').typicalBiggest).toBeLessThanOrEqual(2000);
     expect(by('paroli').biggest).toBe(2000);
     expect(by('paroli').p10).toBeGreaterThan(by('martingale').p10);
+  });
+  it('makes the steeper systems reach the maximum sooner and bet more', () => {
+    expect(losingRun('grand', RED, W, 500, 50000).length).toBeLessThan(losingRun('martingale', RED, W, 500, 50000).length);
+    expect(losingRun('target', RED, W, 500, 50000, 12, 10).length).toBeLessThan(losingRun('target', RED, W, 500, 50000, 12, 2).length);
+    expect(by('grand').wagered).toBeGreaterThan(by('martingale').wagered);
+    const two = summarise('target', RED, W, { ...PLAN, targetUnits: 2 })!, ten = summarise('target', RED, W, { ...PLAN, targetUnits: 10 })!;
+    expect(ten.wagered).toBeGreaterThan(two.wagered);
+    expect(ten.brokeChance).toBeGreaterThan(two.brokeChance);
   });
   it('orders the results sensibly', () => {
     for (const s of all) {

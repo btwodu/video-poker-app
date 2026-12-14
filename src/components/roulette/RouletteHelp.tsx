@@ -85,11 +85,13 @@ export function RouletteHelp() {
       <Section title="Betting systems">
         <p>
           A betting system, or progression, is a rule for changing the size of a bet after a win or a loss. The comparison screen plays five of
-          them on one bet over many simulated sessions.
+          them, and flat betting, on one bet over many simulated sessions.
         </p>
         <ul className="plain">
           <li>No progression changes the house edge. The average cost of a session is the edge times the money bet, and raising bets raises the money bet.</li>
-          <li><strong>Raising after a loss</strong> (Martingale, Fibonacci, D'Alembert) makes winning sessions more common and losing sessions much larger. The bankroll or the maximum bet ends every such run eventually.</li>
+          <li><strong>Raising after a loss</strong> (Martingale, Grand Martingale, Target per run, Fibonacci, D'Alembert) makes winning sessions more common and losing sessions much larger. The bankroll or the maximum bet ends every such run eventually.</li>
+          <li><strong>Grand Martingale</strong> and <strong>Target per run</strong> make each winning run worth more than one base bet. They do it with larger bets, so they reach the maximum bet or the end of the bankroll in fewer losses.</li>
+          <li>A session with a win goal is reached most often by betting more and sooner, because less money passes through the house edge. A single bet of the whole bankroll on an even-money box is the limit of that idea.</li>
           <li><strong>Raising after a win</strong> (Paroli) keeps losses near flat betting and makes large wins rare but possible.</li>
           <li>When a progression calls for a bet over the maximum or over the money left, the comparison abandons that run and restarts at the base bet.</li>
           <li>The losing-run tables are exact. The session figures are estimates from simulated sessions.</li>

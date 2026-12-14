@@ -594,7 +594,7 @@ const shots = process.argv[2];
     const pct = (text) => Number(text.replace(/[^0-9]/g, ''));
     const cash = (text) => Number(text.replace('−', '-').replace(/[^0-9.-]/g, ''));
     assert.match(await tableText(), /Double zero wheel[\s\S]*This bet wins 47\.4% of spins; house edge 5\.26%/);
-    assert.equal(await page.locator('[data-system]').count(), 5);
+    assert.equal(await page.locator('[data-system]').count(), 7);
     // Flat: $5 a spin for 100 spins is $500 bet, costing $26.
     assert.match(await system('flat'), /\$26\s*AVERAGE COST[\s\S]*Money bet: \$500 on average/i);
     assert.ok(pct(await figure('martingale', 'Finish ahead')) > pct(await figure('flat', 'Finish ahead')));
@@ -607,6 +607,15 @@ const shots = process.argv[2];
     const ladder = await page.locator('[data-system=martingale] table').innerText();
     assert.match(ladder, /5\s+\$160\s+\$315\s+2\.1%/);
     assert.match(ladder, /\$640 · over the maximum/);
+    // Grand Martingale: 1, 3, 7, 15 base bets. Target per run at $25: $5, then $30, $60, $120.
+    await page.locator('[data-system=grand] summary').click();
+    assert.match(await page.locator('[data-system=grand] table').innerText(), /0\s+\$5\s[\s\S]*1\s+\$15\s[\s\S]*2\s+\$35\s[\s\S]*3\s+\$75\s/);
+    assert.match(await system('target'), /Target: \$25\./);
+    await page.locator('[data-system=target] summary').click();
+    assert.match(await page.locator('[data-system=target] table').innerText(), /0\s+\$5\s[\s\S]*1\s+\$30\s[\s\S]*2\s+\$60\s[\s\S]*3\s+\$120\s/);
+    await page.getByRole('group', { name: 'Target per run' }).getByRole('button', { name: '$10', exact: true }).click();
+    assert.match(await system('target'), /Target: \$10\./);
+    assert.match(await page.locator('[data-system=target] table').innerText(), /1\s+\$15\s[\s\S]*2\s+\$30\s/);
     await shot('roulette-systems');
     // A dozen pays 2 to 1, so the Martingale raises by less than doubling.
     await page.getByLabel('Bet', { exact: true }).selectOption('dozen:1');
