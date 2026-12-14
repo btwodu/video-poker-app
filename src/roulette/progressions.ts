@@ -1,0 +1,179 @@
+/**
+ * Betting progressions on one roulette bet: rules for changing the size of the
+ * bet after a win or a loss. None of them changes the house edge. What changes
+ * is the shape of a session: how often it ends ahead, and how bad the bad ones
+ * are. The edge is exact; the session figures are estimates from seeded
+ * simulated sessions, so the same inputs always give the same figures.
+ */
+import config from '../data/roulette.json';
+import { seeded } from '../craps/simulate';
+import { toNumber } from '../craps/frac';
+import { spotMath, type Cents, type Spot, type Wheel } from './bets';
+
+export type ProgressionId = 'flat' | 'martingale' | 'dalembert' | 'fibonacci' | 'paroli';
+export interface Progression { id: ProgressionId; name: string; raises: 'never' | 'after a loss' | 'after a win'; summary: string }
+
+const PAROLI_WINS = config.progressions.paroliWins;
+export const PROGRESSIONS: Progression[] = [
+  { id: 'flat', name: 'Flat bet', raises: 'never', summary: 'The same bet every spin.' },
+  { id: 'martingale', name: 'Martingale', raises: 'after a loss', summary: 'After a loss, bet enough that one win recovers every loss in the run plus one base bet; on an even-money bet that is doubling. After a win, back to the base bet.' },
+  { id: 'fibonacci', name: 'Fibonacci', raises: 'after a loss', summary: 'Bets follow 1, 1, 2, 3, 5, 8, 13… base bets. One step up after a loss, two steps back after a win.' },
+  { id: 'dalembert', name: "D'Alembert", raises: 'after a loss', summary: 'One base bet more after a loss, one less after a win, never below the base bet.' },
+  { id: 'paroli', name: 'Paroli', raises: 'after a win', summary: `After a win, leave the winnings on the bet. After ${PAROLI_WINS} wins in a row, or any loss, back to the base bet.` },
+];
+export const findProgression = (id: string): Progression => {
+  const p = PROGRESSIONS.find((x) => x.id === id);
+  if (!p) throw new Error(`Unknown progression: ${id}`);
+  return p;
+};
+
+/** Where a progression stands, counted in base bets. */
+export interface Stage { level: number; lost: number; stake: number }
+export const firstStage = (): Stage => ({ level: 0, lost: 0, stake: 1 });
+
+const FIB: number[] = [1, 1];
+const fib = (i: number): number => { while (FIB.length <= i) FIB.push(FIB[FIB.length - 1] + FIB[FIB.length - 2]); return FIB[i]; };
+
+/** The bet the progression calls for now, in base bets. `pays` is the bet's payout "to 1". */
+export function unitsAt(id: ProgressionId, st: Stage, pays: number): number {
+  switch (id) {
+    case 'flat': return 1;
+    case 'martingale': return Math.ceil((st.lost + 1) / pays);
+    case 'fibonacci': return fib(st.level);
+    case 'dalembert': return 1 + st.level;
+    case 'paroli': return st.stake;
+  }
+}
+
+/** The stage after a spin on which `units` base bets were staked. */
+export function nextStage(id: ProgressionId, st: Stage, won: boolean, units: number, pays: number): Stage {
+  switch (id) {
+    case 'flat': return st;
+    case 'martingale': return won ? firstStage() : { ...st, level: st.level + 1, lost: st.lost + units };
+    case 'fibonacci': return { ...st, level: won ? Math.max(0, st.level - 2) : st.level + 1 };
+    case 'dalembert': return { ...st, level: won ? Math.max(0, st.level - 1) : st.level + 1 };
+    case 'paroli': return won && st.level + 1 < PAROLI_WINS ? { ...st, level: st.level + 1, stake: units * (1 + pays) } : firstStage();
+  }
+}
+
+export interface Rung {
+  /** Losses in a row before this bet. */
+  losses: number;
+  bet: Cents;
+  /** Money down if this bet loses too. */
+  lostIfLoses: Cents;
+  /** Exact chance of losing this bet and every one before it, starting from a fresh base bet. */
+  chance: number;
+  /** The bet is larger than the table or machine allows. */
+  overMax: boolean;
+}
+
+/**
+ * What a run of straight losses does: the bet the progression calls for after each
+ * loss, the money down, and the exact chance of a losing run that long.
+ */
+export function losingRun(id: ProgressionId, spot: Spot, w: Wheel, base: Cents, maxBet: Cents, steps = config.progressions.ladderSteps): Rung[] {
+  const lose = 1 - toNumber(spotMath(spot, w).win);
+  const rungs: Rung[] = [];
+  let st = firstStage(), down = 0;
+  for (let i = 0; i < steps; i++) {
+    const units = unitsAt(id, st, spot.pays), bet = units * base;
+    down += bet;
+    rungs.push({ losses: i, bet, lostIfLoses: down, chance: lose ** (i + 1), overMax: bet > maxBet });
+    if (bet > maxBet) break;
+    st = nextStage(id, st, false, units, spot.pays);
+  }
+  return rungs;
+}
+
+export interface SessionPlan {
+  base: Cents;
+  /** Largest single bet the table or machine takes. */
+  maxBet: Cents;
+  bankroll: Cents;
+  spins: number;
+  /** 0 means not set. */
+  lossLimit: Cents;
+  winGoal: Cents;
+}
+
+export interface SessionResult { net: Cents; spins: number; wagered: Cents; biggest: Cents; broke: boolean; ranOut: boolean }
+
+/**
+ * Play one session. When the progression calls for a bet above the maximum or above
+ * the money left, the run is abandoned and betting restarts at the base bet (`broke`).
+ * The session ends at a limit, at the planned spins, or when even the base bet cannot be covered (`ranOut`).
+ */
+export function playProgression(id: ProgressionId, spot: Spot, w: Wheel, plan: SessionPlan, random: () => number): SessionResult {
+  let money = plan.bankroll, st = firstStage(), spins = 0, wagered = 0, biggest = 0, broke = false, ranOut = false;
+  while (spins < plan.spins) {
+    const net = money - plan.bankroll;
+    if ((plan.lossLimit > 0 && net <= -plan.lossLimit) || (plan.winGoal > 0 && net >= plan.winGoal)) break;
+    let units = unitsAt(id, st, spot.pays);
+    if (units * plan.base > plan.maxBet || units * plan.base > money) {
+      if (units > 1) broke = true;
+      st = firstStage(); units = 1;
+      if (plan.base > money || plan.base > plan.maxBet) { ranOut = true; break; }
+    }
+    const bet = units * plan.base;
+    const won = spot.pockets.includes(w.pockets[Math.floor(random() * w.pockets.length)]);
+    money += won ? bet * spot.pays : -bet;
+    wagered += bet; spins++;
+    if (bet > biggest) biggest = bet;
+    st = nextStage(id, st, won, units, spot.pays);
+  }
+  return { net: money - plan.bankroll, spins, wagered, biggest, broke, ranOut };
+}
+
+export interface ProgressionSummary {
+  id: ProgressionId;
+  sessions: number;
+  /** Share of sessions that ended ahead. */
+  aheadChance: number;
+  /** Share that reached the win goal, when one is set. */
+  goalChance: number;
+  /** Share in which a run was abandoned because the next bet was over the maximum or the money left. */
+  brokeChance: number;
+  /** Share that could not cover even the base bet before the end. */
+  ranOutChance: number;
+  /** Results that 10%, 50% and 90% of sessions fell below. */
+  p10: Cents; median: Cents; p90: Cents;
+  /** The worst and best simulated sessions. */
+  worst: Cents; best: Cents;
+  /** Average money bet in a session, and the house edge on it: the session's average cost. */
+  wagered: number; cost: number;
+  /** Average result of the simulated sessions; close to minus the cost, differing only by chance. */
+  mean: number;
+  spins: number;
+  /** The largest single bet in a typical session, and in the session with the largest. */
+  typicalBiggest: Cents; biggest: Cents;
+}
+
+export function summarise(id: ProgressionId, spot: Spot, w: Wheel, plan: SessionPlan, sessions = config.progressions.sessions, seed = 20261213): ProgressionSummary | null {
+  if (plan.base <= 0 || plan.spins <= 0 || plan.bankroll < plan.base || plan.maxBet < plan.base) return null;
+  const random = seeded(seed);
+  const nets: number[] = [], bigs: number[] = [];
+  let ahead = 0, goal = 0, broke = 0, ranOut = 0, wagered = 0, spins = 0, total = 0;
+  for (let i = 0; i < sessions; i++) {
+    const r = playProgression(id, spot, w, plan, random);
+    nets.push(r.net); bigs.push(r.biggest);
+    total += r.net; wagered += r.wagered; spins += r.spins;
+    if (r.net > 0) ahead++;
+    if (plan.winGoal > 0 && r.net >= plan.winGoal) goal++;
+    if (r.broke) broke++;
+    if (r.ranOut) ranOut++;
+  }
+  nets.sort((a, b) => a - b); bigs.sort((a, b) => a - b);
+  const at = (list: number[], p: number) => list[Math.min(list.length - 1, Math.floor(p * list.length))];
+  const edge = toNumber(spotMath(spot, w).edge);
+  return {
+    id, sessions, aheadChance: ahead / sessions, goalChance: goal / sessions, brokeChance: broke / sessions, ranOutChance: ranOut / sessions,
+    p10: at(nets, 0.1), median: at(nets, 0.5), p90: at(nets, 0.9), worst: nets[0], best: nets[nets.length - 1],
+    wagered: wagered / sessions, cost: (edge * wagered) / sessions, mean: total / sessions, spins: spins / sessions,
+    typicalBiggest: at(bigs, 0.5), biggest: bigs[bigs.length - 1],
+  };
+}
+
+/** Every progression on the same bet and plan, each from the same seed. */
+export const compareProgressions = (spot: Spot, w: Wheel, plan: SessionPlan, sessions?: number, seed?: number): ProgressionSummary[] =>
+  PROGRESSIONS.map((p) => summarise(p.id, spot, w, plan, sessions, seed)).filter((s): s is ProgressionSummary => s !== null);

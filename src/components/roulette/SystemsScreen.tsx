@@ -1,0 +1,131 @@
+import { useMemo, useState } from 'react';
+import { percent } from '../../craps/frac';
+import { findSpot, spotMath, type Spot } from '../../roulette/bets';
+import { compareProgressions, findProgression, losingRun, type SessionPlan } from '../../roulette/progressions';
+import { loadBuilder, loadSystems, playWheel, ROULETTE, saveSystems, type SystemsState } from '../../roulette/storage';
+import { Chips, Page, Section } from '../common';
+import { MoneyInput } from '../planner/MoneyInput';
+import { RouletteFooter } from './RouletteHelp';
+
+const approx = (p: number) => (p > 0 && p < 0.005 ? '< 1%' : `≈ ${Math.round(p * 100)}%`);
+const whole = (cents: number) => `${cents < 0 ? '−' : cents > 0 ? '+' : ''}$${Math.round(Math.abs(cents) / 100).toLocaleString('en-US')}`;
+const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
+const tiny = (p: number) => (p < 0.001 ? '< 0.1%' : `${(p * 100).toFixed(1)}%`);
+
+/** Betting progressions on one bet, side by side: what each does to a session, and what it costs. */
+export function SystemsScreen() {
+  const [st, setSt] = useState<SystemsState>(loadSystems);
+  const update = (change: Partial<SystemsState>) => { const next = { ...st, ...change }; setSt(next); saveSystems(next); };
+  const { builder, progressions: cfg } = ROULETTE;
+  const w = useMemo(() => { const b = loadBuilder(); return playWheel(b.wheelId, b.highPays); }, []);
+  const spot = (findSpot(w, st.betId) ?? findSpot(w, cfg.defaultBet)) as Spot;
+  const math = spotMath(spot, w);
+  const plan: SessionPlan = useMemo(
+    () => ({ base: st.baseCents, maxBet: st.maxBetCents, bankroll: st.bankrollCents, spins: st.spins, lossLimit: st.lossLimit, winGoal: st.winGoal }),
+    [st.baseCents, st.maxBetCents, st.bankrollCents, st.spins, st.lossLimit, st.winGoal],
+  );
+  const results = useMemo(() => compareProgressions(spot, w, plan), [spot, w, plan]);
+  const flat = results.find((r) => r.id === 'flat');
+
+  return (
+    <Page title="Betting systems" back="#/">
+      <Section title="What this compares">
+        <p>
+          Five standard ways of sizing one bet from spin to spin. None of them changes the house edge. Raising bets puts more money through the
+          wheel, so it costs more; what you get for it is a different mix of small wins and large losses.
+        </p>
+      </Section>
+
+      <Section title="The bet and the session">
+        <label className="plan-select">
+          <span>Bet</span>
+          <select aria-label="Bet" value={spot.id} onChange={(e) => update({ betId: e.target.value })}>
+            {cfg.betChoices.map((id) => findSpot(w, id)).filter((s): s is Spot => !!s).map((s) => <option key={s.id} value={s.id}>{s.label} · pays {s.pays} to 1</option>)}
+          </select>
+        </label>
+        <p className="muted small">
+          {w.label} wheel (set in the <a href="#/roulette">bet builder</a>). This bet wins {percent(math.win, 1)} of spins; house edge {percent(math.edge)}.
+        </p>
+        <p className="field-label">Base bet</p>
+        <Chips label="Base bet" options={builder.chipsCents} value={st.baseCents} onChange={(v) => update({ baseCents: v })} format={(v) => `$${v / 100}`} />
+        <p className="field-label">Largest bet the machine takes</p>
+        <MoneyInput label="Maximum bet" initial={st.maxBetCents} onChange={(c) => update({ maxBetCents: c ?? 0 })} />
+        <p className="field-label">Bankroll for the session</p>
+        <MoneyInput label="Systems bankroll" initial={st.bankrollCents} onChange={(c) => update({ bankrollCents: c ?? 0 })} />
+        <p className="field-label">Spins</p>
+        <Chips label="Spins" options={cfg.spinChoices} value={st.spins} onChange={(v) => update({ spins: v })} />
+        <p className="field-label">Stop when this far behind (optional)</p>
+        <MoneyInput label="Systems loss limit" initial={st.lossLimit || undefined} onChange={(c) => update({ lossLimit: c ?? 0 })} />
+        <p className="field-label">Stop when this far ahead (optional)</p>
+        <MoneyInput label="Systems win goal" initial={st.winGoal || undefined} onChange={(c) => update({ winGoal: c ?? 0 })} />
+        <p className="muted small">The maximum bet is on the machine's help screen or the table's sign. It decides how far a losing run can be chased.</p>
+      </Section>
+
+      {results.length === 0 ? (
+        <Section title="Results"><p className="notice">The bankroll and the maximum bet must each cover at least one base bet.</p></Section>
+      ) : results.map((r) => {
+        const p = findProgression(r.id);
+        const run = losingRun(r.id, spot, w, st.baseCents, st.maxBetCents);
+        const times = flat && flat.cost > 0 ? r.cost / flat.cost : 1;
+        return (
+          <Section key={r.id} title={p.name}>
+            <div data-system={r.id}>
+              <p className="small">{p.summary}</p>
+              <div className="craps-figures four">
+                <div><strong>{approx(r.aheadChance)}</strong><span>Finish ahead</span></div>
+                <div><strong>{whole(r.median)}</strong><span>Middle result</span></div>
+                <div className={r.p10 <= -st.bankrollCents * cfg.heavyLossShare ? 'figure-warn' : ''}><strong>{whole(r.p10)}</strong><span>1 in 10 worse than</span></div>
+                <div><strong>{dollars(r.cost)}</strong><span>Average cost</span></div>
+              </div>
+              <ul className="plain small">
+                <li>1 session in 10 ends better than {whole(r.p90)}; the worst simulated was {whole(r.worst)}</li>
+                <li>
+                  Money bet: {dollars(r.wagered)} on average
+                  {r.id !== 'flat' && times >= 1.05 ? `, so it costs ${times.toFixed(1)} times what flat betting does` : ''}
+                </li>
+                {r.id !== 'flat' && <li>Largest bet in a typical session: {dollars(r.typicalBiggest)}; the largest simulated: {dollars(r.biggest)}</li>}
+                {r.brokeChance > 0 && <li>A run had to be abandoned (next bet over the maximum or the money left): {approx(r.brokeChance)} of sessions</li>}
+                {r.ranOutChance > 0 && <li>Could not cover even the base bet before the end: {approx(r.ranOutChance)} of sessions</li>}
+                {st.winGoal > 0 && <li>Reached the win goal: {approx(r.goalChance)} of sessions</li>}
+              </ul>
+              {p.raises === 'after a loss' && (
+                <details className="run-details">
+                  <summary>What a losing run does</summary>
+                  <table className="paytable outcome-table">
+                    <thead><tr><th>Losses in a row</th><th>Next bet</th><th>Down if it loses</th><th>Chance</th></tr></thead>
+                    <tbody>
+                      {run.map((x) => (
+                        <tr key={x.losses} className={x.overMax ? 'over-max' : ''}>
+                          <td className="num">{x.losses}</td>
+                          <td className="num">{dollars(x.bet)}{x.overMax ? ' · over the maximum' : ''}</td>
+                          <td className="num">{x.overMax ? '–' : dollars(x.lostIfLoses)}</td>
+                          <td className="num">{x.overMax ? '–' : tiny(x.chance)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="muted small">
+                    Chance is exact: the chance of losing that bet and every one before it, counted from any fresh base bet. Over a session there
+                    are many fresh starts, so a long run is much more likely to turn up than one row suggests.
+                  </p>
+                </details>
+              )}
+            </div>
+          </Section>
+        );
+      })}
+
+      {results.length > 0 && (
+        <Section title="Reading these">
+          <ul className="plain small">
+            <li><strong>Average cost</strong> is the house edge ({percent(math.edge)}) on the average money bet. It is the only figure a progression cannot improve.</li>
+            <li><strong>Finish ahead</strong> rising while <strong>1 in 10 worse than</strong> falls is the whole trade: more winning sessions, paid for by worse losing ones.</li>
+            <li>Everything except the house edge and the losing-run chances comes from {cfg.sessions.toLocaleString('en-US')} simulated sessions and is an estimate.</li>
+            <li>A losing run does not make a win more likely. Each spin has the same chance as the last.</li>
+          </ul>
+        </Section>
+      )}
+      <RouletteFooter />
+    </Page>
+  );
+}
