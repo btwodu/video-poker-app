@@ -190,7 +190,7 @@ export function TableScreen() {
               : placed.waiting === 'up' ? `The system's bet is on ${BET_WORDS[sys.kind]} and stays there until it wins or loses.`
                 : placed.waiting === 'point' ? `The system's next bet goes on ${BET_WORDS[sys.kind]} at the next come-out roll.`
                   : 'The system has no bet it can make.'}
-            {placed.abandoned && ' The system called for a bet over the maximum or the money left, so that run is abandoned and it restarts at the base bet.'}
+            {placed.abandoned && !broke && ' The system called for a bet over the maximum or the money left, so that run is abandoned and it restarts at the base bet.'}
           </p>
         )}
 
