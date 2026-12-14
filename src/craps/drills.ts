@@ -7,11 +7,13 @@
 import config from '../data/craps.json';
 import { allBets, POINTS, trueOdds, type BetMath, type Point, type TableRules } from './bets';
 import { percent, toNumber } from './frac';
-import { oddsAmount, payout, type Cents } from './table';
+import { betName, resolutionText } from './coach';
+import { bet, oddsAmount, onTable, payout, placeSixEightUnit, rollTable, type Cents, type Table, type TableBet } from './table';
 
-export type DrillId = 'payout' | 'odds' | 'cheaper';
+export type DrillId = 'payout' | 'roll' | 'odds' | 'cheaper';
 export const DRILLS: { id: DrillId; name: string; about: string }[] = [
-  { id: 'payout', name: 'Payouts', about: 'What a winning bet pays, so you can check the dealer and size bets that pay in full.' },
+  { id: 'payout', name: 'Payouts', about: 'What a winning bet pays, for every bet on the practice table, so you can check the dealer and size bets that pay in full.' },
+  { id: 'roll', name: 'A whole roll', about: 'Several bets on the table and one roll of the dice: what the roll leaves you up or down, and which bets it did not touch.' },
   { id: 'odds', name: 'Odds amounts', about: 'How much to put behind the line for full odds on each point.' },
   { id: 'cheaper', name: 'Cheapest bet', about: 'Which of three bets costs the least per dollar.' },
 ];
@@ -25,6 +27,9 @@ export interface Question {
   /** Index of the right choice. */
   answer: number;
   explain: string;
+  /** For a whole-roll question: the table before the roll, and the dice. */
+  table?: Table;
+  dice?: [number, number];
 }
 
 type Random = () => number;
@@ -54,7 +59,7 @@ const LONG_RATIOS: [number, number][] = [[4, 1], [5, 1], [7, 1], [8, 1], [9, 1],
 const wrongPays = (amount: Cents, ratios: [number, number][]): Cents[] => ratios.map(([n, d]) => payout(amount, n, d));
 
 function payoutQuestion(random: Random, rules: TableRules): Question {
-  const kind = pick(random, ['place', 'place', 'take', 'take', 'lay', 'field', 'hard', 'prop'] as const);
+  const kind = pick(random, ['place', 'place', 'take', 'take', 'lay', 'field', 'hard', 'prop', 'line', 'big', 'buy', 'horn'] as const);
   let topic: string, prompt: string, right: Cents, explain: string, pool = NEAR_RATIOS, amount: Cents;
 
   if (kind === 'place') {
@@ -92,6 +97,48 @@ function payoutQuestion(random: Random, rules: TableRules): Question {
     explain = total === 12
       ? `On your table the field pays ${multiple === 3 ? 'triple' : 'double'} on 12: ${dollars(right)}.`
       : total === 2 ? `The field pays double on 2: ${dollars(right)}.` : `The field pays even money on 3, 4, 9, 10 and 11: ${dollars(right)}.`;
+  } else if (kind === 'line') {
+    const which = pick(random, ['pass', 'come', 'dontPass'] as const);
+    const n = pick(random, POINTS);
+    amount = rules.minimumCents * pick(random, [1, 2, 3, 5]);
+    right = amount;
+    topic = 'Line bets';
+    prompt = which === 'pass' ? `You have ${dollars(amount)} on the pass line, with no odds, and the point of ${n} is made. What does it pay?`
+      : which === 'come' ? `Your ${dollars(amount)} come bet is on the ${n}, with no odds, and the ${n} rolls. What does it pay?`
+        : `You have ${dollars(amount)} on don't pass, with no odds, the point is ${n} and a seven rolls. What does it pay?`;
+    explain = `Pass, come, don't pass and don't come all pay even money on the flat bet, whatever the number: ${dollars(right)}. Only the odds are paid by the number.`;
+  } else if (kind === 'big') {
+    const n = pick(random, [6, 8]);
+    amount = 600 * pick(random, [1, 2, 5]);
+    right = payout(amount, PAY.big[0], PAY.big[1]);
+    const [a, b] = ratioOf(PAY.place, n);
+    topic = 'Big 6 and 8';
+    prompt = `You have ${dollars(amount)} on the big ${n} and ${n === 8 ? 'an' : 'a'} ${n} rolls. What does it pay?`;
+    explain = `Big ${n} pays even money: ${dollars(right)}. The same ${dollars(amount)} placed on the ${n} would have paid ${a} to ${b}: ${dollars(payout(amount, a, b))}.`;
+  } else if (kind === 'buy') {
+    const n = pick(random, [4, 10] as const);
+    amount = 2000 * pick(random, [1, 2, 5]);
+    const odds = trueOdds(n), full = payout(amount, odds.n, odds.d);
+    const fee = Math.floor((amount * PAY.buyCommission[0]) / PAY.buyCommission[1]);
+    const onWin = rules.buyCommission === 'onWin';
+    right = onWin ? full - fee : full;
+    topic = 'Buy bets';
+    pool = [[9, 5], [3, 2], [1, 1], [2, 1], [19, 10], [39, 20]];
+    prompt = `You have ${dollars(amount)} buying the ${n} and it rolls. ${onWin ? 'Your table takes the 5% commission out of a win.' : 'You paid the 5% commission when you made the bet.'} What are you paid?`;
+    explain = onWin
+      ? `A buy bet pays the true odds of ${odds.n} to ${odds.d}: ${dollars(full)}, less 5% of the ${dollars(amount)} bet (${dollars(fee)}): ${dollars(right)}.`
+      : `A buy bet pays the true odds of ${odds.n} to ${odds.d}: ${dollars(full)}. The ${dollars(fee)} commission was paid when the bet went up.`;
+  } else if (kind === 'horn') {
+    const total = pick(random, [2, 3, 11, 12]);
+    amount = 400 * pick(random, [1, 2, 3, 5]);
+    const quarter = amount / 4;
+    const pays = total === 2 ? PAY.aces : total === 3 ? PAY.aceDeuce : total === 11 ? PAY.yo : PAY.boxcars;
+    const win = payout(quarter, pays[0], pays[1]);
+    right = win - 3 * quarter;
+    topic = 'Horn';
+    pool = LONG_RATIOS;
+    prompt = `You have ${dollars(amount)} on the horn, ${dollars(quarter)} on each of 2, 3, 11 and 12, and ${total === 11 ? 'an' : 'a'} ${total} rolls. What are you ahead on the roll?`;
+    explain = `The ${dollars(quarter)} on ${total} pays ${pays[0]} to ${pays[1]}: ${dollars(win)}. The other three parts lose ${dollars(3 * quarter)}. Ahead ${dollars(right)}.`;
   } else if (kind === 'hard') {
     const n = pick(random, [4, 6, 8, 10]);
     const [a, b] = ratioOf(PAY.hardways, n);
@@ -114,7 +161,58 @@ function payoutQuestion(random: Random, rules: TableRules): Question {
     prompt = `You have ${dollars(amount)} on ${prop.name} and ${prop.roll} rolls. What does it pay?`;
     explain = `${prop.name[0].toUpperCase()}${prop.name.slice(1)} pays ${prop.pays[0]} to ${prop.pays[1]}: ${dollars(right)}.`;
   }
-  return { drill: 'payout', topic, prompt, explain, ...moneyChoices(random, right, wrongPays(amount, pool)) };
+  const slips = kind === 'horn' ? [payout(amount / 4, 15, 1), payout(amount / 4, 30, 1), ...wrongPays(amount, pool)] : wrongPays(amount, pool);
+  return { drill: 'payout', topic, prompt, explain, ...moneyChoices(random, right, slips) };
+}
+
+const signed = (cents: Cents): string => (cents === 0 ? '$0' : `${cents > 0 ? '+' : '−'}${dollars(Math.abs(cents))}`);
+const describe = (b: TableBet): string => {
+  const where = b.kind === 'pass' ? 'the pass line' : b.kind === 'field' ? 'the field' : b.kind === 'come' ? `a come bet on the ${b.number}` : betName(b).toLowerCase();
+  return `${dollars(b.amount)} on ${where}${b.odds > 0 ? ` with ${dollars(b.odds)} odds` : ''}`;
+};
+
+/** Several bets, a point and one roll: what the roll does to the player's money. */
+function rollQuestion(random: Random, rules: TableRules): Question {
+  const min = rules.minimumCents;
+  for (;;) {
+    const point = pick(random, POINTS) as Point;
+    const table: Table = { point, bets: [bet('pass', min, null, random() < 0.7 ? oddsAmount('take', min, point, rules) : 0)] };
+    const others = POINTS.filter((n) => n !== point);
+    const extras: TableBet[] = [
+      ...[5, 6, 8, 9].filter((n) => n !== point).map((n) => bet('place', n === 6 || n === 8 ? placeSixEightUnit(min) : min, n)),
+      bet('field', min), bet('hard', 100 * pick(random, [1, 5]), pick(random, [6, 8])),
+      bet('come', min, pick(random, others)), bet('anySeven', 100 * pick(random, [1, 5])),
+    ];
+    for (const extra of shuffle(random, extras)) {
+      if (table.bets.length >= 2 + Math.floor(random() * 3)) break;
+      // A come bet and a place bet do not share a number here, to keep the question readable.
+      if (!table.bets.some((b) => b.number !== null && b.number === extra.number && b.kind !== 'hard' && extra.kind !== 'hard')) table.bets.push(extra);
+    }
+    const dice: [number, number] = [1 + Math.floor(random() * 6), 1 + Math.floor(random() * 6)];
+    const total = dice[0] + dice[1];
+    const rolled = rollTable(table, dice[0], dice[1], rules);
+    const settled = rolled.resolutions.filter((r) => r.outcome === 'win' || r.outcome === 'lose');
+    if (settled.length === 0) continue;
+    // Money in hand plus money still on the table, against the money on the table before.
+    const net = rolled.credit + onTable(rolled.table) - onTable(table);
+    const paid = settled.reduce((t, r) => t + r.paid, 0), lost = settled.reduce((t, r) => t + r.lost, 0);
+    const untouched = table.bets.length - settled.length;
+    // Usual slips: counting only the wins, treating every bet as lost, or counting a returned stake as winnings.
+    const slips = [paid, -onTable(table), paid + settled.reduce((t, r) => t + r.returned, 0) - lost, -lost];
+    const ok = (c: Cents) => c !== net;
+    const wrong = [...new Set(slips.filter(ok))];
+    const step = Math.min(...table.bets.map((b) => b.amount));
+    for (let n = 1; wrong.length < 3; n++) for (const c of [net + n * step, net - n * step]) if (ok(c) && !wrong.includes(c)) wrong.push(c);
+    const chosen = [net, wrong[0], ...shuffle(random, wrong.slice(1)).slice(0, 2)].sort((a, b) => a - b);
+    const list = table.bets.map(describe);
+    return {
+      drill: 'roll', topic: total === 7 ? 'Whole roll: seven out' : total === point ? 'Whole roll: the point is made' : 'Whole roll: another number',
+      prompt: `The point is ${point}. You have ${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}. The dice show ${dice[0]} and ${dice[1]}, a total of ${total}. What is the roll's result?`,
+      choices: chosen.map(signed), answer: chosen.indexOf(net),
+      explain: `${settled.map(resolutionText).join('; ')}.${untouched > 0 ? ` ${untouched === 1 ? 'The other bet is' : `The other ${untouched} bets are`} not settled by this roll.` : ''} Result: ${signed(net)}.`,
+      table, dice,
+    };
+  }
 }
 
 function oddsQuestion(random: Random, rules: TableRules): Question {
@@ -172,7 +270,7 @@ function cheaperQuestion(random: Random, rules: TableRules): Question {
   }
 }
 
-const MAKERS: Record<DrillId, (random: Random, rules: TableRules) => Question> = { payout: payoutQuestion, odds: oddsQuestion, cheaper: cheaperQuestion };
+const MAKERS: Record<DrillId, (random: Random, rules: TableRules) => Question> = { payout: payoutQuestion, roll: rollQuestion, odds: oddsQuestion, cheaper: cheaperQuestion };
 
 /** The next question for a drill, or for a random drill when `drill` is 'mixed'. */
 export function nextQuestion(drill: DrillId | 'mixed', random: Random, rules: TableRules): Question {

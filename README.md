@@ -54,7 +54,7 @@ dice control and hedges (the help screen says why).
 |---|---|---|
 | Bets and odds | `#/craps` | Table rules (minimum, odds, field 12, buy commission); every bet's payout, house edge, grade and cost |
 | Strategy and bankroll | `#/craps-plan` | Six low-edge strategies compared on cost per hour, typical swing and the chance of running out |
-| Practice drills | `#/craps-drills` | Multiple choice: payouts, full odds amounts, cheapest of three bets; score and weak spots saved |
+| Practice drills | `#/craps-drills` | Multiple choice: payouts for every bet on the practice table, the net result of a whole roll, full odds amounts, cheapest of three bets; score and weak spots saved |
 | Practice table | `#/craps-table` | Bet to a chosen strategy while the dice roll; each roll checked against the plan and priced |
 | Help | `#/craps-help` | What the figures are, what is an estimate, what is left out |
 

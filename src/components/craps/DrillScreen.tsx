@@ -38,7 +38,7 @@ export function DrillScreen() {
 
   const correct = chosen !== null && chosen === question.answer;
   const weak = Object.entries(stats.missed).sort((a, b) => b[1] - a[1]);
-  const about = DRILLS.find((d) => d.id === mode)?.about ?? 'Questions from all three drills.';
+  const about = DRILLS.find((d) => d.id === mode)?.about ?? 'Questions from every drill.';
 
   return (
     <Page title="Craps drills">

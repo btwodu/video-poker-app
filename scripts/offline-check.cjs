@@ -371,14 +371,23 @@ const shots = process.argv[2];
     await shot('craps-drill');
     const answered = await page.locator('.scores div', { hasText: 'Answered' }).locator('strong').innerText();
     await page.getByRole('group', { name: 'Drill' }).getByRole('button', { name: 'Payouts' }).click();
-    assert.match(await page.locator('.drill-prompt').innerText(), /What (does it|do the odds) pay\?/);
+    assert.match(await page.locator('.drill-prompt').innerText(), /What (does it pay|do the odds pay|are you paid|are you ahead on the roll)\?/);
     assert.equal(await page.locator('.drill-options .option').count(), 4);
     await shot('craps-drill-payout');
+    // A whole roll: several bets, one roll, the net result and the bets it left alone.
+    await page.getByRole('group', { name: 'Drill' }).getByRole('button', { name: 'A whole roll' }).click();
+    assert.match(await page.locator('.drill-prompt').innerText(), /^The point is \d+\. You have \$.+ on the pass line.* and \$.+\. The dice show \d and \d, a total of \d+\. What is the roll's result\?$/);
+    assert.equal(await page.locator('.drill-options .option').count(), 4);
+    await page.locator('.drill-options .option').first().click();
+    const rollExplain = await page.locator('.drill-explain').innerText();
+    assert.match(rollExplain, /(wins|loses) \$[\s\S]*Result: (\+|−)?\$[\d,.]+\.$/);
+    assert.ok(rollExplain.endsWith(`Result: ${(await page.locator('.drill-options .option.right').innerText()).replace(' ✓', '')}.`));
+    await shot('craps-drill-roll');
     await page.getByRole('group', { name: 'Drill' }).getByRole('button', { name: 'Odds amounts' }).click();
     assert.match(await page.locator('.drill-prompt').innerText(), /most you can take in odds|How much do you lay/);
     await page.reload();
     await page.waitForSelector('.drill-prompt');
-    assert.equal(await page.locator('.scores div', { hasText: 'Answered' }).locator('strong').innerText(), answered);
+    assert.equal(await page.locator('.scores div', { hasText: 'Answered' }).locator('strong').innerText(), String(Number(answered) + 1));
     assert.match(await page.locator('.missed').innerText(), /Comparing .+\n?.*missed/);
     step('craps: drills mark answers, explain them and keep the score');
 
