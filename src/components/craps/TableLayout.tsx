@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import type { TableRules } from '../../craps/bets';
 import { areaFacts, areaOf, betName, MENU, menuAmount, menuBlocked, type MenuItem } from '../../craps/coach';
 import type { Table, TableBet } from '../../craps/table';
@@ -53,29 +54,42 @@ function chipSpots(area: Area, b: TableBet): { flat: [number, number]; odds: [nu
   return { flat: [306, mid], odds: [334, mid] };
 }
 
-export function TableLayout({ table, rules, rack, selected, onTap }: {
-  table: Table; rules: TableRules; rack: number; selected: string | null; onTap: (item: MenuItem) => void;
+/** The height of the layout down to the pass line, leaving out the centre bets. */
+export const LINE_HEIGHT = 380;
+
+/**
+ * With `onTap` the areas are buttons. Without it the layout is a picture: `lit` names the
+ * areas to draw attention to (the rest are faded) and `height` can cut the drawing short.
+ */
+export function TableLayout({ table, rules, rack = 0, selected = null, onTap, lit = null, height = HEIGHT, label = 'Craps table layout' }: {
+  table: Table; rules: TableRules; rack?: number; selected?: string | null; onTap?: (item: MenuItem) => void;
+  lit?: string[] | null; height?: number; label?: string;
 }) {
+  const picture = !onTap;
   return (
-    <svg className="felt-layout" viewBox={`-2 -2 364 ${HEIGHT + 4}`} role="group" aria-label="Craps table layout">
-      {AREAS.map((area) => {
+    <svg className={`felt-layout${picture ? ' picture' : ''}`} viewBox={`-2 -2 364 ${height + 4}`} role={picture ? 'img' : 'group'} aria-label={label}>
+      {AREAS.filter((area) => area.y + area.h <= height).map((area) => {
         const item = MENU.find((m) => m.id === area.id) as MenuItem;
         const bets = table.bets.filter((b) => areaOf(b) === area.id);
         const blocked = menuBlocked(table, item, rules, rack);
-        const dim = blocked !== null && bets.length === 0;
+        const dim = !picture && blocked !== null && bets.length === 0;
+        const shade = picture && lit ? (lit.includes(area.id) ? ' lit' : ' faded') : '';
         const isNumber = area.id.startsWith('place');
         const pointHere = isNumber && table.point === item.number;
         const pays = areaFacts(item, rules).pays;
         const sub = area.sub === 'pays' ? (isNumber ? `place ${pays}` : pays) : area.sub;
-        const label = bets.length === 0
+        const areaLabel = bets.length === 0
           ? `${item.label} ${short(menuAmount(item, rules))}`
           : `${item.label}: ${bets.map((b) => `${betName(b)} ${short(b.amount)}${b.odds ? ` with ${short(b.odds)} odds` : ''}`).join(', ')}`;
         return (
           <g
-            key={area.id} role="button" tabIndex={0} aria-label={label} aria-disabled={dim || undefined} aria-pressed={selected === area.id}
-            className={`felt-area${selected === area.id ? ' selected' : ''}${dim ? ' dim' : ''}${pointHere ? ' point' : ''}`}
-            onClick={() => onTap(item)}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(item); } }}
+            key={area.id} data-area={area.id}
+            {...(onTap ? {
+              role: 'button', tabIndex: 0, 'aria-label': areaLabel, 'aria-disabled': dim || undefined, 'aria-pressed': selected === area.id,
+              onClick: () => onTap(item),
+              onKeyDown: (e: KeyboardEvent<SVGGElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(item); } },
+            } : { 'aria-hidden': true })}
+            className={`felt-area${selected === area.id ? ' selected' : ''}${dim ? ' dim' : ''}${pointHere ? ' point' : ''}${shade}`}
           >
             <rect x={area.x} y={area.y} width={area.w} height={area.h} rx={5} />
             {isNumber ? (

@@ -19,6 +19,13 @@ export function CrapsHelp() {
   const { session, grades } = CRAPS;
   return (
     <Page title="Craps help">
+      <Section title="New to the game?">
+        <p>
+          <a href="#/craps-primer">How to play</a> walks through one round on the table layout: the puck, the pass line, the come-out roll, the
+          point and odds. Start there if the rest of this section reads like a foreign language.
+        </p>
+      </Section>
+
       <Section title="What this is">
         <p>
           A guide to what each craps bet costs, a way to compare low-cost ways of playing against your bankroll, and two

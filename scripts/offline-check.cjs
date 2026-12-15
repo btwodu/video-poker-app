@@ -26,7 +26,7 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 20);
+    assert.equal(await page.locator('.tile').count(), 21);
     await shot('home');
     assert.match(await page.locator('.version-line').innerText(), /^Version built .+ · [0-9a-f]{7}$/);
     step('home shows 9 game tiles and the planner');
@@ -559,6 +559,50 @@ const shots = process.argv[2];
     assert.equal(await sysBet.count(), 0);
     assert.equal(await onFelt(), '$0');
     step('craps: practice table follows a betting system on a line bet and a place bet, flags other bets');
+
+    // Craps primer: eight steps for someone who has never played, each with a picture.
+    await page.goto(URL);
+    await page.locator('.tile', { hasText: 'How to play' }).click();
+    await page.waitForSelector('.primer-step');
+    const primer = () => page.locator('main').innerText();
+    const nextStep = () => page.getByRole('button', { name: /^Next: / }).click();
+    assert.match(await primer(), /Step 1 of 8[\s\S]*You need only one of them to play: the pass line/i);
+    assert.equal(await page.locator('.felt-layout [data-area]').count(), 26);
+    assert.ok(await page.getByRole('button', { name: 'Back', exact: true }).isDisabled());
+    await nextStep();
+    assert.match(await primer(), /Step 2 of 8[\s\S]*the come-out roll[\s\S]*OFF · come-out roll/i);
+    await nextStep();
+    assert.match(await primer(), /Step 3 of 8[\s\S]*This table's minimum is \$10[\s\S]*\$10 on the pass line, before the come-out roll/i);
+    // The centre bets are left out of the picture, and only the pass line is lit.
+    assert.equal(await page.locator('.felt-layout [data-area]').count(), 15);
+    assert.deepEqual(await page.locator('.felt-area.lit').evaluateAll((els) => els.map((e) => e.getAttribute('data-area'))), ['pass']);
+    await nextStep();
+    assert.match(await primer(), /7 or 11\s+You win even money\s+8 of 36\s+22\.2%[\s\S]*2, 3 or 12\s+You lose[\s\S]*4 of 36\s+11\.1%[\s\S]*24 of 36\s+66\.7%/i);
+    await nextStep();
+    assert.match(await primer(), /Step 5 of 8[\s\S]*seven out[\s\S]*ON · point is 6/i);
+    assert.deepEqual(await page.locator('.felt-area.lit').evaluateAll((els) => els.map((e) => e.getAttribute('data-area')).sort()), ['pass', 'place6']);
+    await shot('craps-primer-point');
+    await nextStep();
+    assert.equal(await page.locator('.ways-grid [data-total]').count(), 36);
+    assert.equal(await page.locator('.ways-grid .ways-seven').count(), 6);
+    assert.equal(await page.locator('.ways-grid .ways-point').count(), 5);
+    assert.match(await primer(), /4 or 10\s+3\s+6\s+33\.3%[\s\S]*5 or 9\s+4\s+6\s+40\.0%[\s\S]*6 or 8\s+5\s+6\s+45\.5%/i);
+    assert.match(await primer(), /a pass line bet wins 49\.3% of the time[\s\S]*costs\s+1\.41% of what you bet[\s\S]*A 7 is never “due”/i);
+    await shot('craps-primer-ways');
+    await nextStep();
+    assert.match(await primer(), /4 or 10\s+2 to 1[\s\S]*5 or 9\s+3 to 2[\s\S]*6 or 8\s+6 to 5/i);
+    assert.match(await primer(), /\$50 odds on the 6 wins \$60[\s\S]*real money at risk/i);
+    await nextStep();
+    assert.match(await primer(), /Step 8 of 8[\s\S]*Don't pass[\s\S]*Cost 1\.36%[\s\S]*any seven costs 16\.67%/i);
+    assert.equal(await page.getByRole('button', { name: /^Next: / }).count(), 0);
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    assert.match(await primer(), /Step 7 of 8/i);
+    await nextStep();
+    await page.getByRole('link', { name: 'Open the practice table' }).click();
+    await page.waitForSelector('.puck');
+    await page.goto(URL + '#/craps-help');
+    assert.match(await page.locator('main').innerText(), /New to the game\?[\s\S]*How to play walks through one round/i);
+    step('craps: how-to-play walk-through shows each step with its picture and figures');
 
     // Roulette: build the two-dozen pattern and read off the outcome table.
     await page.goto(URL);
