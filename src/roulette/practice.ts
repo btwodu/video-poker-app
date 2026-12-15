@@ -9,7 +9,7 @@
  */
 import { toNumber } from '../craps/frac';
 import config from '../data/roulette.json';
-import { analyse, findSpot, type Cents, type Pattern, type Wheel } from './bets';
+import { analyse, findSpot, spotRisk, type Cents, type Pattern, type Wheel } from './bets';
 import { firstStage, nextStage, unitsAt, type ProgressionId, type Stage } from './progressions';
 
 /** A limit of 0 means "not set". */
@@ -194,13 +194,17 @@ export function systemBet(sys: SystemPlan, stage: Stage, w: Wheel, rack: Cents):
   const spot = findSpot(w, sys.betId);
   const none: SystemBet = { pattern: {}, units: 0, stage: firstStage(), abandoned: false };
   if (!spot || sys.base <= 0) return none;
+  // On a combined bet the base and the maximum are for each box, and the money left must cover them all.
+  const risk = spotRisk(spot);
   let units = unitsAt(sys.id, stage, spot.pays, sys.targetUnits), at = stage, abandoned = false;
-  if (units * sys.base > sys.maxBet || units * sys.base > rack) {
+  if (units * sys.base > sys.maxBet || units * sys.base * risk > rack) {
     abandoned = units > 1;
     at = firstStage(); units = 1;
-    if (sys.base > rack || sys.base > sys.maxBet) return { ...none, abandoned };
+    if (sys.base * risk > rack || sys.base > sys.maxBet) return { ...none, abandoned };
   }
-  return { pattern: { [sys.betId]: units * sys.base }, units, stage: at, abandoned };
+  const pattern: Pattern = {};
+  for (const id of spot.parts ?? [sys.betId]) pattern[id] = units * sys.base;
+  return { pattern, units, stage: at, abandoned };
 }
 
 /**
@@ -210,5 +214,5 @@ export function systemBet(sys: SystemPlan, stage: Stage, w: Wheel, rack: Cents):
 export function systemAdvance(sys: SystemPlan, bet: SystemBet, w: Wheel, pocket: string): Stage {
   const spot = findSpot(w, sys.betId);
   if (!spot || bet.units === 0) return bet.stage;
-  return nextStage(sys.id, bet.stage, spot.pockets.includes(pocket), bet.units, spot.pays);
+  return nextStage(sys.id, bet.stage, spot.pockets.includes(pocket), bet.units, spot.pays, spotRisk(spot));
 }

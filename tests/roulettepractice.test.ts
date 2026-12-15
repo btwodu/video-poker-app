@@ -177,6 +177,36 @@ describe('a betting system as the plan', () => {
     expect(follow(sys('paroli'), ['1', '1', '1', '1']).made).toEqual([500, 1000, 2000, 500]);
     expect(follow(sys('martingale', { betId: 'dozen:1' }), ['20', '20', '20', '20']).made).toEqual([500, 500, 1000, 1500]);
   });
+  describe('on two dozens at once', () => {
+    const pair = (id: ProgressionId, over: Partial<SystemPlan> = {}) => sys(id, { betId: 'dozen:1+dozen:2', ...over });
+    // 30 is in the third dozen, so it loses both boxes; 5 wins the first and loses the second.
+    it('puts the same amount on each box and triples a martingale after a loss', () => {
+      expect(systemBet(pair('martingale'), firstStage(), W, 100000).pattern).toEqual({ 'dozen:1': 500, 'dozen:2': 500 });
+      const r = follow(pair('martingale'), ['30', '30', '30', '5', '30'], 100000);
+      expect(r.made).toEqual([1000, 3000, 9000, 27000, 1000]);
+      // $130 lost in the run; $135 on each box wins $270 on one and loses $135 on the other: $5 ahead, then a $10 loss.
+      expect(sessionNet(r.state)).toBe(-13000 + 13500 - 1000);
+      expect(r.next.pattern).toEqual({ 'dozen:1': 1500, 'dozen:2': 1500 });
+    });
+    it('holds each box to the maximum bet, and needs the money for both boxes', () => {
+      const capped = follow(pair('martingale', { maxBet: 2000 }), ['30', '30', '30'], 100000);
+      // $45 on each box is over a $20 maximum.
+      expect(capped.made).toEqual([1000, 3000, 1000]);
+      expect(capped.flags).toEqual([false, false, true]);
+      // $5 a box is $10 a spin: $9 does not cover it.
+      expect(systemBet(pair('flat'), firstStage(), W, 900).pattern).toEqual({});
+      // $40 is gone after two losses; $90 is called for and $60 is left.
+      const short = follow(pair('martingale'), ['30', '30', '30'], 10000);
+      expect(short.made).toEqual([1000, 3000, 1000]);
+      expect(short.flags[2]).toBe(true);
+    });
+    it('follows the other systems, sized on a win of one base bet for two staked', () => {
+      expect(follow(pair('grand'), ['30', '30', '30'], 100000).made).toEqual([1000, 4000, 13000]);
+      expect(follow(pair('target'), ['30', '30', '30'], 100000).made).toEqual([1000, 7000, 21000]);
+      expect(follow(pair('fibonacci'), ['30', '30', '30', '30'], 100000).made).toEqual([1000, 1000, 2000, 3000]);
+      expect(follow(sys('dalembert', { betId: 'column:1+column:3' }), ['2', '2', '1'], 100000).made).toEqual([1000, 2000, 3000]);
+    });
+  });
   it('has no bet when even the base bet cannot be covered', () => {
     const sb = systemBet(sys('flat'), firstStage(), W, 400);
     expect(sb.pattern).toEqual({});

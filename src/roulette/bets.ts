@@ -44,9 +44,14 @@ export interface Spot {
   label: string;
   /** The pockets this bet wins on. */
   pockets: string[];
-  /** Winnings per unit bet, "to 1". */
+  /** Winnings per unit bet, "to 1". For a combined bet: the result when it wins, per unit on each box. */
   pays: number;
+  /** A combined bet only: the boxes it is made of. The same amount goes on each, so a loss costs one unit per box. */
+  parts?: string[];
 }
+
+/** Units lost when the bet loses, per unit bet: 1 for a single bet, the number of boxes for a combined one. */
+export const spotRisk = (s: Spot): number => s.parts?.length ?? 1;
 
 const PAYS = config.payouts as Record<BetType, number>;
 const spot = (type: BetType, id: string, label: string, pockets: (string | number)[]): Spot =>
@@ -96,14 +101,32 @@ export function findSpot(w: Wheel, id: string): Spot | undefined {
   const key = w.overrides ? `${w.id}:${JSON.stringify(w.overrides)}` : w.id;
   let byId = cache.get(key);
   if (!byId) { byId = new Map(spotsFor(w).map((s) => [s.id, s])); cache.set(key, byId); }
-  return byId.get(id);
+  const found = byId.get(id);
+  if (found || !id.includes('+')) return found;
+  const made = combine(id.split('+').map((part) => byId.get(part)));
+  if (made) byId.set(id, made);
+  return made;
+}
+
+const ORDINAL = ['1st', '2nd', '3rd'];
+/**
+ * Two dozens, or two columns, bet together with the same amount on each: an id such as "dozen:1+dozen:2".
+ * At most one box can win, so a win is that box's payout less the stake lost on the other.
+ */
+function combine(parts: (Spot | undefined)[]): Spot | undefined {
+  const [a, b] = parts as Spot[];
+  if (parts.length !== 2 || !a || !b || a.id >= b.id || a.type !== b.type || a.pays !== b.pays) return undefined;
+  if (a.type !== 'dozen' && a.type !== 'column') return undefined;
+  const n = (s: Spot) => Number(s.id.split(':')[1]);
+  const label = a.type === 'dozen' ? `${ORDINAL[n(a) - 1]} and ${ORDINAL[n(b) - 1]} dozens` : `Columns ${n(a)} and ${n(b)}`;
+  return { id: `${a.id}+${b.id}`, type: a.type, label, pockets: [...a.pockets, ...b.pockets], pays: a.pays - 1, parts: [a.id, b.id] };
 }
 
 /** Chance of winning and house edge of one bet, as exact fractions. */
 export function spotMath(s: Spot, w: Wheel): { win: Frac; edge: Frac } {
-  const total = w.pockets.length, ways = s.pockets.length;
-  // Per unit bet: win `pays` on `ways` pockets, lose 1 on the rest.
-  return { win: frac(ways, total), edge: frac(total - ways - s.pays * ways, total) };
+  const total = w.pockets.length, ways = s.pockets.length, risk = spotRisk(s);
+  // Per unit bet: win `pays` on `ways` pockets, lose the stake on the rest. The edge is the average loss as a share of the stake.
+  return { win: frac(ways, total), edge: frac(risk * (total - ways) - s.pays * ways, total * risk) };
 }
 
 /** A pattern of bets: money on each spot, keyed by spot id. */
