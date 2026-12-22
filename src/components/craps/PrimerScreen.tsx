@@ -1,7 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { betMath } from '../../craps/bets';
 import { percent } from '../../craps/frac';
-import { comeOut, diceGrid, EXAMPLE_POINT, pointChances, primerFigures, STEP_TITLES, toOne, type Picture } from '../../craps/primer';
+import type { Point } from '../../craps/bets';
+import { comeOut, diceGrid, EXAMPLE_POINT, narrate, pointChances, primerFigures, STEP_TITLES, toOne, type Picture, type Throw } from '../../craps/primer';
+import { seeded } from '../../craps/simulate';
+import { bet } from '../../craps/table';
 import { loadCrapsSettings, oddsTakenLabel, playRulesFrom } from '../../craps/storage';
 import { Page, Section } from '../common';
 import { CrapsFooter } from './CrapsHelp';
@@ -36,18 +39,39 @@ function WaysGrid() {
   );
 }
 
+interface Trial { point: Point | null; net: number; won: number; lost: number; throws: (Throw & { dice: [number, number]; n: number })[] }
+const freshTrial = (): Trial => ({ point: null, net: 0, won: 0, lost: 0, throws: [] });
+const SHOWN = 6;
+
 /** A walk-through of one round of craps for someone who has never played. */
 export function PrimerScreen() {
   const settings = useMemo(loadCrapsSettings, []);
   const rules = useMemo(() => playRulesFrom(settings), [settings]);
   const f = useMemo(() => primerFigures(rules), [rules]);
   const [step, setStep] = useState(0);
+  const random = useMemo(() => seeded(Date.now()), []);
+  const [trial, setTrial] = useState<Trial>(freshTrial);
+  /** One throw of the try-it round. The pass line bet is put back for every new round. */
+  const roll = () => {
+    const dice: [number, number] = [1 + Math.floor(random() * 6), 1 + Math.floor(random() * 6)];
+    const t = narrate(trial.point, dice[0], dice[1], f.minimum);
+    const change = t.outcome === 'win' ? f.minimum : t.outcome === 'lose' ? -f.minimum : 0;
+    setTrial({
+      point: t.point, net: trial.net + change, won: trial.won + (t.outcome === 'win' ? 1 : 0), lost: trial.lost + (t.outcome === 'lose' ? 1 : 0),
+      throws: [{ ...t, dice, n: (trial.throws[0]?.n ?? 0) + 1 }, ...trial.throws].slice(0, SHOWN),
+    });
+  };
   const go = (to: number) => { setStep(to); window.scrollTo(0, 0); };
   const c = comeOut(), chances = pointChances();
   const edge = (id: Parameters<typeof betMath>[0]) => percent(betMath(id, rules).edge);
   const last = STEP_TITLES.length - 1;
 
-  const steps: { text: ReactNode; picture?: Picture; full?: boolean; caption: string; grid?: boolean }[] = [
+  const trialPicture: Picture = {
+    table: { point: trial.point, bets: [bet('pass', f.minimum)] },
+    lit: trial.point === null ? ['pass'] : ['pass', `place${trial.point}`],
+    dice: trial.throws[0]?.dice,
+  };
+  const steps: { text: ReactNode; picture?: Picture; full?: boolean; caption: string; grid?: boolean; trial?: boolean }[] = [
     {
       picture: f.pictures.empty, full: true, caption: 'The whole layout. You need one area of it to play.',
       text: (
@@ -170,6 +194,16 @@ export function PrimerScreen() {
         </>
       ),
     },
+    {
+      picture: trialPicture, trial: true,
+      caption: trial.point === null ? 'The puck is OFF: the next throw is a come-out roll.' : `The puck is ON the ${trial.point}: a ${trial.point} wins, a 7 loses.`,
+      text: (
+        <>
+          <p>Now watch it happen. A {dollars(f.minimum)} pass line bet is put down for you at the start of every round. Throw the dice and read what each throw does to it.</p>
+          <p>Nothing here is real money, and the dice are random. A run of wins or losses says nothing about the next throw.</p>
+        </>
+      ),
+    },
   ];
   const s = steps[step];
 
@@ -188,6 +222,21 @@ export function PrimerScreen() {
             </div>
             {s.picture.dice && (
               <p className="dice" aria-label="The roll"><span>{s.picture.dice[0]}</span><span>{s.picture.dice[1]}</span><strong>{s.picture.dice[0] + s.picture.dice[1]}</strong></p>
+            )}
+            {s.trial && (
+              <>
+                <button type="button" className="btn" onClick={roll}>Roll the dice</button>
+                <div className="scores primer-scores">
+                  <div><strong>{trial.won}</strong><span>Rounds won</span></div>
+                  <div><strong>{trial.lost}</strong><span>Rounds lost</span></div>
+                  <div><strong>{trial.net < 0 ? '−' : trial.net > 0 ? '+' : ''}{dollars(Math.abs(trial.net))}</strong><span>Result</span></div>
+                </div>
+                {trial.throws.length === 0 ? <p className="small center">No throw yet.</p> : (
+                  <ol className="primer-throws" aria-label="The throws so far, newest first" aria-live="polite">
+                    {trial.throws.map((t, i) => <li key={t.n} className={`throw-${t.outcome}${i === 0 ? ' newest' : ''}`}>{t.text}</li>)}
+                  </ol>
+                )}
+              </>
             )}
             <TableLayout table={s.picture.table} rules={rules} lit={s.picture.lit} height={s.full ? undefined : LINE_HEIGHT} label={s.caption} />
           </>

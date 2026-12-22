@@ -55,7 +55,7 @@ dice control and hedges (the help screen says why).
 | Bets and odds | `#/craps` | Table rules (minimum, odds, field 12, buy commission); every bet's payout, house edge, grade and cost |
 | Strategy and bankroll | `#/craps-plan` | Six low-edge strategies compared on cost per hour, typical swing and the chance of running out |
 | Practice drills | `#/craps-drills` | Multiple choice: payouts for every bet on the practice table, the net result of a whole roll, full odds amounts, cheapest of three bets; score and weak spots saved |
-| How to play | `#/craps-primer` | An eight-step walk-through of one round for someone who has never played: the puck, the pass line, the come-out roll, the point, the 36 ways two dice land, odds |
+| How to play | `#/craps-primer` | A nine-step walk-through of one round for someone who has never played: the puck, the pass line, the come-out roll, the point, the 36 ways two dice land, odds, then rounds to throw with each roll explained |
 | Betting systems | `#/craps-systems` | Flat betting and six progressions on one bet (pass, don't pass, place 6 or 8, field), per decision; finish ahead, bad sessions, cost, losing-run ladder; a flat pass line with odds for comparison |
 | Practice table | `#/craps-table` | Bet to a chosen strategy, or follow a betting system on the pass line, don't pass, the field or a place bet on the 6 or 8, while the dice roll; each roll checked against the plan and priced |
 | Help | `#/craps-help` | What the figures are, what is an estimate, what is left out |

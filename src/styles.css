@@ -419,3 +419,11 @@ select, .field input {
 .ways-key { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 0 0 6px; font-size: 13px; color: #f6f0df; }
 .ways-key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1px solid #f6f0df; }
 .puck-inline.puck-on { border: 1px solid #1d2a22; }
+
+.primer-scores { margin: 12px 0 10px; }
+.primer-throws { list-style: none; margin: 0 0 12px; padding: 0; text-align: left; }
+.primer-throws li { padding: 8px 10px; margin-bottom: 4px; border-radius: 6px; border-left: 4px solid #d4b46a55; background: #0c2e2288; color: #f6f0dfb0; font-size: 14px; }
+.primer-throws li.newest { background: #f6f0df; color: #1d2a22; font-size: 15px; }
+.primer-throws li.throw-win { border-left-color: #6fcf97; }
+.primer-throws li.throw-lose { border-left-color: #e0705f; }
+.primer-throws li.throw-point { border-left-color: #e3c377; }

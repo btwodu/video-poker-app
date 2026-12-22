@@ -70,5 +70,30 @@ export function primerFigures(rules: TableRules): PrimerFigures {
 }
 
 export const STEP_TITLES = [
-  'The idea', 'The puck', 'The pass line', 'The come-out roll', 'Playing the point', 'Why the 7 matters', 'Odds', 'Everything else',
+  'The idea', 'The puck', 'The pass line', 'The come-out roll', 'Playing the point', 'Why the 7 matters', 'Odds', 'Everything else', 'Try a round',
 ] as const;
+
+export type ThrowOutcome = 'win' | 'lose' | 'point' | 'nothing';
+export interface Throw {
+  total: number;
+  outcome: ThrowOutcome;
+  /** The point after this throw; null when the next throw is a come-out roll. */
+  point: Point | null;
+  /** What the throw did to a pass line bet, in words. */
+  text: string;
+}
+
+const money = (cents: Cents) => `$${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+
+/** One throw as it bears on a pass line bet of `amount`, with the point as it stood before the throw. */
+export function narrate(point: Point | null, die1: number, die2: number, amount: Cents): Throw {
+  const total = die1 + die2, c = comeOut();
+  if (point === null) {
+    if (c.win.totals.includes(total)) return { total, outcome: 'win', point: null, text: `Come-out roll: ${total}. The pass line wins ${money(amount)}. The puck stays OFF.` };
+    if (c.lose.totals.includes(total)) return { total, outcome: 'lose', point: null, text: `Come-out roll: ${total}, craps. The pass line loses ${money(amount)}. The puck stays OFF.` };
+    return { total, outcome: 'point', point: total as Point, text: `Come-out roll: ${total}. The point is ${total} and the puck goes ON. The bet stays.` };
+  }
+  if (total === point) return { total, outcome: 'win', point: null, text: `${total}: the point. The pass line wins ${money(amount)}. The puck goes OFF for a new round.` };
+  if (total === 7) return { total, outcome: 'lose', point: null, text: `7: seven out. The pass line loses ${money(amount)}. The puck goes OFF and the dice pass on.` };
+  return { total, outcome: 'nothing', point, text: `${total}: not the point (${point}) and not a 7. Nothing happens to the bet. Roll again.` };
+}
