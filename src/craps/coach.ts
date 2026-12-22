@@ -270,8 +270,8 @@ export function areaFacts(item: MenuItem, rules: TableRules): { pays: string; ed
 
 /**
  * A betting system as the practice table's plan: one bet, resized after each win or loss.
- * Only bets that leave the table when they settle are offered (pass line, don't pass, field);
- * a place bet stays up after a win and would have to be resized by hand.
+ * A line or field bet leaves the table when it settles and is placed again; a place bet
+ * stays up after a win, so the system changes its size.
  */
 export type SystemKind = 'pass' | 'dontPass' | 'field' | 'place6' | 'place8';
 export const SYSTEM_KINDS: SystemKind[] = ['pass', 'dontPass', 'field', 'place6', 'place8'];

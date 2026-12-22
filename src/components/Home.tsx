@@ -97,6 +97,12 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
 
         <h2 className="section-title">Craps</h2>
         <div className="tiles">
+          <a className="tile planner-tile" href="#/craps-primer">
+            <span className="tile-main">
+              <span className="tile-name">How to play</span>
+              <span className="tile-line">New to craps: one round, step by step, on the table layout</span>
+            </span>
+          </a>
           <a className="tile planner-tile" href="#/craps">
             <span className="tile-main">
               <span className="tile-name">Bets and odds</span>

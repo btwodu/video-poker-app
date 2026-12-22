@@ -399,3 +399,31 @@ select, .field input {
 .run-details { margin-top: 8px; }
 .run-details summary { cursor: pointer; padding: 10px 0; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .run-details tr.over-max td { color: #8a2a20; }
+
+/* Craps primer: the layout as a picture, and the 36 ways two dice land. */
+.felt-layout.picture .felt-area { cursor: default; }
+.felt-area.faded { opacity: .32; }
+.felt-area.lit rect { stroke: #e3c377; stroke-width: 3; fill: #24705a; }
+.primer-step { margin: 0 0 6px; font: 700 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.primer-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
+.primer-dots { display: flex; justify-content: center; gap: 7px; margin: 0 0 14px; padding: 0; list-style: none; }
+.primer-dots li { width: 8px; height: 8px; border-radius: 50%; background: #d4b46a55; }
+.primer-dots li.here { background: #e3c377; }
+.puck-inline { display: inline-block; margin: 0 2px; padding: 3px 9px; border-radius: 999px; font: 700 11px var(--sans); letter-spacing: .1em; vertical-align: 1px; }
+.ways-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 4px 0 10px; }
+.ways-grid span { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 6px; font: 700 16px var(--serif); background: #1b5a43; color: #f6f0df; border: 1px solid #f6f0df44; }
+.ways-grid .ways-die { background: #f6f0df; color: #1d2a22; border-color: #f6f0df; }
+.ways-grid .ways-corner { background: none; border: none; }
+.ways-grid .ways-seven { background: #b3261e; border-color: #f6f0df; }
+.ways-grid .ways-point { background: #f6f0df; color: #1d2a22; }
+.ways-key { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 0 0 6px; font-size: 13px; color: #f6f0df; }
+.ways-key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1px solid #f6f0df; }
+.puck-inline.puck-on { border: 1px solid #1d2a22; }
+
+.primer-scores { margin: 12px 0 10px; }
+.primer-throws { list-style: none; margin: 0 0 12px; padding: 0; text-align: left; }
+.primer-throws li { padding: 8px 10px; margin-bottom: 4px; border-radius: 6px; border-left: 4px solid #d4b46a55; background: #0c2e2288; color: #f6f0dfb0; font-size: 14px; }
+.primer-throws li.newest { background: #f6f0df; color: #1d2a22; font-size: 15px; }
+.primer-throws li.throw-win { border-left-color: #6fcf97; }
+.primer-throws li.throw-lose { border-left-color: #e0705f; }
+.primer-throws li.throw-point { border-left-color: #e3c377; }

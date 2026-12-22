@@ -124,6 +124,7 @@ export function TableScreen() {
   return (
     <Page title="Craps table">
       <Section title="The plan">
+        <p className="muted small">New to the game? <a href="#/craps-primer">How to play</a> walks through one round first.</p>
         <Chips label="Plan type" options={['strategy', 'system'] as const} value={choice.mode} onChange={(m) => newSession(strategyId, { ...choice, mode: m })} format={(m) => (m === 'strategy' ? 'A strategy' : 'A betting system')} />
         {isSystem ? (
           <>
