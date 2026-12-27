@@ -128,6 +128,7 @@ export function RouletteTableScreen() {
   return (
     <Page title="Roulette table" back="#/">
       <Section title="The plan">
+        <p className="muted small">New to the game? <a href="#/roulette-primer">How to play</a> walks through the bets first.</p>
         <Chips label="Plan type" options={['pattern', 'system'] as const} value={st.mode} onChange={(m) => restart({ mode: m })} format={(m) => (m === 'pattern' ? 'A pattern of bets' : 'A betting system')} />
         {isSystem ? (
           <>
