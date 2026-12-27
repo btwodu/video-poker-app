@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { toNumber } from '../src/craps/frac';
 import { findSpot, wheel } from '../src/roulette/bets';
-import { betRows, colourCounts, primerFigures, STEP_TITLES, toOne } from '../src/roulette/primer';
+import { betRows, colourCounts, narrateSpin, primerFigures, STEP_TITLES, toOne, trialPattern } from '../src/roulette/primer';
+import { analyse } from '../src/roulette/bets';
 
 const W = wheel('double'), S = wheel('single');
 
@@ -49,7 +50,35 @@ describe('the roulette how-to-play figures', () => {
       expect(f.pictures.greens.lit).toHaveLength(w.greens.length);
     }
   });
-  it('has eight steps', () => {
-    expect(STEP_TITLES).toHaveLength(8);
+  it('has nine steps, ending with spins to try', () => {
+    expect(STEP_TITLES).toHaveLength(9);
+    expect(STEP_TITLES[8]).toBe('Try a spin');
+  });
+});
+
+describe('the narrated spins', () => {
+  it('agree with the bet builder on every pocket of each wheel', () => {
+    for (const w of [W, S]) {
+      const byPocket = new Map(analyse(trialPattern(100, 500), w).byPocket.map((r) => [r.pocket, r.net]));
+      for (const pocket of w.pockets) {
+        const said = narrateSpin(w, pocket, 100, 500);
+        expect([pocket, said.net]).toEqual([pocket, byPocket.get(pocket)]);
+        expect(said.lit[0]).toBe(`straight:${pocket}`);
+        expect(said.text).toMatch(said.net > 0 ? /Up \$/ : /Down \$/);
+      }
+    }
+  });
+  it('have three results: the number, red, or neither', () => {
+    const nets = new Set(W.pockets.map((p) => narrateSpin(W, p, 100, 500).net));
+    // 17 is black: $35 won less $5 on red. A red number: $5 won less $1. Anything else: both lost.
+    expect([...nets].sort((a, b) => a - b)).toEqual([-600, 400, 3000]);
+  });
+  it('say what happened in words', () => {
+    expect(narrateSpin(W, '17', 100, 500).text).toBe('17, black. The number wins $35; the $5 on red loses. Up $30 on the spin.');
+    expect(narrateSpin(W, '3', 100, 500).text).toBe('3, red. Red wins $5; the $1 on 17 loses. Up $4 on the spin.');
+    expect(narrateSpin(W, '2', 100, 500).text).toBe('2, black. Both bets lose. Down $6 on the spin.');
+    expect(narrateSpin(W, '00', 100, 500).text).toBe('00, green. Both bets lose: red does not win on green. Down $6 on the spin.');
+    expect(narrateSpin(W, '3', 100, 500).lit).toEqual(['straight:3', 'red']);
+    expect(narrateSpin(W, '17', 100, 500).lit).toEqual(['straight:17', 'straight:17']);
   });
 });

@@ -4,6 +4,7 @@
  */
 import { frac, type Frac } from '../craps/frac';
 import { colourOf, findSpot, spotMath, type Cents, type Pattern, type Spot, type Wheel } from './bets';
+import { settleSpin } from './practice';
 
 export interface BetRow {
   id: string;
@@ -94,5 +95,38 @@ export function primerFigures(w: Wheel, inside: Cents, outside: Cents): PrimerFi
 
 export const STEP_TITLES = [
   'The idea', 'The pockets', 'One number', 'Red, black and the other even-money bets', 'Dozens and columns', 'Bets between numbers',
-  'Why the green pockets matter', 'What a payout means',
+  'Why the green pockets matter', 'What a payout means', 'Try a spin',
 ] as const;
+
+/** The two bets the try-it step plays every spin: an even-money bet and one number. */
+export const TRIAL_BETS = { outside: 'red', inside: 'straight:17' } as const;
+export const trialPattern = (inside: Cents, outside: Cents): Pattern => ({ [TRIAL_BETS.outside]: outside, [TRIAL_BETS.inside]: inside });
+
+export interface SpinStory {
+  pocket: string;
+  colour: 'red' | 'black' | 'green';
+  net: Cents;
+  /** The boxes to light: the pocket and any bet that won. */
+  lit: string[];
+  /** What the spin did to the two bets, in words. */
+  text: string;
+}
+
+const cash = (cents: Cents) => `$${(Math.abs(cents) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+
+/** One spin as it bears on the two trial bets. The sums come from the practice table's own settlement. */
+export function narrateSpin(w: Wheel, pocket: string, inside: Cents, outside: Cents): SpinStory {
+  const settled = settleSpin(trialPattern(inside, outside), w, pocket);
+  const colour = colourOf(pocket);
+  const red = settled.lines.find((l) => l.id === TRIAL_BETS.outside)!, number = settled.lines.find((l) => l.id === TRIAL_BETS.inside)!;
+  const numberName = TRIAL_BETS.inside.split(':')[1];
+  const lit = [`straight:${pocket}`, ...settled.lines.filter((l) => l.net > 0).map((l) => l.id)];
+  const result = settled.net > 0 ? `Up ${cash(settled.net)} on the spin.` : `Down ${cash(settled.net)} on the spin.`;
+  let what: string;
+  if (red.net > 0 && number.net > 0) what = `Both bets win: red ${cash(red.net)} and the number ${cash(number.net)}.`;
+  else if (number.net > 0) what = `The number wins ${cash(number.net)}; the ${cash(red.amount)} on red loses.`;
+  else if (red.net > 0) what = `Red wins ${cash(red.net)}; the ${cash(number.amount)} on ${numberName} loses.`;
+  else if (colour === 'green') what = 'Both bets lose: red does not win on green.';
+  else what = 'Both bets lose.';
+  return { pocket, colour, net: settled.net, lit, text: `${pocket}, ${colour}. ${what} ${result}` };
+}

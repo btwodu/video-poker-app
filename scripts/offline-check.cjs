@@ -638,13 +638,13 @@ const shots = process.argv[2];
     assert.match(await page.locator('main').innerText(), /New to the game\? How to play walks through one round first/);
     step('craps: how-to-play walk-through shows each step with its picture and figures, then narrates real throws');
 
-    // Roulette primer: eight steps for someone who has never played, each with a picture of the layout.
+    // Roulette primer: nine steps for someone who has never played, each with a picture of the layout.
     await page.evaluate(() => localStorage.removeItem('crb.v1.roulette.builder'));
     await page.goto(URL);
     await page.locator('a.tile[href="#/roulette-primer"]').click();
     await page.waitForSelector('.primer-step');
     const litSpots = () => page.locator('.roulette-layout .felt-area.lit').evaluateAll((els) => els.map((e) => e.getAttribute('data-spot')));
-    assert.match(await primer(), /Step 1 of 8[\s\S]*one of 38 numbered pockets[\s\S]*On a machine: choose a chip size/i);
+    assert.match(await primer(), /Step 1 of 9[\s\S]*one of 38 numbered pockets[\s\S]*On a machine: choose a chip size/i);
     assert.equal(await page.locator('.roulette-layout [role=button]').count(), 0);
     await nextStep();
     assert.equal(await page.locator('.pocket-strip [data-pocket]').count(), 38);
@@ -672,8 +672,34 @@ const shots = process.argv[2];
     assert.deepEqual((await litSpots()).sort(), ['straight:0', 'straight:00']);
     await shot('roulette-primer-greens');
     await nextStep();
-    assert.match(await primer(), /Step 8 of 8[\s\S]*1 to 1 means[\s\S]*\$5 on 19–36 wins \$5, so \$10 comes back[\s\S]*2 for 1[\s\S]*“pays \$10” on a \$5 bet/i);
+    assert.match(await primer(), /Step 8 of 9[\s\S]*1 to 1 means[\s\S]*\$5 on 19–36 wins \$5, so \$10 comes back[\s\S]*2 for 1[\s\S]*“pays \$10” on a \$5 bet/i);
+    await nextStep();
+    // The last step spins for real. The wheel is random, so the checks hold for any pocket.
+    assert.match(await primer(), /Step 9 of 9[\s\S]*No spin yet/i);
     assert.equal(await page.getByRole('button', { name: /^Next: / }).count(), 0);
+    assert.deepEqual((await litSpots()).sort(), ['red', 'straight:17']);
+    const spinTally = async (label) => (await page.locator('.primer-scores div', { hasText: label }).locator('strong').innerText());
+    const redPockets = new Set(['1', '3', '5', '7', '9', '12', '14', '16', '18', '19', '21', '23', '25', '27', '30', '32', '34', '36']);
+    let total = 0, ahead = 0, behind = 0;
+    for (let i = 0; i < 40; i++) {
+      await page.getByRole('button', { name: 'Spin the wheel' }).click();
+      const said = await page.locator('.primer-throws li.newest').innerText();
+      const m = /^(\d+), (red|black|green)\. .* (Up|Down) \$(\d+) on the spin\.$/.exec(said);
+      assert.ok(m, said);
+      const expected = m[1] === '17' ? 30 : redPockets.has(m[1]) ? 4 : -6;
+      assert.equal((m[3] === 'Up' ? 1 : -1) * Number(m[4]), expected, said);
+      assert.equal(m[2], redPockets.has(m[1]) ? 'red' : ['0', '00'].includes(m[1]) ? 'green' : 'black', said);
+      assert.equal(await page.locator('.spin-result .pocket').innerText(), m[1]);
+      assert.ok((await litSpots()).includes(`straight:${m[1]}`));
+      assert.equal((await litSpots()).includes('red'), redPockets.has(m[1]));
+      total += expected; if (expected > 0) ahead++; else behind++;
+    }
+    assert.equal(await spinTally('Spins ahead'), String(ahead));
+    assert.equal(await spinTally('Spins behind'), String(behind));
+    assert.equal(await spinTally('Result'), `${total < 0 ? '−' : total > 0 ? '+' : ''}$${Math.abs(total)}`);
+    assert.ok(await page.locator('.primer-throws li').count() <= 6);
+    assert.equal(await page.locator('.roulette-layout .felt-chip').count(), 2);
+    await shot('roulette-primer-try');
     // A single zero wheel changes the count, the greens and the cost.
     await page.evaluate(() => localStorage.setItem('crb.v1.roulette.builder', JSON.stringify({ wheelId: 'single' })));
     await page.reload();
@@ -685,7 +711,10 @@ const shots = process.argv[2];
     await page.evaluate(() => localStorage.removeItem('crb.v1.roulette.builder'));
     await page.goto(URL + '#/roulette-help');
     assert.match(await page.locator('main').innerText(), /New to the game\?[\s\S]*How to play walks through the pockets/i);
-    step('roulette: how-to-play walk-through shows each step with its picture and figures, and follows the wheel');
+    await page.goto(URL + '#/roulette-table');
+    await page.waitForSelector('text=New to the game?');
+    assert.match(await page.locator('main').innerText(), /New to the game\? How to play walks through the bets first/);
+    step('roulette: how-to-play walk-through shows each step with its picture and figures, follows the wheel, then narrates real spins');
 
     // Roulette: build the two-dozen pattern and read off the outcome table.
     await page.goto(URL);

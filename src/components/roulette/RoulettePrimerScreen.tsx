@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { percent } from '../../craps/frac';
 import { colourOf, findSpot, type Spot } from '../../roulette/bets';
-import { primerFigures, STEP_TITLES, toOne, type BetRow, type Picture } from '../../roulette/primer';
+import { narrateSpin, primerFigures, STEP_TITLES, toOne, trialPattern, type BetRow, type Picture, type SpinStory } from '../../roulette/primer';
+import { spinPocket } from '../../roulette/practice';
 import { loadBuilder, playWheel, ROULETTE } from '../../roulette/storage';
 import { Page, Section } from '../common';
 import { RouletteFooter } from './RouletteHelp';
@@ -10,12 +11,26 @@ import { RouletteLayout } from './RouletteLayout';
 const dollars = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 const words = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items[0]);
 
+interface Trial { net: number; won: number; lost: number; spins: (SpinStory & { n: number })[] }
+const freshTrial = (): Trial => ({ net: 0, won: 0, lost: 0, spins: [] });
+const SHOWN = 6;
+
 /** A walk-through of roulette on a machine for someone who has never played. */
 export function RoulettePrimerScreen() {
   const w = useMemo(() => { const b = loadBuilder(); return playWheel(b.wheelId, b.highPays); }, []);
   const chips = ROULETTE.builder.chipsCents;
   const f = useMemo(() => primerFigures(w, chips[0], chips[1]), [w, chips]);
   const [step, setStep] = useState(0);
+  const [trial, setTrial] = useState<Trial>(freshTrial);
+  /** One spin of the try-it step. Both bets stay up from spin to spin. */
+  const spin = () => {
+    const story = narrateSpin(w, spinPocket(w, Math.random), f.inside, f.outside);
+    setTrial({
+      net: trial.net + story.net, won: trial.won + (story.net > 0 ? 1 : 0), lost: trial.lost + (story.net < 0 ? 1 : 0),
+      spins: [{ ...story, n: (trial.spins[0]?.n ?? 0) + 1 }, ...trial.spins].slice(0, SHOWN),
+    });
+  };
+  const latest = trial.spins[0];
   const go = (to: number) => { setStep(to); window.scrollTo(0, 0); };
   const row = (id: string) => f.rows.find((r) => r.id === id) as BetRow;
   const straight = row('straight:17'), red = row('red'), dozen = row('dozen:2');
@@ -25,7 +40,7 @@ export function RoulettePrimerScreen() {
   const last = STEP_TITLES.length - 1;
   const of = (r: BetRow) => `${r.covers} of ${f.pockets}`;
 
-  const steps: { text: ReactNode; picture?: Picture; caption: string; strip?: boolean }[] = [
+  const steps: { text: ReactNode; picture?: Picture; caption: string; strip?: boolean; trial?: boolean }[] = [
     {
       picture: f.pictures.empty, caption: 'The layout, turned to fit a phone: numbers down the middle, the other bets around them.',
       text: (
@@ -131,6 +146,17 @@ export function RoulettePrimerScreen() {
         </>
       ),
     },
+    {
+      trial: true,
+      picture: { pattern: trialPattern(f.inside, f.outside), lit: latest ? latest.lit : ['red', 'straight:17'] },
+      caption: latest ? `The ball landed on ${latest.pocket}. Both bets stay up for the next spin.` : `${dollars(f.outside)} on red and ${dollars(f.inside)} on 17, ready to spin.`,
+      text: (
+        <>
+          <p>Now watch it happen. Two bets are down for you: {dollars(f.outside)} on red and {dollars(f.inside)} straight up on 17. Spin and read what each result does to them.</p>
+          <p>Nothing here is real money, and the wheel is random. A run of reds, or a long wait for 17, says nothing about the next spin.</p>
+        </>
+      ),
+    },
   ];
   const s = steps[step];
 
@@ -146,7 +172,27 @@ export function RoulettePrimerScreen() {
           <div className="pocket-strip" role="img" aria-label={`${f.colours.red} red pockets, ${f.colours.black} black and ${f.colours.green} green`}>
             {w.pockets.map((p) => <span key={p} data-pocket={p} className={`pocket small pocket-${colourOf(p)}`}>{p}</span>)}
           </div>
-        ) : s.picture && <RouletteLayout wheel={w} pattern={s.picture.pattern} lit={s.picture.lit} caption={s.caption} />}
+        ) : s.picture && (
+          <>
+            {s.trial && (
+              <>
+                {latest && <p className="spin-result"><span className={`pocket pocket-${latest.colour}`} aria-label={`The ball landed on ${latest.pocket}`}>{latest.pocket}</span></p>}
+                <button type="button" className="btn" onClick={spin}>Spin the wheel</button>
+                <div className="scores primer-scores">
+                  <div><strong>{trial.won}</strong><span>Spins ahead</span></div>
+                  <div><strong>{trial.lost}</strong><span>Spins behind</span></div>
+                  <div><strong>{trial.net < 0 ? '−' : trial.net > 0 ? '+' : ''}{dollars(Math.abs(trial.net))}</strong><span>Result</span></div>
+                </div>
+                {trial.spins.length === 0 ? <p className="small center">No spin yet.</p> : (
+                  <ol className="primer-throws" aria-label="The spins so far, newest first" aria-live="polite">
+                    {trial.spins.map((t, i) => <li key={t.n} className={`throw-${t.net > 0 ? 'win' : 'lose'}${i === 0 ? ' newest' : ''}`}>{t.text}</li>)}
+                  </ol>
+                )}
+              </>
+            )}
+            <RouletteLayout wheel={w} pattern={s.picture.pattern} lit={s.picture.lit} caption={s.caption} />
+          </>
+        )}
         <p className="small center layout-hint">{s.caption}</p>
         <div className="primer-nav">
           <button type="button" className="btn ghost" disabled={step === 0} onClick={() => go(step - 1)}>Back</button>

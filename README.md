@@ -90,7 +90,7 @@ claims no edge and leaves out betting systems and "due number" tracking (the hel
 | Practice table | `#/roulette-table` | Spin a pattern against a plan: the bets, a loss limit, a win goal and a spin count; each spin marked on or off plan; exact average cost beside the actual result |
 | Betting systems | `#/roulette-systems` | Flat, Martingale, Grand Martingale, target per run, Fibonacci, D'Alembert and Paroli on one bet, or on two dozens or two columns together: chance of finishing ahead, typical and worst sessions, average cost, and the exact losing-run ladder |
 | Payout drills | `#/roulette-drills` | Multiple choice: what a bet wins, what comes back counting the bet, and the net result of a whole spin; score and weak spots kept |
-| How to play | `#/roulette-primer` | An eight-step walk-through for someone who has never played, written for a machine: the pockets, each kind of bet on the layout, why the green pockets set the cost, "to 1" against "for 1" |
+| How to play | `#/roulette-primer` | A nine-step walk-through for someone who has never played, written for a machine: the pockets, each kind of bet on the layout, why the green pockets set the cost, "to 1" against "for 1", then spins to try with each result explained |
 | Bet builder | `#/roulette` | Wheel choice, tappable layout, result on every number, outcome table, cost per spin and hour, session risk, saved patterns |
 | Help | `#/roulette-help` | What the wheel costs, what to check on a machine ("to 1" against "for 1"), what is an estimate, what is left out |
 
