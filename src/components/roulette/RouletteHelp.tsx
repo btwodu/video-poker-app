@@ -17,6 +17,13 @@ export function RouletteHelp() {
   const topLine = spotMath(findSpot(double, 'basket:0-00-1-2-3') as Spot, double).edge;
   return (
     <Page title="Roulette help" back="#/roulette">
+      <Section title="New to the game?">
+        <p>
+          <a href="#/roulette-primer">How to play</a> walks through the pockets, each kind of bet and what a payout means, on the layout. Start
+          there if you have not played before.
+        </p>
+      </Section>
+
       <Section title="What this is">
         <p>
           A way to lay out any pattern of roulette bets and see exactly what it does: the result on every pocket, how often a spin wins,

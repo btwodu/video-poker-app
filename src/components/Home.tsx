@@ -139,6 +139,12 @@ export function Home({ goal, setGoal }: { goal: GoalId; setGoal: (g: GoalId) => 
 
         <h2 className="section-title">Roulette</h2>
         <div className="tiles">
+          <a className="tile planner-tile" href="#/roulette-primer">
+            <span className="tile-main">
+              <span className="tile-name">How to play</span>
+              <span className="tile-line">New to roulette: the pockets, the bets and what they pay, on the layout</span>
+            </span>
+          </a>
           <a className="tile planner-tile" href="#/roulette">
             <span className="tile-main">
               <span className="tile-name">Bet builder</span>

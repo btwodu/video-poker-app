@@ -20,17 +20,23 @@ const OUTSIDE_TEXT: Record<string, string> = { low: '1–18', high: '19–36', e
  * streets and six lines are dots, shown one kind at a time so each is big enough to tap.
  * Each number shows what the whole pattern would win or lose if it came up.
  */
-export function RouletteLayout({ wheel, pattern, mode, selected, results, onTap }: {
-  wheel: Wheel; pattern: Pattern; mode: DotMode | 'number'; selected: string | null;
+export function RouletteLayout({ wheel, pattern, mode = 'number', selected = null, results = null, onTap, lit = null, caption = 'Roulette layout' }: {
+  wheel: Wheel; pattern: Pattern; mode?: DotMode | 'number'; selected?: string | null;
   /** Result of the whole pattern on each pocket, in cents; omitted when nothing is bet. */
-  results: Map<string, number> | null; onTap: (spot: Spot) => void;
+  results?: Map<string, number> | null;
+  /** Without `onTap` the layout is a picture: `lit` names the boxes to draw attention to and the rest are faded. */
+  onTap?: (spot: Spot) => void; lit?: string[] | null; caption?: string;
 }) {
   const spots = spotsFor(wheel);
-  const key = (s: Spot) => (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(s); } };
+  const picture = !onTap;
+  const key = (s: Spot) => (e: React.KeyboardEvent) => { if (onTap && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onTap(s); } };
+  const press = (s: Spot) => (onTap
+    ? { role: 'button', tabIndex: 0, 'aria-label': label(s), 'aria-pressed': selected === s.id, onClick: () => onTap(s), onKeyDown: key(s) }
+    : { 'aria-hidden': true });
   const label = (s: Spot) => `${s.label}${pattern[s.id] ? `, ${short(pattern[s.id])} bet` : ''}`;
 
   return (
-    <svg className="felt-layout roulette-layout" viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} role="group" aria-label="Roulette layout">
+    <svg className={`felt-layout roulette-layout${picture ? ' picture' : ''}`} viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} role={picture ? 'img' : 'group'} aria-label={caption}>
       {spots.map((s) => {
         const r = spotRect(s, wheel);
         if (!r) return null;
@@ -41,8 +47,8 @@ export function RouletteLayout({ wheel, pattern, mode, selected, results, onTap 
         const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
         return (
           <g
-            key={s.id} role="button" tabIndex={0} aria-label={label(s)} aria-pressed={selected === s.id}
-            className={`felt-area r-${colour}${selected === s.id ? ' selected' : ''}`} onClick={() => onTap(s)} onKeyDown={key(s)}
+            key={s.id} data-spot={s.id} {...press(s)}
+            className={`felt-area r-${colour}${selected === s.id ? ' selected' : ''}${picture && lit ? (lit.includes(s.id) ? ' lit' : ' faded') : ''}`}
           >
             <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={3} />
             {straight ? (
@@ -65,14 +71,11 @@ export function RouletteLayout({ wheel, pattern, mode, selected, results, onTap 
       {spots.map((s) => {
         const p = spotPoint(s, wheel);
         if (!p) return null;
-        const active = modeOf(s) === mode;
+        const active = !picture && modeOf(s) === mode;
         const amount = pattern[s.id] ?? 0;
         if (!active) return amount > 0 ? <Chip key={s.id} x={p.x} y={p.y} amount={amount} /> : null;
         return (
-          <g
-            key={s.id} role="button" tabIndex={0} aria-label={label(s)} aria-pressed={selected === s.id}
-            className={`r-dot${selected === s.id ? ' selected' : ''}${amount > 0 ? ' has-bet' : ''}`} onClick={() => onTap(s)} onKeyDown={key(s)}
-          >
+          <g key={s.id} {...press(s)} className={`r-dot${selected === s.id ? ' selected' : ''}${amount > 0 ? ' has-bet' : ''}`}>
             <circle className="r-dot-hit" cx={p.x} cy={p.y} r={s.type === 'sixLine' || s.type === 'street' ? 10 : 12} />
             {amount > 0 ? <Chip x={p.x} y={p.y} amount={amount} /> : <circle className="r-dot-mark" cx={p.x} cy={p.y} r={5} />}
           </g>

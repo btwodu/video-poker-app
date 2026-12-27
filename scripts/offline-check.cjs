@@ -26,7 +26,7 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 21);
+    assert.equal(await page.locator('.tile').count(), 22);
     await shot('home');
     assert.match(await page.locator('.version-line').innerText(), /^Version built .+ · [0-9a-f]{7}$/);
     step('home shows 9 game tiles and the planner');
@@ -562,7 +562,7 @@ const shots = process.argv[2];
 
     // Craps primer: nine steps for someone who has never played, each with a picture.
     await page.goto(URL);
-    await page.locator('.tile', { hasText: 'How to play' }).click();
+    await page.locator('a.tile[href="#/craps-primer"]').click();
     await page.waitForSelector('.primer-step');
     const primer = () => page.locator('main').innerText();
     const nextStep = () => page.getByRole('button', { name: /^Next: / }).click();
@@ -637,6 +637,55 @@ const shots = process.argv[2];
     await page.waitForSelector('.puck');
     assert.match(await page.locator('main').innerText(), /New to the game\? How to play walks through one round first/);
     step('craps: how-to-play walk-through shows each step with its picture and figures, then narrates real throws');
+
+    // Roulette primer: eight steps for someone who has never played, each with a picture of the layout.
+    await page.evaluate(() => localStorage.removeItem('crb.v1.roulette.builder'));
+    await page.goto(URL);
+    await page.locator('a.tile[href="#/roulette-primer"]').click();
+    await page.waitForSelector('.primer-step');
+    const litSpots = () => page.locator('.roulette-layout .felt-area.lit').evaluateAll((els) => els.map((e) => e.getAttribute('data-spot')));
+    assert.match(await primer(), /Step 1 of 8[\s\S]*one of 38 numbered pockets[\s\S]*On a machine: choose a chip size/i);
+    assert.equal(await page.locator('.roulette-layout [role=button]').count(), 0);
+    await nextStep();
+    assert.equal(await page.locator('.pocket-strip [data-pocket]').count(), 38);
+    assert.equal(await page.locator('.pocket-strip .pocket-red').count(), 18);
+    assert.equal(await page.locator('.pocket-strip .pocket-green').count(), 2);
+    assert.match(await primer(), /plus 0 and 00\. Of the 36 numbers, 18 are red and 18 are black[\s\S]*double zero wheel/i);
+    await shot('roulette-primer-pockets');
+    await nextStep();
+    assert.match(await primer(), /1 of 38 pockets, 2\.6% of spins\. It pays 35 to 1, so \$1 wins \$35/i);
+    assert.deepEqual(await litSpots(), ['straight:17']);
+    await nextStep();
+    assert.match(await primer(), /pay 1 to 1: \$5 wins \$5[\s\S]*18 of 38 pockets, 47\.4% of spins[\s\S]*both lose on green/i);
+    assert.equal((await litSpots()).length, 24);
+    await nextStep();
+    assert.match(await primer(), /12 of 38 pockets, 31\.6% of spins, and pay 2 to 1: \$5 wins \$10[\s\S]*printed only on the column boxes/i);
+    await nextStep();
+    assert.match(await primer(), /Split[\s\S]*2\s+17 to 1\s+5\.3%[\s\S]*Street[\s\S]*3\s+11 to 1\s+7\.9%[\s\S]*Corner[\s\S]*4\s+8 to 1\s+10\.5%[\s\S]*Six line[\s\S]*6\s+5 to 1\s+15\.8%/i);
+    assert.equal((await litSpots()).length, 15);
+    assert.equal(await page.locator('.roulette-layout .felt-chip').count(), 4);
+    await shot('roulette-primer-between');
+    await nextStep();
+    assert.match(await primer(), /as if the wheel had 36 pockets\. It has 38/i);
+    assert.match(await primer(), /Straight up\s+1\s+35 to 1\s+37 to 1[\s\S]*Dozen or column\s+12\s+2 to 1\s+2\.17 to 1[\s\S]*Even-money bets\s+18\s+1 to 1\s+1\.11 to 1/i);
+    assert.match(await primer(), /5\.26% of whatever you bet[\s\S]*costs 7\.89%[\s\S]*a number is never “due”/i);
+    assert.deepEqual((await litSpots()).sort(), ['straight:0', 'straight:00']);
+    await shot('roulette-primer-greens');
+    await nextStep();
+    assert.match(await primer(), /Step 8 of 8[\s\S]*1 to 1 means[\s\S]*\$5 on 19–36 wins \$5, so \$10 comes back[\s\S]*2 for 1[\s\S]*“pays \$10” on a \$5 bet/i);
+    assert.equal(await page.getByRole('button', { name: /^Next: / }).count(), 0);
+    // A single zero wheel changes the count, the greens and the cost.
+    await page.evaluate(() => localStorage.setItem('crb.v1.roulette.builder', JSON.stringify({ wheelId: 'single' })));
+    await page.reload();
+    await page.waitForSelector('.primer-step');
+    assert.match(await primer(), /one of 37 numbered pockets/i);
+    for (let i = 0; i < 6; i++) await nextStep();
+    assert.match(await primer(), /It has 37[\s\S]*2\.70% of whatever you bet/i);
+    assert.doesNotMatch(await primer(), /One bet is worse/i);
+    await page.evaluate(() => localStorage.removeItem('crb.v1.roulette.builder'));
+    await page.goto(URL + '#/roulette-help');
+    assert.match(await page.locator('main').innerText(), /New to the game\?[\s\S]*How to play walks through the pockets/i);
+    step('roulette: how-to-play walk-through shows each step with its picture and figures, and follows the wheel');
 
     // Roulette: build the two-dozen pattern and read off the outcome table.
     await page.goto(URL);
