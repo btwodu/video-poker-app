@@ -59,6 +59,24 @@ export function PlannerHelp() {
         </ul>
       </Section>
 
+      <Section title="Displays that look nearly ready">
+        <p>
+          Many games show progress toward a feature: frames around a column, a pot filling up, symbols that stay for a few spins. Some of it is
+          real state the game carries from spin to spin; some is decoration. Either way, treat it the same.
+        </p>
+        <ul className="plain">
+          <li><strong>A state you see most of the time is the game's normal state.</strong> If a column looks one step from paying on most spins, “nearly ready” tells you almost nothing about the next few.</li>
+          <li><strong>It is already in the payback.</strong> Whatever the display is worth is averaged into the game's percentage. It is not something extra on top.</li>
+          <li><strong>A short countdown is a small ask repeated.</strong> Progress that lasts a few spins invites “just a few more”, and new progress usually appears before the old runs out, so there is rarely a moment with nothing pending.</li>
+          <li><strong>Another denomination's board is not a better deal.</strong> Games often keep a separate board for each denomination. One that looks further along does not cover the larger bet.</li>
+          <li><strong>So the stop rule must not depend on the screen.</strong> “I'll leave when nothing is close” rarely fires. Stop on the bankroll, the spins or the bonus this plan was built around.</li>
+        </ul>
+        <p className="muted small">
+          This is reasoning, not a figure for any particular game. The app has no source for how a game's display relates to its feature odds. To
+          measure it yourself, count how often a “nearly ready” state completes before it expires, over several sessions.
+        </p>
+      </Section>
+
       <Section title="What the log can tell you">
         <p>
           For each game the log shows the observed spins per bonus as total estimated spins ÷ bonuses (k), with ±1/√k
