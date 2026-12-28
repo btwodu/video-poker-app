@@ -292,6 +292,7 @@ const shots = process.argv[2];
     assert.match(help, /P = 1 − exp\(−c × B ÷ \(d × n\)\)/);
     assert.match(help, /The app has no source for it and no way to\s+check it/);
     assert.match(help, /0\.93 for low, 0\.85 for medium, 0\.8 for high/);
+    assert.match(help, /Displays that look nearly ready[\s\S]*the stop rule must not depend on the screen[\s\S]*This is reasoning, not a figure for any particular game/i);
     step('planner: profile editor, denominations, loss rate, help');
 
     // Craps: bets for the table's rules, then the strategy comparison.
