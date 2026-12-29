@@ -717,6 +717,67 @@ const shots = process.argv[2];
     assert.match(await page.locator('main').innerText(), /New to the game\? How to play walks through the bets first/);
     step('roulette: how-to-play walk-through shows each step with its picture and figures, follows the wheel, then narrates real spins');
 
+    // Two machines: each has its own chips and keeps its own system settings.
+    await page.goto(URL + '#/roulette-systems');
+    await page.waitForSelector('[data-system=martingale]');
+    const machineButton = (name) => page.getByRole('group', { name: 'Machine' }).getByRole('button', { name });
+    const groupTexts = (name) => page.getByRole('group', { name }).getByRole('button').allInnerTexts();
+    assert.deepEqual(await groupTexts('Machine'), ['$1 to $100 chips', '25¢ to $2 chips']);
+    assert.deepEqual(await groupTexts('Base bet'), ['$1', '$5', '$25', '$100']);
+    await page.getByLabel('Systems bankroll').fill('345');
+    await machineButton('25¢ to $2 chips').click();
+    await page.waitForSelector('[data-system=grand]');
+    assert.deepEqual(await groupTexts('Base bet'), ['25¢', '50¢', '$1', '$2']);
+    assert.equal(await page.getByLabel('Systems bankroll').inputValue(), '20.00');
+    // The low-limit machine takes 50 chips on a bet, so its maximum follows the base bet and is not typed in.
+    const cap = () => page.getByRole('status', { name: 'Maximum bet' }).innerText();
+    assert.match(await cap(), /^\$25: 50 chips at 50¢/);
+    assert.equal(await page.locator('input[aria-label="Maximum bet"]').count(), 0);
+    // Double plus one at 50¢: five bets fit under the cap and cost $28.50; the sixth is over it.
+    await page.locator('[data-system=grand] summary').click();
+    const lowLadder = await page.locator('[data-system=grand] table').innerText();
+    assert.match(lowLadder, /0\s+\$0\.50\s+\$0\.50\s[\s\S]*1\s+\$1\.50\s+\$2\s[\s\S]*2\s+\$3\.50\s+\$5\.50\s[\s\S]*3\s+\$7\.50\s+\$13\s[\s\S]*4\s+\$15\.50\s+\$28\.50\s+4\.0%/);
+    assert.match(lowLadder, /5\s+\$31\.50 · over the maximum/);
+    assert.match(await page.locator('[data-system=flat]').innerText(), /Money bet: \$50 on average/); // 100 spins at 50¢
+    await shot('roulette-systems-low');
+    await page.getByRole('group', { name: 'Base bet' }).getByRole('button', { name: '25¢' }).click();
+    assert.match(await cap(), /^\$12\.50: 50 chips at 25¢/);
+    assert.match(await page.locator('[data-system=grand] table').innerText(), /4\s+\$7\.75\s+\$14\.25\s[\s\S]*5\s+\$15\.75 · over the maximum/);
+    await page.getByRole('group', { name: 'Base bet' }).getByRole('button', { name: '50¢' }).click();
+    await page.reload();
+    await page.waitForSelector('[data-system=grand]');
+    assert.match(await machineButton('25¢ to $2 chips').getAttribute('class'), /\bon\b/);
+    assert.match(await cap(), /^\$25: 50 chips at 50¢/);
+    // The primer's example bets and the practice table's system follow the machine.
+    await page.goto(URL + '#/roulette-primer');
+    await page.waitForSelector('.primer-step');
+    await nextStep(); await nextStep();
+    assert.match(await primer(), /\$0\.25 straight up on 17/);
+    await page.goto(URL + '#/roulette-table');
+    await page.waitForSelector('text=New to the game?');
+    assert.match(await machineButton('25¢ to $2 chips').getAttribute('class'), /\bon\b/);
+    await page.getByRole('button', { name: 'A betting system' }).click();
+    assert.match(await page.locator('main').innerText(), /\$0\.50 base on [^,]+, \$25\.00 maximum/);
+    assert.deepEqual(await groupTexts('Chip'), ['25¢', '50¢', '$1', '$2']);
+    await shot('roulette-table-low');
+    await machineButton('$1 to $100 chips').click();
+    assert.match(await page.locator('main').innerText(), /\$5\.00 base on [^,]+, \$500\.00 maximum/);
+    assert.deepEqual(await groupTexts('Chip'), ['$1', '$5', '$25', '$100']);
+    await page.getByRole('button', { name: 'A pattern of bets' }).click();
+    // The bet builder has the same switch, and the first machine's settings were left alone.
+    await page.goto(URL + '#/roulette');
+    await page.waitForSelector('.roulette-layout');
+    assert.deepEqual(await groupTexts('Chip'), ['$1', '$5', '$25', '$100']);
+    await machineButton('25¢ to $2 chips').click();
+    assert.deepEqual(await groupTexts('Chip'), ['25¢', '50¢', '$1', '$2']);
+    await machineButton('$1 to $100 chips').click();
+    await page.goto(URL + '#/roulette-systems');
+    await page.waitForSelector('[data-system=martingale]');
+    assert.equal(await page.getByLabel('Systems bankroll').inputValue(), '345.00');
+    assert.equal(await page.locator('input[aria-label="Maximum bet"]').inputValue(), '500.00');
+    await page.getByLabel('Systems bankroll').fill('200');
+    step('roulette: two machines, each with its own chips and system settings; the low-limit one caps a bet at 50 chips');
+
     // Roulette: build the two-dozen pattern and read off the outcome table.
     await page.goto(URL);
     await page.locator('.tile', { hasText: 'Bet builder' }).click();

@@ -3,12 +3,12 @@ import { percent } from '../../craps/frac';
 import { colourOf, findSpot, type Spot } from '../../roulette/bets';
 import { narrateSpin, primerFigures, STEP_TITLES, toOne, trialPattern, type BetRow, type Picture, type SpinStory } from '../../roulette/primer';
 import { spinPocket } from '../../roulette/practice';
-import { loadBuilder, playWheel, ROULETTE } from '../../roulette/storage';
+import { loadBuilder, loadMachine, playWheel } from '../../roulette/storage';
+import { cash as dollars } from '../../roulette/format';
 import { Page, Section } from '../common';
 import { RouletteFooter } from './RouletteHelp';
 import { RouletteLayout } from './RouletteLayout';
 
-const dollars = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 const words = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items[0]);
 
 interface Trial { net: number; won: number; lost: number; spins: (SpinStory & { n: number })[] }
@@ -18,7 +18,8 @@ const SHOWN = 6;
 /** A walk-through of roulette on a machine for someone who has never played. */
 export function RoulettePrimerScreen() {
   const w = useMemo(() => { const b = loadBuilder(); return playWheel(b.wheelId, b.highPays); }, []);
-  const chips = ROULETTE.builder.chipsCents;
+  // The example bets are in the chips of the machine in use: its smallest on a number, the next on an outside bet.
+  const chips = useMemo(() => loadMachine().chipsCents, []);
   const f = useMemo(() => primerFigures(w, chips[0], chips[1]), [w, chips]);
   const [step, setStep] = useState(0);
   const [trial, setTrial] = useState<Trial>(freshTrial);

@@ -21,17 +21,15 @@
     "evenMoney": 1
   },
   "machines": {
-    "comment": "The machines the player uses, each with its own chips and its own saved system settings. Chip values are as the player reported them. The maximum bets are placeholders to edit on the Betting systems screen, not read off a machine.",
+    "comment": "The machines the player uses, each with its own chips and its own saved system settings. Chip values are as the player reported them. maxChips is the low-limit machine's cap as the player reported it: 50 chips on a bet at whatever denomination is in play, so its maximum follows the base bet. The other machine's maximum is a placeholder to edit on the Betting systems screen, not read off a machine.",
     "default": "standard",
     "list": [
       { "id": "standard", "name": "$1 to $100 chips", "short": "$1–$100", "chipsCents": [100, 500, 2500, 10000], "defaultChipCents": 100, "defaultBaseCents": 500, "defaultMaxBetCents": 50000, "defaultBankrollCents": 20000 },
-      { "id": "low", "name": "25¢ to $2 chips", "short": "25¢–$2", "chipsCents": [25, 50, 100, 200], "defaultChipCents": 25, "defaultBaseCents": 50, "defaultMaxBetCents": 5000, "defaultBankrollCents": 2000 }
+      { "id": "low", "name": "25¢ to $2 chips", "short": "25¢–$2", "chipsCents": [25, 50, 100, 200], "defaultChipCents": 25, "defaultBaseCents": 50, "defaultMaxBetCents": 2500, "maxChips": 50, "defaultBankrollCents": 2000 }
     ]
   },
   "builder": {
     "comment": "Bet builder choices. Spins per hour is the player's own estimate of pace, not a measured figure.",
-    "chipsCents": [100, 500, 2500, 10000],
-    "defaultChipCents": 100,
     "spinsPerHourChoices": [30, 50, 80],
     "defaultSpinsPerHour": 50,
     "hoursChoices": [1, 2, 3],
@@ -56,8 +54,6 @@
     "sessions": 4000,
     "paroliWins": 3,
     "ladderSteps": 12,
-    "defaultBaseCents": 500,
-    "defaultMaxBetCents": 50000,
     "betChoices": ["red", "black", "even", "odd", "low", "high", "dozen:1", "dozen:2", "dozen:3", "column:1", "column:2", "column:3",
       "dozen:1+dozen:2", "dozen:1+dozen:3", "dozen:2+dozen:3", "column:1+column:2", "column:1+column:3", "column:2+column:3"],
     "defaultBet": "red",

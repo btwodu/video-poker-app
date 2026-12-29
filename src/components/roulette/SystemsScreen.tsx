@@ -2,21 +2,26 @@ import { useMemo, useState } from 'react';
 import { percent } from '../../craps/frac';
 import { findSpot, spotMath, spotRisk, type Spot } from '../../roulette/bets';
 import { compareProgressions, findProgression, fits, losingRun, type SessionPlan } from '../../roulette/progressions';
-import { loadBuilder, loadSystems, playWheel, ROULETTE, saveSystems, type SystemsState } from '../../roulette/storage';
+import { loadBuilder, loadMachine, loadSystems, playWheel, ROULETTE, saveSystems, withCap, type Machine, type SystemsState } from '../../roulette/storage';
+import { cash, chipLabel } from '../../roulette/format';
+import { MachineSwitch } from './MachineSwitch';
 import { Chips, Page, Section } from '../common';
 import { MoneyInput } from '../planner/MoneyInput';
 import { RouletteFooter } from './RouletteHelp';
 
 const approx = (p: number) => (p > 0 && p < 0.005 ? '< 1%' : `≈ ${Math.round(p * 100)}%`);
-const whole = (cents: number) => `${cents < 0 ? '−' : cents > 0 ? '+' : ''}$${Math.round(Math.abs(cents) / 100).toLocaleString('en-US')}`;
-const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
 const tiny = (p: number) => (p < 0.001 ? '< 0.1%' : `${(p * 100).toFixed(1)}%`);
 
 /** Betting progressions on one bet, side by side: what each does to a session, and what it costs. */
 export function SystemsScreen() {
-  const [st, setSt] = useState<SystemsState>(loadSystems);
-  const update = (change: Partial<SystemsState>) => { const next = { ...st, ...change }; setSt(next); saveSystems(next); };
-  const { builder, progressions: cfg } = ROULETTE;
+  const [machine, setMachine] = useState<Machine>(loadMachine);
+  const [st, setSt] = useState<SystemsState>(() => loadSystems());
+  const update = (change: Partial<SystemsState>) => { const next = withCap({ ...st, ...change }, machine); setSt(next); saveSystems(next, machine); };
+  const { progressions: cfg } = ROULETTE;
+  // With a base bet under a dollar, whole dollars hide the figures, so amounts keep their cents.
+  const fine = st.baseCents % 100 !== 0;
+  const dollars = (cents: number) => (fine ? cash(cents) : `$${Math.round(cents / 100).toLocaleString('en-US')}`);
+  const whole = (cents: number) => `${cents < 0 ? '−' : cents > 0 ? '+' : ''}${dollars(Math.abs(cents))}`;
   const w = useMemo(() => { const b = loadBuilder(); return playWheel(b.wheelId, b.highPays); }, []);
   const spot = (findSpot(w, st.betId) ?? findSpot(w, cfg.defaultBet)) as Spot;
   const math = spotMath(spot, w);
@@ -39,6 +44,8 @@ export function SystemsScreen() {
       </Section>
 
       <Section title="The bet and the session">
+        <MachineSwitch value={machine} onChange={(m) => { setMachine(m); setSt(loadSystems(m)); }} />
+        <p className="muted small">Each machine keeps its own settings below.</p>
         <label className="plan-select">
           <span>Bet</span>
           <select aria-label="Bet" value={spot.id} onChange={(e) => update({ betId: e.target.value })}>
@@ -55,20 +62,25 @@ export function SystemsScreen() {
           </p>
         )}
         <p className="field-label">{paired ? 'Base bet on each box' : 'Base bet'}</p>
-        <Chips label="Base bet" options={builder.chipsCents} value={st.baseCents} onChange={(v) => update({ baseCents: v })} format={(v) => `$${v / 100}`} />
+        <Chips label="Base bet" options={machine.chipsCents} value={st.baseCents} onChange={(v) => update({ baseCents: v })} format={chipLabel} />
         <p className="field-label">Target per run</p>
         <Chips label="Target per run" options={cfg.targetChoices} value={st.targetUnits} onChange={(v) => update({ targetUnits: v })} format={(v) => dollars(v * st.baseCents)} />
         <p className="muted small">Used only by the “Target per run” system below: what one win should leave you ahead after a run of losses.</p>
         <p className="field-label">{paired ? 'Largest bet the machine takes on one box' : 'Largest bet the machine takes'}</p>
-        <MoneyInput label="Maximum bet" initial={st.maxBetCents} onChange={(c) => update({ maxBetCents: c ?? 0 })} />
+        {machine.maxChips ? (
+          <p className="small" role="status" aria-label="Maximum bet">
+            <strong>{cash(st.maxBetCents)}</strong>: {machine.maxChips} chips at {chipLabel(st.baseCents)}. This machine takes at most {machine.maxChips} chips
+            on a bet at whatever denomination is in play, so the maximum follows the base bet.
+          </p>
+        ) : <MoneyInput key={`max-${machine.id}`} label="Maximum bet" initial={st.maxBetCents} onChange={(c) => update({ maxBetCents: c ?? 0 })} />}
         <p className="field-label">Bankroll for the session</p>
-        <MoneyInput label="Systems bankroll" initial={st.bankrollCents} onChange={(c) => update({ bankrollCents: c ?? 0 })} />
+        <MoneyInput key={`bank-${machine.id}`} label="Systems bankroll" initial={st.bankrollCents} onChange={(c) => update({ bankrollCents: c ?? 0 })} />
         <p className="field-label">Spins</p>
         <Chips label="Spins" options={cfg.spinChoices} value={st.spins} onChange={(v) => update({ spins: v })} />
         <p className="field-label">Stop when this far behind (optional)</p>
-        <MoneyInput label="Systems loss limit" initial={st.lossLimit || undefined} onChange={(c) => update({ lossLimit: c ?? 0 })} />
+        <MoneyInput key={`loss-${machine.id}`} label="Systems loss limit" initial={st.lossLimit || undefined} onChange={(c) => update({ lossLimit: c ?? 0 })} />
         <p className="field-label">Stop when this far ahead (optional)</p>
-        <MoneyInput label="Systems win goal" initial={st.winGoal || undefined} onChange={(c) => update({ winGoal: c ?? 0 })} />
+        <MoneyInput key={`goal-${machine.id}`} label="Systems win goal" initial={st.winGoal || undefined} onChange={(c) => update({ winGoal: c ?? 0 })} />
         <p className="muted small">The maximum bet is on the machine's help screen or the table's sign. It decides how far a losing run can be chased.</p>
       </Section>
 

@@ -4,8 +4,10 @@ import config from '../src/data/roulette.json';
 import { analyse, findSpot, wheel } from '../src/roulette/bets';
 import { losingRun, compareProgressions } from '../src/roulette/progressions';
 import { settleSpin } from '../src/roulette/practice';
+import { cash, chipLabel } from '../src/roulette/format';
+import { narrateSpin } from '../src/roulette/primer';
 import {
-  DEFAULT_MACHINE, loadBuilder, loadMachine, loadSystems, loadTable, machineById, MACHINES, saveBuilder, saveMachine, saveSystems, saveTable,
+  DEFAULT_MACHINE, loadBuilder, loadMachine, loadSystems, loadTable, machineById, MACHINES, saveBuilder, saveMachine, saveSystems, saveTable, withCap,
 } from '../src/roulette/storage';
 
 const W = wheel('double');
@@ -28,11 +30,16 @@ describe('the machines', () => {
     }
   });
   it('leave the first machine as it was before there was a choice', () => {
-    expect(standard.chipsCents).toEqual(config.builder.chipsCents);
-    expect(standard.defaultChipCents).toBe(config.builder.defaultChipCents);
-    expect(standard.defaultBaseCents).toBe(config.progressions.defaultBaseCents);
-    expect(standard.defaultMaxBetCents).toBe(config.progressions.defaultMaxBetCents);
+    expect(standard).toMatchObject({ defaultChipCents: 100, defaultBaseCents: 500, defaultMaxBetCents: 50000 });
     expect(standard.defaultBankrollCents).toBe(config.builder.defaultBankrollCents);
+    expect(standard.maxChips).toBeUndefined();
+  });
+  it('cap the low-limit machine at 50 chips of the denomination in play', () => {
+    expect(low.maxChips).toBe(50);
+    expect(low.defaultMaxBetCents).toBe(50 * low.defaultBaseCents);
+    const s = loadSystems(low);
+    expect(low.chipsCents.map((c) => withCap({ ...s, baseCents: c }, low).maxBetCents)).toEqual([1250, 2500, 5000, 10000]);
+    expect(withCap({ ...s, baseCents: 2500, maxBetCents: 777 }, standard).maxBetCents).toBe(777);
   });
   it('fall back to the default for an id that is not a machine', () => {
     for (const bad of ['', 'nope', null, 7, undefined]) expect(machineById(bad).id).toBe('standard');
@@ -61,14 +68,15 @@ describe('system settings, kept for each machine', () => {
   it('start from the machine in use', () => {
     expect(loadSystems()).toMatchObject({ baseCents: 500, maxBetCents: 50000, bankrollCents: 20000 });
     saveMachine('low');
-    expect(loadSystems()).toMatchObject({ baseCents: 50, maxBetCents: 5000, bankrollCents: 2000 });
+    expect(loadSystems()).toMatchObject({ baseCents: 50, maxBetCents: 2500, bankrollCents: 2000 });
   });
   it('do not carry from one machine to the other', () => {
     saveSystems({ ...loadSystems(), baseCents: 2500, maxBetCents: 100000, bankrollCents: 80000, betId: 'black', spins: 200 });
     saveMachine('low');
-    expect(loadSystems()).toMatchObject({ baseCents: 50, maxBetCents: 5000, bankrollCents: 2000, betId: 'red', spins: 100 });
+    expect(loadSystems()).toMatchObject({ baseCents: 50, maxBetCents: 2500, bankrollCents: 2000, betId: 'red', spins: 100 });
+    // A maximum saved for this machine is ignored: its cap is 50 chips at the base bet.
     saveSystems({ ...loadSystems(), baseCents: 25, maxBetCents: 2000, bankrollCents: 1900, betId: 'odd' });
-    expect(loadSystems()).toMatchObject({ baseCents: 25, maxBetCents: 2000, bankrollCents: 1900, betId: 'odd' });
+    expect(loadSystems()).toMatchObject({ baseCents: 25, maxBetCents: 1250, bankrollCents: 1900, betId: 'odd' });
     saveMachine('standard');
     expect(loadSystems()).toMatchObject({ baseCents: 2500, maxBetCents: 100000, bankrollCents: 80000, betId: 'black', spins: 200 });
   });
@@ -77,7 +85,7 @@ describe('system settings, kept for each machine', () => {
     localStorage.setItem('crb.v1.roulette.systems', JSON.stringify({ betId: 'dozen:2', baseCents: 2500, maxBetCents: 30000, bankrollCents: 45000, spins: 50, targetUnits: 3, lossLimit: 10000, winGoal: 5000 }));
     expect(loadMachine().id).toBe('standard');
     expect(loadSystems()).toEqual({ betId: 'dozen:2', baseCents: 2500, maxBetCents: 30000, bankrollCents: 45000, spins: 50, targetUnits: 3, lossLimit: 10000, winGoal: 5000 });
-    expect(loadSystems(low)).toMatchObject({ betId: 'red', baseCents: 50, maxBetCents: 5000 });
+    expect(loadSystems(low)).toMatchObject({ betId: 'red', baseCents: 50, maxBetCents: 2500 });
   });
   it('replace a base bet the machine has no chip for', () => {
     saveSystems({ ...loadSystems(low), baseCents: 500 }, low);
@@ -116,7 +124,7 @@ describe('the bet builder and practice table on each machine', () => {
     expect(loadBuilder()).toMatchObject({ wheelId: 'single', pattern: { red: 500, 'straight:17': 100 } });
   });
   it('start a new practice table from the machine\'s base bet and maximum', () => {
-    expect(loadTable(low).system).toMatchObject({ base: 50, maxBet: 5000 });
+    expect(loadTable(low).system).toMatchObject({ base: 50, maxBet: 2500 });
     expect(loadTable(standard).system).toMatchObject({ base: 500, maxBet: 50000 });
   });
 });
@@ -135,10 +143,35 @@ describe('small chips in the sums', () => {
     expect([25, 50, 100, 200, 500].map((b) => need(b, 4))).toEqual([650, 1300, 2600, 5200, 13000]);
     expect([25, 50, 100, 200, 500].map((b) => need(b, 5))).toEqual([1425, 2850, 5700, 11400, 28500]);
   });
-  it('the placeholder maximum stops the 50¢ ladder at the seventh bet', () => {
-    const run = losingRun('grand', red, W, 50, low.defaultMaxBetCents, 12);
-    expect(run.map((r) => r.bet)).toEqual([50, 150, 350, 750, 1550, 3150, 6350]);
-    expect(run.at(-1)!.overMax).toBe(true);
+  it('the 50-chip cap allows five bets of double plus one at every denomination, and six of plain doubling', () => {
+    for (const chip of low.chipsCents) {
+      const cap = low.maxChips! * chip;
+      const grand = losingRun('grand', red, W, chip, cap, 12);
+      expect(grand.map((r) => r.bet / chip)).toEqual([1, 3, 7, 15, 31, 63]);
+      expect(grand.map((r) => r.overMax)).toEqual([false, false, false, false, false, true]);
+      expect(grand[4].lostIfLoses).toBe(57 * chip);
+      const doubling = losingRun('martingale', red, W, chip, cap, 12);
+      expect(doubling.map((r) => r.bet / chip)).toEqual([1, 2, 4, 8, 16, 32, 64]);
+      expect(doubling.at(-1)!.overMax).toBe(true);
+      expect(doubling[5].lostIfLoses).toBe(63 * chip);
+    }
+  });
+});
+
+describe('money on the roulette screens', () => {
+  const red = findSpot(W, 'red')!;
+  it('shows cents only when there are some', () => {
+    expect([0, 25, 50, 100, 150, 775, 2850, 123400, 123456].map(cash)).toEqual(['$0', '$0.25', '$0.50', '$1', '$1.50', '$7.75', '$28.50', '$1,234', '$1,234.56']);
+    expect(cash(-350)).toBe('$3.50');
+    expect(cash(1234.4)).toBe('$12.34');
+  });
+  it('labels chips under a dollar in cents', () => {
+    expect([25, 50, 100, 200, 500, 2500, 10000].map(chipLabel)).toEqual(['25¢', '50¢', '$1', '$2', '$5', '$25', '$100']);
+  });
+  it('narrates a spin in small chips', () => {
+    expect(narrateSpin(W, '17', 25, 50).text).toBe('17, black. The number wins $8.75; the $0.50 on red loses. Up $8.25 on the spin.');
+    expect(narrateSpin(W, '3', 25, 50).text).toBe('3, red. Red wins $0.50; the $0.25 on 17 loses. Up $0.25 on the spin.');
+    expect(narrateSpin(W, '0', 25, 50).text).toBe('0, green. Both bets lose: red does not win on green. Down $0.75 on the spin.');
   });
   it('every bet settles in whole cents at every chip value', () => {
     for (const chip of low.chipsCents) {
@@ -152,7 +185,7 @@ describe('small chips in the sums', () => {
     }
   });
   it('the systems comparison runs at a 25¢ base and never stakes a fraction of a cent', () => {
-    const rows = compareProgressions(red, W, { base: 25, maxBet: 5000, bankroll: 2000, spins: 50, lossLimit: 0, winGoal: 0, targetUnits: 5 }, 300, 7);
+    const rows = compareProgressions(red, W, { base: 25, maxBet: 1250, bankroll: 2000, spins: 50, lossLimit: 0, winGoal: 0, targetUnits: 5 }, 300, 7);
     expect(rows.length).toBe(7);
     for (const r of rows) {
       expect(Number.isInteger(r.median), r.id).toBe(true);

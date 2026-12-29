@@ -12,6 +12,8 @@ export interface Machine {
   id: string; name: string; short: string;
   chipsCents: number[]; defaultChipCents: number;
   defaultBaseCents: number; defaultMaxBetCents: number; defaultBankrollCents: number;
+  /** The machine caps a bet at this many chips of the denomination in play, so the maximum follows the base bet. */
+  maxChips?: number;
 }
 export const MACHINES: Machine[] = config.machines.list;
 export const DEFAULT_MACHINE: string = config.machines.default;
@@ -33,7 +35,7 @@ export interface BuilderState {
 }
 
 export const defaultBuilder = (): BuilderState => ({
-  wheelId: DEFAULT_WHEEL, pattern: {}, chipCents: config.builder.defaultChipCents, spinsPerHour: config.builder.defaultSpinsPerHour,
+  wheelId: DEFAULT_WHEEL, pattern: {}, chipCents: machineById(DEFAULT_MACHINE).defaultChipCents, spinsPerHour: config.builder.defaultSpinsPerHour,
   hours: config.builder.defaultHours, bankrollCents: config.builder.defaultBankrollCents, highPays: 1,
 });
 
@@ -148,6 +150,10 @@ export interface SystemsState {
 const systemsKey = (machine: Machine) => (machine.id === DEFAULT_MACHINE ? 'roulette.systems' : `roulette.systems.${machine.id}`);
 
 /** Each machine has its own settings: a base bet in its chips, its maximum bet, a bankroll to suit. */
+/** The settings with the machine's own cap applied, where it has one. */
+export const withCap = (state: SystemsState, machine: Machine): SystemsState =>
+  (machine.maxChips ? { ...state, maxBetCents: machine.maxChips * state.baseCents } : state);
+
 export function loadSystems(machine: Machine = loadMachine()): SystemsState {
   const p = config.progressions;
   const base: SystemsState = {
@@ -160,6 +166,6 @@ export function loadSystems(machine: Machine = loadMachine()): SystemsState {
   if (!p.spinChoices.includes(merged.spins)) merged.spins = p.defaultSpins;
   if (!p.targetChoices.includes(merged.targetUnits)) merged.targetUnits = p.defaultTarget;
   for (const key of ['maxBetCents', 'bankrollCents', 'lossLimit', 'winGoal'] as const) if (!(Number.isFinite(merged[key]) && merged[key] >= 0)) merged[key] = base[key];
-  return merged;
+  return withCap(merged, machine);
 }
 export const saveSystems = (state: SystemsState, machine: Machine = loadMachine()) => save(systemsKey(machine), state);
