@@ -7,6 +7,20 @@ import { DEFAULT_WHEEL, findSpot, wheel, WHEELS, withPayouts, type Pattern, type
 
 export const ROULETTE = config;
 
+/** A machine the player uses: its chips and the defaults its system settings start from. */
+export interface Machine {
+  id: string; name: string; short: string;
+  chipsCents: number[]; defaultChipCents: number;
+  defaultBaseCents: number; defaultMaxBetCents: number; defaultBankrollCents: number;
+}
+export const MACHINES: Machine[] = config.machines.list;
+export const DEFAULT_MACHINE: string = config.machines.default;
+/** The machine with this id, or the default machine when there is none. */
+export const machineById = (id: unknown): Machine => MACHINES.find((m) => m.id === id) ?? MACHINES.find((m) => m.id === DEFAULT_MACHINE)!;
+/** The machine in use. One choice, shared by the bet builder, the systems screen and the practice table. */
+export const loadMachine = (): Machine => machineById(load<unknown>('roulette.machine', DEFAULT_MACHINE));
+export const saveMachine = (id: string) => save('roulette.machine', machineById(id).id);
+
 export interface BuilderState {
   wheelId: WheelId;
   pattern: Pattern;
@@ -34,12 +48,12 @@ export function cleanPattern(pattern: Pattern, wheelId: WheelId): Pattern {
   return out;
 }
 
-export function loadBuilder(): BuilderState {
+export function loadBuilder(machine: Machine = loadMachine()): BuilderState {
   const merged = { ...defaultBuilder(), ...load<Partial<BuilderState>>('roulette.builder', {}) };
   if (!WHEELS.some((w) => w.id === merged.wheelId)) merged.wheelId = DEFAULT_WHEEL;
   if (!config.builder.highPaysChoices.includes(merged.highPays)) merged.highPays = 1;
-  // A chip saved before the chip set changed falls back to the default.
-  if (!config.builder.chipsCents.includes(merged.chipCents)) merged.chipCents = config.builder.defaultChipCents;
+  // A chip this machine does not have (the machine or its chip set changed) falls back to its default.
+  if (!machine.chipsCents.includes(merged.chipCents)) merged.chipCents = machine.defaultChipCents;
   merged.pattern = cleanPattern(merged.pattern ?? {}, merged.wheelId);
   return merged;
 }
@@ -87,21 +101,21 @@ export interface TableState {
   session: Practice;
 }
 
-export function loadTable(): TableState {
+export function loadTable(machine: Machine = loadMachine()): TableState {
   const p = config.practice;
   const g = config.progressions;
   const base: TableState = {
     mode: 'pattern', stage: firstStage(),
-    system: { id: 'martingale', betId: g.defaultBet, base: g.defaultBaseCents, maxBet: g.defaultMaxBetCents, targetUnits: g.defaultTarget },
+    system: { id: 'martingale', betId: g.defaultBet, base: machine.defaultBaseCents, maxBet: machine.defaultMaxBetCents, targetUnits: g.defaultTarget },
     source: 'builder', name: 'Bet builder pattern', wheelId: DEFAULT_WHEEL, highPays: 1, pattern: {},
     limits: { lossLimit: p.defaultLossLimitCents, winGoal: p.defaultWinGoalCents, spins: p.defaultSpins },
-    bankrollCents: config.builder.defaultBankrollCents, chipCents: config.builder.defaultChipCents, bets: {},
+    bankrollCents: config.builder.defaultBankrollCents, chipCents: machine.defaultChipCents, bets: {},
     session: startPractice(config.builder.defaultBankrollCents),
   };
   const merged = { ...base, ...load<Partial<TableState>>('roulette.table', {}) };
   if (!WHEELS.some((w) => w.id === merged.wheelId)) merged.wheelId = DEFAULT_WHEEL;
   if (!config.builder.highPaysChoices.includes(merged.highPays)) merged.highPays = 1;
-  if (!config.builder.chipsCents.includes(merged.chipCents)) merged.chipCents = config.builder.defaultChipCents;
+  if (!machine.chipsCents.includes(merged.chipCents)) merged.chipCents = machine.defaultChipCents;
   merged.limits = { ...base.limits, ...merged.limits };
   if (merged.mode !== 'system') merged.mode = 'pattern';
   merged.system = { ...base.system, ...merged.system };
@@ -127,18 +141,25 @@ export interface SystemsState {
   lossLimit: number; winGoal: number;
 }
 
-export function loadSystems(): SystemsState {
+/**
+ * Where a machine's system settings are kept. The default machine keeps the key used
+ * before there was a choice of machine, so settings entered then are still there.
+ */
+const systemsKey = (machine: Machine) => (machine.id === DEFAULT_MACHINE ? 'roulette.systems' : `roulette.systems.${machine.id}`);
+
+/** Each machine has its own settings: a base bet in its chips, its maximum bet, a bankroll to suit. */
+export function loadSystems(machine: Machine = loadMachine()): SystemsState {
   const p = config.progressions;
   const base: SystemsState = {
-    betId: p.defaultBet, baseCents: p.defaultBaseCents, maxBetCents: p.defaultMaxBetCents, bankrollCents: config.builder.defaultBankrollCents,
+    betId: p.defaultBet, baseCents: machine.defaultBaseCents, maxBetCents: machine.defaultMaxBetCents, bankrollCents: machine.defaultBankrollCents,
     spins: p.defaultSpins, lossLimit: 0, winGoal: 0, targetUnits: p.defaultTarget,
   };
-  const merged = { ...base, ...load<Partial<SystemsState>>('roulette.systems', {}) };
+  const merged = { ...base, ...load<Partial<SystemsState>>(systemsKey(machine), {}) };
   if (!p.betChoices.includes(merged.betId)) merged.betId = p.defaultBet;
-  if (!config.builder.chipsCents.includes(merged.baseCents)) merged.baseCents = p.defaultBaseCents;
+  if (!machine.chipsCents.includes(merged.baseCents)) merged.baseCents = machine.defaultBaseCents;
   if (!p.spinChoices.includes(merged.spins)) merged.spins = p.defaultSpins;
   if (!p.targetChoices.includes(merged.targetUnits)) merged.targetUnits = p.defaultTarget;
   for (const key of ['maxBetCents', 'bankrollCents', 'lossLimit', 'winGoal'] as const) if (!(Number.isFinite(merged[key]) && merged[key] >= 0)) merged[key] = base[key];
   return merged;
 }
-export const saveSystems = (state: SystemsState) => save('roulette.systems', state);
+export const saveSystems = (state: SystemsState, machine: Machine = loadMachine()) => save(systemsKey(machine), state);

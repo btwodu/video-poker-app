@@ -20,6 +20,14 @@
     "column": 2,
     "evenMoney": 1
   },
+  "machines": {
+    "comment": "The machines the player uses, each with its own chips and its own saved system settings. Chip values are as the player reported them. The maximum bets are placeholders to edit on the Betting systems screen, not read off a machine.",
+    "default": "standard",
+    "list": [
+      { "id": "standard", "name": "$1 to $100 chips", "short": "$1–$100", "chipsCents": [100, 500, 2500, 10000], "defaultChipCents": 100, "defaultBaseCents": 500, "defaultMaxBetCents": 50000, "defaultBankrollCents": 20000 },
+      { "id": "low", "name": "25¢ to $2 chips", "short": "25¢–$2", "chipsCents": [25, 50, 100, 200], "defaultChipCents": 25, "defaultBaseCents": 50, "defaultMaxBetCents": 5000, "defaultBankrollCents": 2000 }
+    ]
+  },
   "builder": {
     "comment": "Bet builder choices. Spins per hour is the player's own estimate of pace, not a measured figure.",
     "chipsCents": [100, 500, 2500, 10000],
