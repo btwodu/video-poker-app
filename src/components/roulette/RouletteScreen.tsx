@@ -3,7 +3,9 @@ import { percent, toNumber } from '../../craps/frac';
 import { analyse, findSpot, remarks, spotMath, wheel, WHEELS, type Spot, type WheelId } from '../../roulette/bets';
 import { DOT_MODES, type DotMode } from '../../roulette/layout';
 import { sessionRisk } from '../../roulette/session';
-import { addSaved, cleanPattern, loadBuilder, loadSaved, playWheel, ROULETTE, saveBuilder, saveSaved, type BuilderState, type SavedPattern } from '../../roulette/storage';
+import { addSaved, cleanPattern, loadBuilder, loadMachine, loadSaved, playWheel, ROULETTE, saveBuilder, saveSaved, type BuilderState, type Machine, type SavedPattern } from '../../roulette/storage';
+import { chipLabel } from '../../roulette/format';
+import { MachineSwitch } from './MachineSwitch';
 import { money } from '../../planner/math';
 import { Chips, Page, Section } from '../common';
 import { MoneyInput } from '../planner/MoneyInput';
@@ -17,7 +19,8 @@ const whole = (cents: number) => `${cents < 0 ? '−' : '+'}$${Math.round(Math.a
 const pocketList = (pockets: string[]) => (pockets.length > 14 ? `${pockets.slice(0, 12).join(', ')} and ${pockets.length - 12} more` : pockets.join(', '));
 
 export function RouletteScreen() {
-  const [state, setState] = useState<BuilderState>(loadBuilder);
+  const [machine, setMachine] = useState<Machine>(loadMachine);
+  const [state, setState] = useState<BuilderState>(() => loadBuilder());
   const [mode, setMode] = useState<DotMode | 'number'>('number');
   const [removing, setRemoving] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -90,8 +93,9 @@ export function RouletteScreen() {
       </Section>
 
       <Section title="Build a pattern" felt>
+        <MachineSwitch onFelt value={machine} onChange={(m) => { setMachine(m); update({ chipCents: m.defaultChipCents }); setRemoving(false); }} />
         <p className="field-label on-felt-label">Chip</p>
-        <Chips label="Chip" options={builder.chipsCents} value={state.chipCents} onChange={(v) => { update({ chipCents: v }); setRemoving(false); }} format={(v) => `$${v / 100}`} />
+        <Chips label="Chip" options={machine.chipsCents} value={state.chipCents} onChange={(v) => { update({ chipCents: v }); setRemoving(false); }} format={chipLabel} />
         <p className="field-label on-felt-label">Bet type</p>
         <Chips label="Bet type" options={DOT_MODES.map((m) => m.id)} value={mode} onChange={setMode} format={(id) => DOT_MODES.find((m) => m.id === id)?.name ?? id} />
         <p className="small center layout-hint">{DOT_MODES.find((m) => m.id === mode)?.about}</p>

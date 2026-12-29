@@ -5,6 +5,7 @@
 import { frac, type Frac } from '../craps/frac';
 import { colourOf, findSpot, spotMath, type Cents, type Pattern, type Spot, type Wheel } from './bets';
 import { settleSpin } from './practice';
+import { cash } from './format';
 
 export interface BetRow {
   id: string;
@@ -112,7 +113,6 @@ export interface SpinStory {
   text: string;
 }
 
-const cash = (cents: Cents) => `$${(Math.abs(cents) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
 /** One spin as it bears on the two trial bets. The sums come from the practice table's own settlement. */
 export function narrateSpin(w: Wheel, pocket: string, inside: Cents, outside: Cents): SpinStory {

@@ -7,7 +7,9 @@ import {
   type Grade, type LuckBand, type Settled,
 } from '../../roulette/practice';
 import { findProgression, firstStage, fits, PROGRESSIONS, type ProgressionId } from '../../roulette/progressions';
-import { loadBuilder, loadSaved, loadSystems, loadTable, playWheel, ROULETTE, saveTable, type TableState } from '../../roulette/storage';
+import { loadBuilder, loadMachine, loadSaved, loadSystems, loadTable, playWheel, ROULETTE, saveTable, type Machine, type TableState } from '../../roulette/storage';
+import { chipLabel } from '../../roulette/format';
+import { MachineSwitch } from './MachineSwitch';
 import { money } from '../../planner/math';
 import { Chips, Page, Section } from '../common';
 import { MoneyInput } from '../planner/MoneyInput';
@@ -63,13 +65,14 @@ function initial(list: Source[]): TableState {
 
 export function RouletteTableScreen() {
   const list = useMemo(sources, []);
+  const [machine, setMachine] = useState<Machine>(loadMachine);
   const [st, setSt] = useState<TableState>(() => initial(list));
   const [mode, setMode] = useState<DotMode | 'number'>('number');
   const [removing, setRemoving] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [last, setLast] = useState<{ settled: Settled; grade: Grade } | null>(null);
   const update = (change: Partial<TableState>) => { const next = { ...st, ...change }; setSt(next); saveTable(next); };
-  const { builder, practice } = ROULETTE;
+  const { practice } = ROULETTE;
 
   const isSystem = st.mode === 'system';
   const noPattern = !isSystem && totalOf(st.pattern) === 0;
@@ -129,6 +132,8 @@ export function RouletteTableScreen() {
     <Page title="Roulette table" back="#/">
       <Section title="The plan">
         <p className="muted small">New to the game? <a href="#/roulette-primer">How to play</a> walks through the bets first.</p>
+        {/* Another machine means other chips and its own system settings, so the session starts again on its bankroll. */}
+        <MachineSwitch value={machine} onChange={(m) => { setMachine(m); restart({ chipCents: m.defaultChipCents, bankrollCents: loadSystems(m).bankrollCents }); }} />
         <Chips label="Plan type" options={['pattern', 'system'] as const} value={st.mode} onChange={(m) => restart({ mode: m })} format={(m) => (m === 'pattern' ? 'A pattern of bets' : 'A betting system')} />
         {isSystem ? (
           <>
@@ -224,7 +229,7 @@ export function RouletteTableScreen() {
         {hit && <p className="notice" role="status">{LIMIT_TEXT[hit]}. The plan says stop here. Any further spin counts as off plan.</p>}
 
         <p className="field-label on-felt-label">Chip</p>
-        <Chips label="Chip" options={builder.chipsCents} value={st.chipCents} onChange={(v) => { update({ chipCents: v }); setRemoving(false); }} format={(v) => `$${v / 100}`} />
+        <Chips label="Chip" options={machine.chipsCents} value={st.chipCents} onChange={(v) => { update({ chipCents: v }); setRemoving(false); }} format={chipLabel} />
         <p className="field-label on-felt-label">Bet type</p>
         <Chips label="Bet type" options={DOT_MODES.map((m) => m.id)} value={mode} onChange={setMode} format={(id) => DOT_MODES.find((m) => m.id === id)?.name ?? id} />
 

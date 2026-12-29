@@ -113,6 +113,11 @@ export function RouletteHelp() {
           <li><strong>Raising after a win</strong> (Paroli) keeps losses near flat betting and makes large wins rare but possible.</li>
           <li>When a progression calls for a bet over the maximum or over the money left, the comparison abandons that run and restarts at the base bet.</li>
           <li>
+            <strong>Two machines.</strong> The Machine buttons switch between the $1 to $100 chips and the 25¢ to $2 chips. Each machine keeps its
+            own base bet, bankroll and limits. The low-limit machine takes at most 50 chips on a bet at whatever denomination is in play, so its
+            maximum follows the base bet. A bigger chip changes the size of every win and loss by the same factor, and nothing else.
+          </li>
+          <li>
             <strong>Two dozens or two columns together</strong> count as one bet with the same amount on each box. It wins on 24 numbers, but a win
             brings in one base bet and a loss costs two, so a system that recovers its losses has to raise much faster: a Martingale triples
             where it would double on red. The house edge is unchanged. Paroli is not offered on it, because the winnings are too small to leave on both boxes.
