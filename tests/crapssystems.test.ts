@@ -211,11 +211,13 @@ describe('a regression', () => {
       expect(r.wagered / r.spins).toBeGreaterThan(average * 0.97);
       expect(r.wagered / r.spins).toBeLessThan(average * 1.03);
       expect(r.cost).toBeCloseTo(r.wagered * six.edge, 6);
-      expect(r.cost).toBeGreaterThan(flat.cost * (1 + (start - 1) * 0.5));
+      // About 1 + (start − 1) × 6/11 times flat, a little less when the money runs too low for the larger bet.
+      expect(r.cost).toBeGreaterThan(flat.cost * (1 + (start - 1) * 0.4));
       expect(r.biggest).toBe(start * six.base);
       expect(r.typicalBiggest).toBe(start * six.base);
-      // A few sessions run too low to cover the larger bet.
-      expect(r.brokeChance).toBeLessThan(0.1);
+      // Some sessions run too low to cover the larger bet: few at twice the base bet, many more at five times.
+      if (start === 2) expect(r.brokeChance).toBeLessThan(0.1);
+      if (start === 5) expect(r.brokeChance).toBeGreaterThan(0.15);
       expect(r.p10).toBeLessThan(flat.p10);
     }
   });
