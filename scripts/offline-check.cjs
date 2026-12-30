@@ -486,6 +486,20 @@ const shots = process.argv[2];
     assert.match(await cMain(), /House edge 1\.52%[\s\S]*Base bet \$12\.00[\s\S]*the 6 and 8 are bet in \$6 steps/);
     assert.match(await page.locator('[data-system=martingale] table').innerText(), /0\s+\$12\s[\s\S]*1\s+\$24\s[\s\S]*2\s+\$48\s[\s\S]*3\s+\$84\s/);
     assert.match(await cSystem('target'), /Target: \$60\./);
+    // A regression is offered on the place bets: large to start, the base bet after the first hit. It costs more than flat betting.
+    assert.equal(await page.locator('[data-system]').count(), 9);
+    assert.match(await cSystem('regression'), /Start each run with a larger bet[\s\S]*Here: \$24, then \$12 after the first hit, until a seven takes it down\./);
+    assert.ok(num(await cFigure('regression', 'Average cost')) > num(await cFigure('flat', 'Average cost')));
+    assert.match(await cSystem('regression'), /times what flat betting does/);
+    assert.equal(await page.locator('[data-system=regression] summary').count(), 0);
+    await page.getByRole('group', { name: 'Regression starts at' }).getByRole('button', { name: '$60', exact: true }).click();
+    assert.match(await cSystem('regression'), /Here: \$60, then \$12 after the first hit/);
+    await shot('craps-systems-regression');
+    await page.getByRole('group', { name: 'Regression starts at' }).getByRole('button', { name: '$24', exact: true }).click();
+    await page.getByLabel('Bet', { exact: true }).selectOption('pass');
+    assert.equal(await page.locator('[data-system]').count(), 8);
+    assert.equal(await page.getByRole('group', { name: 'Regression starts at' }).count(), 0);
+    await page.getByLabel('Bet', { exact: true }).selectOption('place6');
     // A win goal is counted on every card, the reference included; the choices survive a reload.
     await page.getByLabel('Systems win goal').fill('100');
     assert.match(await cSystem('paroli'), /Reached the win goal: ≈ \d+% of sessions/);
@@ -507,6 +521,7 @@ const shots = process.argv[2];
     await page.locator('a.tile[href="#/craps-table"]').click();
     await page.waitForSelector('.puck');
     await page.getByRole('group', { name: 'Plan type' }).getByRole('button', { name: 'A betting system' }).click();
+    assert.equal(await page.getByLabel('System to follow').locator('option').count(), 7); // no regression on a line bet
     await page.getByLabel('System to follow').selectOption('martingale');
     const sysBet = page.getByRole('status', { name: "The system's bet" });
     const onFelt = () => page.locator('.scores div', { hasText: 'On the table' }).locator('strong').innerText();
@@ -556,6 +571,30 @@ const shots = process.argv[2];
     }
     assert.ok(placeUp, 'the place bet should go up once a point is set');
     await shot('craps-table-place-system');
+    // A regression on the 6: $24 once a point is set, cut to $12 after the first hit, back to $24 after a seven.
+    assert.equal(await page.getByLabel('System to follow').locator('option').count(), 8);
+    await page.getByLabel('System to follow').selectOption('regression');
+    assert.match(await cMain(), /Start each run with a larger bet[\s\S]*Here: \$12\.00 base on the 6, \$500\.00 table maximum, starting each run at \$24\.00\./);
+    let opened = 0, dropped = 0;
+    for (let i = 0; i < 150 && !(opened >= 2 && dropped >= 1); i++) {
+      await page.getByRole('button', { name: 'Roll the dice' }).click();
+      assert.match(await page.locator('.roll-result .verdict').innerText(), /On plan/);
+      const text = await sysBet.innerText();
+      const m = /this turn: \$(\d+)\.00 on the 6, placed for you/.exec(text);
+      if (m) { assert.equal(m[1], '24', text); opened++; }
+      const c = /changed its bet on the 6 from \$(\d+)\.00 to \$(\d+)\.00 for you/.exec(text);
+      if (c) { assert.deepEqual([c[1], c[2]], ['24', '12'], text); dropped++; }
+      if (/no bet it can make/.test(text)) break;
+    }
+    assert.ok(opened >= 1, 'the regression should open at the larger bet');
+    assert.ok(dropped >= 1, 'the first hit should cut the bet to the base');
+    await shot('craps-table-regression');
+    // On a bet that cannot be made smaller the session falls back to flat betting.
+    await page.evaluate(() => localStorage.setItem('crb.v1.craps.systems', JSON.stringify({ betId: 'pass', maxBetCents: 50000, targetUnits: 5, lossLimit: 0, winGoal: 0 })));
+    await page.reload();
+    await page.waitForSelector('.puck');
+    assert.equal(await page.getByLabel('System to follow').inputValue(), 'flat');
+    assert.match(await cMain(), /The same bet every (spin|time)[\s\S]*Here: \$10\.00 base on the pass line/);
     await page.getByRole('group', { name: 'Plan type' }).getByRole('button', { name: 'A strategy' }).click();
     assert.equal(await sysBet.count(), 0);
     assert.equal(await onFelt(), '$0');

@@ -69,14 +69,15 @@ export const takesFullOdds = (s: Pick<CrapsSettings, 'oddsId' | 'oddsTakenId'>):
 export const oddsLabel = (id: string): string => config.rules.oddsPresets.find((p) => p.id === id)?.label ?? id;
 
 /** The betting systems comparison: the bet, the table maximum and the optional limits. */
-export interface CrapsSystemsState { betId: BetId; maxBetCents: number; targetUnits: number; lossLimit: number; winGoal: number }
+export interface CrapsSystemsState { betId: BetId; maxBetCents: number; targetUnits: number; /** What a regression opens with, in base bets. */ startUnits: number; lossLimit: number; winGoal: number }
 
 export function loadCrapsSystems(): CrapsSystemsState {
   const c = config.systems;
-  const base: CrapsSystemsState = { betId: c.defaultBet as BetId, maxBetCents: c.defaultMaxBetCents, targetUnits: c.defaultTarget, lossLimit: 0, winGoal: 0 };
+  const base: CrapsSystemsState = { betId: c.defaultBet as BetId, maxBetCents: c.defaultMaxBetCents, targetUnits: c.defaultTarget, startUnits: c.defaultStart, lossLimit: 0, winGoal: 0 };
   const merged = { ...base, ...load<Partial<CrapsSystemsState>>('craps.systems', {}) };
   if (!c.bets.includes(merged.betId)) merged.betId = base.betId;
   if (!c.targetChoices.includes(merged.targetUnits)) merged.targetUnits = base.targetUnits;
+  if (!c.startChoices.includes(merged.startUnits)) merged.startUnits = base.startUnits;
   for (const key of ['maxBetCents', 'lossLimit', 'winGoal'] as const) if (!(Number.isFinite(merged[key]) && merged[key] >= 0)) merged[key] = base[key];
   return merged;
 }

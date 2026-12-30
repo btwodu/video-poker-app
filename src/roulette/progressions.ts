@@ -10,8 +10,8 @@ import { seeded } from '../craps/simulate';
 import { toNumber } from '../craps/frac';
 import { spotMath, spotRisk, type Cents, type Spot, type Wheel } from './bets';
 
-export type ProgressionId = 'flat' | 'martingale' | 'grand' | 'target' | 'dalembert' | 'fibonacci' | 'paroli';
-export interface Progression { id: ProgressionId; name: string; raises: 'never' | 'after a loss' | 'after a win'; summary: string }
+export type ProgressionId = 'flat' | 'martingale' | 'grand' | 'target' | 'dalembert' | 'fibonacci' | 'paroli' | 'regression';
+export interface Progression { id: ProgressionId; name: string; raises: 'never' | 'after a loss' | 'after a win' | 'at the start'; summary: string }
 
 const PAROLI_WINS = config.progressions.paroliWins;
 export const PROGRESSIONS: Progression[] = [
@@ -23,8 +23,16 @@ export const PROGRESSIONS: Progression[] = [
   { id: 'dalembert', name: "D'Alembert", raises: 'after a loss', summary: 'One base bet more after a loss, one less after a win, never below the base bet.' },
   { id: 'paroli', name: 'Paroli', raises: 'after a win', summary: `After a win, leave the winnings on the bet. After ${PAROLI_WINS} wins in a row, or any loss, back to the base bet.` },
 ];
+/**
+ * A regression starts large and drops to the base bet after the first win. It needs a bet that stays up
+ * and can be made smaller, so it is offered on craps place bets and is not in the list above.
+ */
+export const REGRESSION: Progression = {
+  id: 'regression', name: 'Regression', raises: 'at the start',
+  summary: 'Start each run with a larger bet. After the first win, drop to the base bet and stay there. After a loss, back to the larger bet.',
+};
 export const findProgression = (id: string): Progression => {
-  const p = PROGRESSIONS.find((x) => x.id === id);
+  const p = [...PROGRESSIONS, REGRESSION].find((x) => x.id === id);
   if (!p) throw new Error(`Unknown progression: ${id}`);
   return p;
 };
@@ -43,8 +51,10 @@ const need = (x: number): number => Math.max(1, Math.ceil(x - 1e-9));
  * The bet the progression calls for now, in base bets. `pays` is the bet's payout "to 1";
  * `target` is what a "target per run" win should leave you ahead, in base bets.
  */
-export function unitsAt(id: ProgressionId, st: Stage, pays: number, target = config.progressions.defaultTarget): number {
+export function unitsAt(id: ProgressionId, st: Stage, pays: number, target = config.progressions.defaultTarget, start = 1): number {
   switch (id) {
+    // `start` is the size a regression opens with, in base bets.
+    case 'regression': return st.level === 0 ? Math.max(1, start) : 1;
     case 'flat': return 1;
     case 'martingale': return need((st.lost + 1) / pays);
     case 'grand': return need((st.lost + st.level + 1) / pays);
@@ -62,6 +72,7 @@ export function unitsAt(id: ProgressionId, st: Stage, pays: number, target = con
 export function nextStage(id: ProgressionId, st: Stage, won: boolean, units: number, pays: number, risk = 1): Stage {
   switch (id) {
     case 'flat': return st;
+    case 'regression': return won ? { ...firstStage(), level: 1 } : firstStage();
     case 'martingale': case 'grand': case 'target': return won ? firstStage() : { ...st, level: st.level + 1, lost: st.lost + units * risk };
     case 'fibonacci': return { ...st, level: won ? Math.max(0, st.level - 2) : st.level + 1 };
     case 'dalembert': return { ...st, level: won ? Math.max(0, st.level - 1) : st.level + 1 };
@@ -196,7 +207,7 @@ export function summarise(id: ProgressionId, spot: Spot, w: Wheel, plan: Session
  * Whether a progression can be played on a bet. Paroli leaves the winnings on the bet; when a win is
  * smaller than the stake, as with two dozens, that is less than a whole base bet more and it never raises.
  */
-export const fits = (id: ProgressionId, spot: Spot): boolean => id !== 'paroli' || spot.pays >= spotRisk(spot);
+export const fits = (id: ProgressionId, spot: Spot): boolean => id !== 'regression' && (id !== 'paroli' || spot.pays >= spotRisk(spot));
 
 /** Every progression that fits the bet, on the same plan, each from the same seed. */
 export const compareProgressions = (spot: Spot, w: Wheel, plan: SessionPlan, sessions?: number, seed?: number): ProgressionSummary[] =>

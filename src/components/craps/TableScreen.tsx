@@ -4,7 +4,7 @@ import {
   planSteps, planTable, resolutionText, SYSTEM_KINDS, systemBase, systemStrategy, takeDown, takeDownOdds,
   type Grade, type MenuItem, type SystemKind, type SystemPlacement, type TableSystem,
 } from '../../craps/coach';
-import { findProgression, PROGRESSIONS, type ProgressionId } from '../../craps/systems';
+import { CRAPS_SYSTEMS, findProgression, offered, systemsFor, type ProgressionId } from '../../craps/systems';
 import { firstStage, type Stage } from '../../roulette/progressions';
 import { seeded } from '../../craps/simulate';
 import { loadCrapsSettings, loadCrapsSystems, oddsTakenLabel, playRulesFrom, takesFullOdds } from '../../craps/storage';
@@ -37,7 +37,7 @@ export function TableScreen() {
   const strategy = findStrategy(strategyId) ?? STRATEGIES[0];
   const [choice, setChoice] = useState<PlanChoice>(() => {
     const saved = load<Partial<PlanChoice>>('craps.tablePlan', {});
-    return { mode: saved.mode === 'system' ? 'system' : 'strategy', systemId: PROGRESSIONS.some((x) => x.id === saved.systemId) ? (saved.systemId as ProgressionId) : 'martingale' };
+    return { mode: saved.mode === 'system' ? 'system' : 'strategy', systemId: CRAPS_SYSTEMS.some((x) => x.id === saved.systemId) ? (saved.systemId as ProgressionId) : 'martingale' };
   });
   const isSystem = choice.mode === 'system';
   // The system's bet and sizes come from the betting systems screen.
@@ -46,9 +46,10 @@ export function TableScreen() {
   const sys: TableSystem = useMemo(() => {
     const kind: SystemKind = (SYSTEM_KINDS as string[]).includes(wanted) ? (wanted as SystemKind) : 'pass';
     return {
-    id: choice.systemId, kind,
-    base: systemBase(kind, rules.minimumCents), maxBet: systemsState.maxBetCents, targetUnits: systemsState.targetUnits,
-  }; }, [choice.systemId, wanted, rules.minimumCents, systemsState.maxBetCents, systemsState.targetUnits]);
+    // A regression needs a place bet; on any other bet the session falls back to flat betting.
+    id: offered(choice.systemId, kind) ? choice.systemId : 'flat', kind,
+    base: systemBase(kind, rules.minimumCents), maxBet: systemsState.maxBetCents, targetUnits: systemsState.targetUnits, startUnits: systemsState.startUnits,
+  }; }, [choice.systemId, wanted, rules.minimumCents, systemsState.maxBetCents, systemsState.targetUnits, systemsState.startUnits]);
   /** A fresh table, with the system's first bet already placed when a system is the plan. */
   const opening = (c: PlanChoice, system: TableSystem) => {
     const base: Turn = { table: emptyTable(), rack: settings.bankrollCents };
@@ -108,7 +109,7 @@ export function TableScreen() {
   };
 
   const target = planTable(gradeFrom.table, planStrategy, rules, gradeFrom.rack);
-  const prog = findProgression(choice.systemId);
+  const prog = findProgression(sys.id);
   const isPlace = sys.kind === 'place6' || sys.kind === 'place8';
   const steps = planSteps(table, target);
   const changed = table !== start.table;
@@ -130,13 +131,13 @@ export function TableScreen() {
           <>
             <label className="plan-select">
               <span>System to follow</span>
-              <select aria-label="System to follow" value={choice.systemId} onChange={(e) => newSession(strategyId, { ...choice, systemId: e.target.value as ProgressionId })}>
-                {PROGRESSIONS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              <select aria-label="System to follow" value={sys.id} onChange={(e) => newSession(strategyId, { ...choice, systemId: e.target.value as ProgressionId })}>
+                {systemsFor(sys.kind).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
             </label>
             <p className="muted small">
               {prog.summary} Here: {money(sys.base)} base on {BET_WORDS[sys.kind]}, {money(sys.maxBet)} table maximum
-              {sys.id === 'target' ? `, ${money(sys.targetUnits * sys.base)} target per run` : ''}. Change the bet and the sizes on the{' '}
+              {sys.id === 'target' ? `, ${money(sys.targetUnits * sys.base)} target per run` : ''}{sys.id === 'regression' ? `, starting each run at ${money((sys.startUnits ?? 1) * sys.base)}` : ''}. Change the bet and the sizes on the{' '}
               <a href="#/craps-systems">betting systems</a> screen. Choosing a system starts a new session.
             </p>
             {isPlace && (

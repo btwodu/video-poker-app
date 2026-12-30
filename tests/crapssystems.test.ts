@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { defaultRules, oddsPreset, type TableRules } from '../src/craps/bets';
 import {
-  compareSystems, decisionsIn, losingRun, oddsReference, playSystem, proposition, summarise, SYSTEM_BETS,
+  compareSystems, CRAPS_SYSTEMS, decisionsIn, DEFAULT_START, findProgression, losingRun, oddsReference, offered, playSystem, proposition, summarise, SYSTEM_BETS, systemsFor,
   type ProgressionId, type SystemPlan,
 } from '../src/craps/systems';
+import { findSpot, wheel } from '../src/roulette/bets';
+import { firstStage, fits, nextStage, PROGRESSIONS, unitsAt } from '../src/roulette/progressions';
+import crapsConfig from '../src/data/craps.json';
 
 const R: TableRules = defaultRules();
 const PLAN: SystemPlan = { maxBet: 50000, bankroll: 50000, rolls: 200, lossLimit: 0, winGoal: 0, targetUnits: 5 };
@@ -148,5 +151,84 @@ describe('the odds reference', () => {
     const none = oddsReference({ ...R, oddsMultiples: oddsPreset('none') }, PLAN, 2000);
     const flat = summarise('flat', pass, PLAN, 2000)!;
     expect(none.p90 - none.p10).toBeLessThan(1.3 * (flat.p90 - flat.p10));
+  });
+});
+
+describe('a regression', () => {
+  const eight = proposition('place8', R);
+  const plan = (startUnits: number, over: Partial<SystemPlan> = {}): SystemPlan => ({ ...PLAN, startUnits, ...over });
+  it('opens large, drops to the base bet after the first win and goes back up after a loss', () => {
+    const pays = six.pays;
+    let st = firstStage();
+    const sizes: number[] = [];
+    for (const won of [true, true, true, false, false, true, false]) {
+      const units = unitsAt('regression', st, pays, 5, 3);
+      sizes.push(units);
+      st = nextStage('regression', st, won, units, pays);
+    }
+    expect(sizes).toEqual([3, 1, 1, 1, 3, 3, 1]);
+    expect(unitsAt('regression', st, pays, 5, 3)).toBe(3);
+    // The target a "target per run" system uses has no bearing on it, and a start below one base bet is one base bet.
+    expect(unitsAt('regression', firstStage(), pays, 10, 2)).toBe(2);
+    expect(unitsAt('regression', firstStage(), pays, 5, 0)).toBe(1);
+    expect(unitsAt('regression', firstStage(), pays)).toBe(1);
+  });
+  it('is offered on the place bets only, and not at roulette', () => {
+    expect(SYSTEM_BETS.filter((b) => offered('regression', b))).toEqual(['place6', 'place8']);
+    expect(crapsConfig.systems.regressionBets.every((b) => SYSTEM_BETS.includes(b as never))).toBe(true);
+    expect(systemsFor('place6').map((p) => p.id)).toEqual([...PROGRESSIONS.map((p) => p.id), 'regression']);
+    expect(systemsFor('pass').map((p) => p.id)).toEqual(PROGRESSIONS.map((p) => p.id));
+    expect(CRAPS_SYSTEMS).toHaveLength(8);
+    for (const p of PROGRESSIONS) for (const b of SYSTEM_BETS) expect(offered(p.id, b)).toBe(true);
+    expect(PROGRESSIONS.some((p) => p.id === 'regression')).toBe(false);
+    const W = wheel('double');
+    expect(fits('regression', findSpot(W, 'red')!)).toBe(false);
+    expect(findProgression('regression')).toMatchObject({ name: 'Regression', raises: 'at the start' });
+  });
+  it('joins the comparison on a place bet and is left out on the others', () => {
+    expect(compareSystems(six, PLAN, 300).map((s) => s.id)).toEqual(['flat', 'martingale', 'grand', 'target', 'fibonacci', 'dalembert', 'paroli', 'regression']);
+    expect(compareSystems(eight, PLAN, 300).at(-1)!.id).toBe('regression');
+    for (const prop of [pass, dont, field]) {
+      expect(compareSystems(prop, PLAN, 300).some((s) => s.id === 'regression')).toBe(false);
+      expect(summarise('regression', prop, PLAN, 300)).toBeNull();
+    }
+  });
+  it('starting at one base bet is flat betting', () => {
+    const flat = summarise('flat', six, plan(1), 1500)!, same = summarise('regression', six, plan(1), 1500)!;
+    expect({ ...same, id: 'flat' }).toEqual(flat);
+  });
+  it('uses the default start when none is given', () => {
+    expect(DEFAULT_START).toBe(2);
+    expect(crapsConfig.systems.startChoices).toContain(DEFAULT_START);
+    expect(summarise('regression', six, PLAN, 1500)).toEqual(summarise('regression', six, plan(DEFAULT_START), 1500));
+  });
+  it('puts the larger bet out after every loss, so it costs more than flat betting', () => {
+    const flat = summarise('flat', six, plan(2))!;
+    for (const start of crapsConfig.systems.startChoices) {
+      const r = summarise('regression', six, plan(start))!;
+      // A settled place 6 loses 6 times in 11, and each loss is followed by the larger bet.
+      const average = six.base * (1 + ((start - 1) * 6) / 11);
+      expect(r.wagered / r.spins).toBeGreaterThan(average * 0.97);
+      expect(r.wagered / r.spins).toBeLessThan(average * 1.03);
+      expect(r.cost).toBeCloseTo(r.wagered * six.edge, 6);
+      expect(r.cost).toBeGreaterThan(flat.cost * (1 + (start - 1) * 0.5));
+      expect(r.biggest).toBe(start * six.base);
+      expect(r.typicalBiggest).toBe(start * six.base);
+      // A few sessions run too low to cover the larger bet.
+      expect(r.brokeChance).toBeLessThan(0.1);
+      expect(r.p10).toBeLessThan(flat.p10);
+    }
+  });
+  it('falls back to the base bet when the larger one is over the maximum or the money left', () => {
+    const capped = summarise('regression', six, plan(5, { maxBet: 3000 }), 500)!;
+    expect(capped.biggest).toBe(1200);
+    expect(capped.brokeChance).toBe(1);
+    const thin = summarise('regression', six, plan(5, { bankroll: 6000 }), 2000)!;
+    expect(thin.worst).toBeGreaterThanOrEqual(-6000);
+    expect(thin.brokeChance).toBeGreaterThan(0.5);
+  });
+  it('never raises, so it has no losing-run ladder beyond the start', () => {
+    expect(losingRun('regression', six, 10_000_000, 5, 4).map((r) => r.bet / six.base)).toEqual([1, 1, 1, 1]);
+    expect(playSystem('regression', six, plan(3), () => 0.999999).biggest).toBeGreaterThan(0);
   });
 });

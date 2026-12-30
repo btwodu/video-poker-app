@@ -114,6 +114,11 @@ export function CrapsHelp() {
         </p>
         <ul className="plain">
           <li>No system changes the house edge. A session's average cost is the edge times the money bet, and raising bets raises the money bet.</li>
+          <li>
+            <strong>Regression</strong> is offered on the place 6 and place 8. It starts each run with a larger bet, cuts it to the base bet after
+            the first hit and goes back up after a seven. A hit then leaves the round ahead whatever follows, but the larger bet is the one out
+            when the seven comes first, so it costs more than flat betting at the base. Starting smaller does more for the bankroll.
+          </li>
           <li>A system moves once per decision of the bet, not once per roll. A pass line bet takes about 3.4 rolls to settle, so an hour holds far fewer decisions than rolls.</li>
           <li><strong>Raising after a loss</strong> (Martingale, Grand Martingale, Target per run, Fibonacci, D'Alembert) makes losing sessions much larger. The bankroll or the table maximum ends every such run eventually.</li>
           <li><strong>Raising after a win</strong> (Paroli) keeps losses nearer flat betting and makes large wins rare but possible.</li>

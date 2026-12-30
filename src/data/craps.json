@@ -51,6 +51,9 @@
     "defaultMaxBetCents": 50000,
     "targetChoices": [2, 3, 5, 10],
     "defaultTarget": 5,
+    "regressionBets": ["place6", "place8"],
+    "startChoices": [2, 3, 5],
+    "defaultStart": 2,
     "heavyLossShare": 0.75
   }
 }
