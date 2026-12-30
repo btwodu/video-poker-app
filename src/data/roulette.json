@@ -61,7 +61,14 @@
     "defaultSpins": 100,
     "heavyLossShare": 0.75,
     "targetChoices": [2, 3, 5, 10],
-    "defaultTarget": 5
+    "defaultTarget": 5,
+    "boundariesComment": "Session boundaries. The choices are the player's own rules, not sourced figures: a hard stop at a share of the bankroll, a limit on how many losing bets in a row a system may chase, and a base bet small enough that the stop absorbs cushionRuns failed runs. 0 means off.",
+    "bankrollChoicesCents": [10000, 20000, 30000],
+    "stopChoices": [0, 25, 50, 75],
+    "defaultStop": 50,
+    "chaseChoices": [0, 2, 3, 4, 5],
+    "defaultChase": 3,
+    "cushionRuns": 4
   },
   "drills": {
     "comment": "Bet sizes used in the payout drills. The app's own choices.",

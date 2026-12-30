@@ -10,7 +10,7 @@
 import { toNumber } from '../craps/frac';
 import config from '../data/roulette.json';
 import { analyse, findSpot, spotRisk, type Cents, type Pattern, type Wheel } from './bets';
-import { firstStage, nextStage, unitsAt, type ProgressionId, type Stage } from './progressions';
+import { firstStage, advance, unitsAt, type ProgressionId, type Stage } from './progressions';
 
 /** A limit of 0 means "not set". */
 export interface Limits {
@@ -174,6 +174,8 @@ export interface SystemPlan {
   maxBet: Cents;
   /** What a "target per run" win should leave you ahead, in base bets. */
   targetUnits: number;
+  /** Most losing bets in a row before the system goes back to the base bet. 0 or absent means no limit. */
+  chaseLimit?: number;
 }
 
 export interface SystemBet {
@@ -190,17 +192,18 @@ export interface SystemBet {
  * The bet a system calls for at a stage. As in the comparison, a bet over the maximum
  * or over the money left ends the run and the system restarts at the base bet.
  */
-export function systemBet(sys: SystemPlan, stage: Stage, w: Wheel, rack: Cents): SystemBet {
+export function systemBet(sys: SystemPlan, stage: Stage, w: Wheel, rack: Cents, floor: Cents = 0): SystemBet {
   const spot = findSpot(w, sys.betId);
   const none: SystemBet = { pattern: {}, units: 0, stage: firstStage(), abandoned: false };
   if (!spot || sys.base <= 0) return none;
   // On a combined bet the base and the maximum are for each box, and the money left must cover them all.
-  const risk = spotRisk(spot);
+  // `floor` is the rack the plan will not go below (the loss limit as a hard stop): only the money above it can be bet.
+  const risk = spotRisk(spot), free = rack - Math.max(0, floor);
   let units = unitsAt(sys.id, stage, spot.pays, sys.targetUnits), at = stage, abandoned = false;
-  if (units * sys.base > sys.maxBet || units * sys.base * risk > rack) {
+  if (units * sys.base > sys.maxBet || units * sys.base * risk > free) {
     abandoned = units > 1;
     at = firstStage(); units = 1;
-    if (sys.base * risk > rack || sys.base > sys.maxBet) return { ...none, abandoned };
+    if (sys.base * risk > free || sys.base > sys.maxBet) return { ...none, abandoned };
   }
   const pattern: Pattern = {};
   for (const id of spot.parts ?? [sys.betId]) pattern[id] = units * sys.base;
@@ -214,5 +217,5 @@ export function systemBet(sys: SystemPlan, stage: Stage, w: Wheel, rack: Cents):
 export function systemAdvance(sys: SystemPlan, bet: SystemBet, w: Wheel, pocket: string): Stage {
   const spot = findSpot(w, sys.betId);
   if (!spot || bet.units === 0) return bet.stage;
-  return nextStage(sys.id, bet.stage, spot.pockets.includes(pocket), bet.units, spot.pays, spotRisk(spot));
+  return advance(sys.id, bet.stage, spot.pockets.includes(pocket), bet.units, spot.pays, spotRisk(spot), sys.chaseLimit ?? 0);
 }

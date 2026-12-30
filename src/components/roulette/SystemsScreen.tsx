@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { percent } from '../../craps/frac';
 import { findSpot, spotMath, spotRisk, type Spot } from '../../roulette/bets';
 import { compareProgressions, findProgression, fits, losingRun, type SessionPlan } from '../../roulette/progressions';
-import { loadBuilder, loadMachine, loadSystems, playWheel, ROULETTE, saveSystems, withCap, type Machine, type SystemsState } from '../../roulette/storage';
+import { loadBuilder, loadMachine, loadSystems, playWheel, ROULETTE, saveSystems, stopCents, withCap, type Machine, type SystemsState } from '../../roulette/storage';
+import { sizing } from '../../roulette/boundaries';
 import { cash, chipLabel } from '../../roulette/format';
 import { MachineSwitch } from './MachineSwitch';
 import { Chips, Page, Section } from '../common';
@@ -16,6 +17,8 @@ const tiny = (p: number) => (p < 0.001 ? '< 0.1%' : `${(p * 100).toFixed(1)}%`);
 export function SystemsScreen() {
   const [machine, setMachine] = useState<Machine>(loadMachine);
   const [st, setSt] = useState<SystemsState>(() => loadSystems());
+  // Bumped when the bankroll is set from a button, so the typed field shows the new figure.
+  const [bankKey, setBankKey] = useState(0);
   const update = (change: Partial<SystemsState>) => { const next = withCap({ ...st, ...change }, machine); setSt(next); saveSystems(next, machine); };
   const { progressions: cfg } = ROULETTE;
   // With a base bet under a dollar, whole dollars hide the figures, so amounts keep their cents.
@@ -28,8 +31,11 @@ export function SystemsScreen() {
   // Two dozens or two columns together: the base bet and the maximum are for each box.
   const boxes = spotRisk(spot), paired = boxes > 1;
   const plan: SessionPlan = useMemo(
-    () => ({ base: st.baseCents, maxBet: st.maxBetCents, bankroll: st.bankrollCents, spins: st.spins, lossLimit: st.lossLimit, winGoal: st.winGoal, targetUnits: st.targetUnits }),
-    [st.baseCents, st.maxBetCents, st.bankrollCents, st.spins, st.lossLimit, st.winGoal, st.targetUnits],
+    () => ({
+      base: st.baseCents, maxBet: st.maxBetCents, bankroll: st.bankrollCents, spins: st.spins, lossLimit: stopCents(st), winGoal: st.winGoal,
+      targetUnits: st.targetUnits, chaseLimit: st.chaseLimit, hardStop: true,
+    }),
+    [st.baseCents, st.maxBetCents, st.bankrollCents, st.spins, st.lossLimit, st.winGoal, st.targetUnits, st.stopPercent, st.chaseLimit],
   );
   const results = useMemo(() => compareProgressions(spot, w, plan), [spot, w, plan]);
   const flat = results.find((r) => r.id === 'flat');
@@ -74,11 +80,28 @@ export function SystemsScreen() {
           </p>
         ) : <MoneyInput key={`max-${machine.id}`} label="Maximum bet" initial={st.maxBetCents} onChange={(c) => update({ maxBetCents: c ?? 0 })} />}
         <p className="field-label">Bankroll for the session</p>
-        <MoneyInput key={`bank-${machine.id}`} label="Systems bankroll" initial={st.bankrollCents} onChange={(c) => update({ bankrollCents: c ?? 0 })} />
+        <Chips label="Starting bankroll" options={cfg.bankrollChoicesCents} value={cfg.bankrollChoicesCents.includes(st.bankrollCents) ? st.bankrollCents : null} onChange={(v) => { update({ bankrollCents: v }); setBankKey(bankKey + 1); }} format={cash} />
+        <MoneyInput key={`bank-${machine.id}-${bankKey}`} label="Systems bankroll" initial={st.bankrollCents} onChange={(c) => update({ bankrollCents: c ?? 0 })} />
+        <p className="field-label">Stop for the session when down</p>
+        <Chips label="Stop when down" options={cfg.stopChoices} value={st.stopPercent} onChange={(v) => update({ stopPercent: v })} format={(v) => (v === 0 ? 'Off' : `${v}% · ${cash((st.bankrollCents * v) / 100)}`)} />
+        <p className="field-label">Chase limit</p>
+        <Chips label="Chase limit" options={cfg.chaseChoices} value={st.chaseLimit} onChange={(v) => update({ chaseLimit: v })} format={(v) => (v === 0 ? 'No limit' : `${v} bets`)} />
+        <p className="muted small">
+          {st.stopPercent > 0
+            ? `A hard stop: no bet is made that could take the session more than ${cash(stopCents(st))} down. At the stop, move on or leave.`
+            : 'No stop set from the bankroll. A typed loss limit below is used if there is one.'}{' '}
+          {st.chaseLimit > 0
+            ? `After ${st.chaseLimit} losing bets in a row a system gives the run up and goes back to the base bet.`
+            : 'With no chase limit a system raises until the maximum bet or the money stops it.'}
+        </p>
         <p className="field-label">Spins</p>
         <Chips label="Spins" options={cfg.spinChoices} value={st.spins} onChange={(v) => update({ spins: v })} />
-        <p className="field-label">Stop when this far behind (optional)</p>
-        <MoneyInput key={`loss-${machine.id}`} label="Systems loss limit" initial={st.lossLimit || undefined} onChange={(c) => update({ lossLimit: c ?? 0 })} />
+        {st.stopPercent === 0 && (
+          <>
+            <p className="field-label">Stop when this far behind (optional)</p>
+            <MoneyInput key={`loss-${machine.id}`} label="Systems loss limit" initial={st.lossLimit || undefined} onChange={(c) => update({ lossLimit: c ?? 0 })} />
+          </>
+        )}
         <p className="field-label">Stop when this far ahead (optional)</p>
         <MoneyInput key={`goal-${machine.id}`} label="Systems win goal" initial={st.winGoal || undefined} onChange={(c) => update({ winGoal: c ?? 0 })} />
         <p className="muted small">The maximum bet is on the machine's help screen or the table's sign. It decides how far a losing run can be chased.</p>
@@ -88,7 +111,8 @@ export function SystemsScreen() {
         <Section title="Results"><p className="notice">The bankroll and the maximum bet must each cover at least one base bet{paired ? ', and the bankroll one on each box' : ''}.</p></Section>
       ) : results.map((r) => {
         const p = findProgression(r.id);
-        const run = losingRun(r.id, spot, w, st.baseCents, st.maxBetCents, cfg.ladderSteps, st.targetUnits);
+        const run = losingRun(r.id, spot, w, st.baseCents, st.maxBetCents, st.chaseLimit || cfg.ladderSteps, st.targetUnits);
+        const size = p.raises === 'after a loss' ? sizing(r.id, spot, { bankroll: st.bankrollCents, stopPercent: st.stopPercent, chase: st.chaseLimit, base: st.baseCents, chips: machine.chipsCents, target: st.targetUnits }) : null;
         const times = flat && flat.cost > 0 ? r.cost / flat.cost : 1;
         return (
           <Section key={r.id} title={p.name}>
@@ -110,7 +134,19 @@ export function SystemsScreen() {
                 {r.brokeChance > 0 && <li>A run had to be abandoned (next bet over the maximum or the money left): {approx(r.brokeChance)} of sessions</li>}
                 {r.ranOutChance > 0 && <li>Could not cover even the base bet before the end: {approx(r.ranOutChance)} of sessions</li>}
                 {st.winGoal > 0 && <li>Reached the win goal: {approx(r.goalChance)} of sessions</li>}
+                {plan.lossLimit > 0 && <li>Ended at the stop ({cash(plan.lossLimit)} down): {approx(r.stopChance)} of sessions</li>}
               </ul>
+              {size && (
+                <p className={size.fits ? 'small' : 'notice'} data-sizing={r.id}>
+                  A run of {st.chaseLimit} losses costs {size.runUnits} base bets ({cash(size.runUnits * st.baseCents)}). The {cash(size.budget)} stop
+                  absorbs {size.absorbs} of them at this base bet.{' '}
+                  {size.chip === null
+                    ? `Even this machine's smallest chip is too big to keep ${cfg.cushionRuns} failed runs inside the stop.`
+                    : size.fits
+                      ? `Largest chip that keeps ${cfg.cushionRuns} inside the stop: ${chipLabel(size.chip)}.`
+                      : `That is too few: the largest chip that keeps ${cfg.cushionRuns} inside the stop is ${chipLabel(size.chip)}.`}
+                </p>
+              )}
               {p.raises === 'after a loss' && (
                 <details className="run-details">
                   <summary>What a losing run does</summary>
@@ -127,6 +163,7 @@ export function SystemsScreen() {
                       ))}
                     </tbody>
                   </table>
+                  {st.chaseLimit > 0 && <p className="small">The chase limit ends the run here: after {st.chaseLimit} losses the next bet is the base bet again.</p>}
                   <p className="muted small">
                     Chance is exact: the chance of losing that bet and every one before it, counted from any fresh base bet. Over a session there
                     are many fresh starts, so a long run is much more likely to turn up than one row suggests.

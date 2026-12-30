@@ -141,7 +141,14 @@ export interface SystemsState {
   targetUnits: number;
   /** 0 means not set. */
   lossLimit: number; winGoal: number;
+  /** The hard stop as a share of the bankroll, in percent. 0 means off, and the typed loss limit is used instead. */
+  stopPercent: number;
+  /** Most losing bets in a row before a system goes back to the base bet. 0 means no limit. */
+  chaseLimit: number;
 }
+
+/** The loss the session stops at: the stop's share of the bankroll, or the typed limit when the stop is off. */
+export const stopCents = (s: SystemsState): number => (s.stopPercent > 0 ? Math.round((s.bankrollCents * s.stopPercent) / 100) : s.lossLimit);
 
 /**
  * Where a machine's system settings are kept. The default machine keeps the key used
@@ -158,13 +165,15 @@ export function loadSystems(machine: Machine = loadMachine()): SystemsState {
   const p = config.progressions;
   const base: SystemsState = {
     betId: p.defaultBet, baseCents: machine.defaultBaseCents, maxBetCents: machine.defaultMaxBetCents, bankrollCents: machine.defaultBankrollCents,
-    spins: p.defaultSpins, lossLimit: 0, winGoal: 0, targetUnits: p.defaultTarget,
+    spins: p.defaultSpins, lossLimit: 0, winGoal: 0, targetUnits: p.defaultTarget, stopPercent: p.defaultStop, chaseLimit: p.defaultChase,
   };
   const merged = { ...base, ...load<Partial<SystemsState>>(systemsKey(machine), {}) };
   if (!p.betChoices.includes(merged.betId)) merged.betId = p.defaultBet;
   if (!machine.chipsCents.includes(merged.baseCents)) merged.baseCents = machine.defaultBaseCents;
   if (!p.spinChoices.includes(merged.spins)) merged.spins = p.defaultSpins;
   if (!p.targetChoices.includes(merged.targetUnits)) merged.targetUnits = p.defaultTarget;
+  if (!p.stopChoices.includes(merged.stopPercent)) merged.stopPercent = p.defaultStop;
+  if (!p.chaseChoices.includes(merged.chaseLimit)) merged.chaseLimit = p.defaultChase;
   for (const key of ['maxBetCents', 'bankrollCents', 'lossLimit', 'winGoal'] as const) if (!(Number.isFinite(merged[key]) && merged[key] >= 0)) merged[key] = base[key];
   return withCap(merged, machine);
 }
