@@ -284,6 +284,8 @@ export interface TableSystem {
   maxBet: Cents;
   /** What a "target per run" win should leave you ahead, in base bets. */
   targetUnits: number;
+  /** The size a regression opens with, in base bets. */
+  startUnits?: number;
 }
 
 const placeNumber = (kind: SystemKind): 6 | 8 | null => (kind === 'place6' ? 6 : kind === 'place8' ? 8 : null);
@@ -328,7 +330,7 @@ export function placeSystemBet(table: Table, sys: TableSystem, stage: Stage, rac
   // A line bet goes down on the come-out roll; a place bet does not work then, so it waits for a point.
   if (!up && (number === null ? sys.kind !== 'field' && table.point !== null : table.point === null)) return none('point');
   const have = rack + (up?.amount ?? 0);
-  let units = unitsAt(sys.id, stage, systemPays(sys.kind), sys.targetUnits), at = stage, abandoned = false;
+  let units = unitsAt(sys.id, stage, systemPays(sys.kind), sys.targetUnits, sys.startUnits ?? config.systems.defaultStart), at = stage, abandoned = false;
   if (units * sys.base > sys.maxBet || units * sys.base > have) {
     abandoned = units > 1;
     at = firstStage(); units = 1;

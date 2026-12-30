@@ -15,12 +15,22 @@ import { seeded, simulate, type Summary } from './simulate';
 import { findStrategy } from './strategies';
 import { placeSixEightUnit, type Cents } from './table';
 import {
-  firstStage, nextStage, PROGRESSIONS, unitsAt,
-  type ProgressionId, type ProgressionSummary, type Rung,
+  firstStage, nextStage, PROGRESSIONS, REGRESSION, unitsAt,
+  type Progression, type ProgressionId, type ProgressionSummary, type Rung,
 } from '../roulette/progressions';
 
 export { PROGRESSIONS, findProgression } from '../roulette/progressions';
 export type { ProgressionId, ProgressionSummary, Rung } from '../roulette/progressions';
+
+/** The systems offered at craps: the shared ones, then the regression. */
+export const CRAPS_SYSTEMS: Progression[] = [...PROGRESSIONS, REGRESSION];
+export const DEFAULT_START: number = config.systems.defaultStart;
+/**
+ * Whether a system can be played on a bet. A regression makes its bet smaller while it is up,
+ * which only a place bet allows: a line bet cannot be reduced and a field bet lasts one roll.
+ */
+export const offered = (id: ProgressionId, bet: string): boolean => id !== 'regression' || config.systems.regressionBets.includes(bet);
+export const systemsFor = (bet: string): Progression[] => CRAPS_SYSTEMS.filter((p) => offered(p.id, bet));
 
 export const SYSTEM_BETS = config.systems.bets as BetId[];
 
@@ -82,6 +92,8 @@ export interface SystemPlan {
   winGoal: Cents;
   /** What a "target per run" win should leave you ahead, in base bets. */
   targetUnits: number;
+  /** The size a regression opens with, in base bets. */
+  startUnits?: number;
 }
 
 /** Decisions of the bet that fit in the planned rolls. */
@@ -95,12 +107,12 @@ export interface SystemResult { net: Cents; decisions: number; wagered: Cents; b
  * bet and the system where they were.
  */
 export function playSystem(id: ProgressionId, prop: Proposition, plan: SystemPlan, random: () => number): SystemResult {
-  const limit = decisionsIn(prop, plan.rolls);
+  const limit = decisionsIn(prop, plan.rolls), start = plan.startUnits ?? DEFAULT_START;
   let money = plan.bankroll, st = firstStage(), decisions = 0, wagered = 0, biggest = 0, broke = false, ranOut = false;
   while (decisions < limit) {
     const net = money - plan.bankroll;
     if ((plan.lossLimit > 0 && net <= -plan.lossLimit) || (plan.winGoal > 0 && net >= plan.winGoal)) break;
-    let units = unitsAt(id, st, prop.pays, plan.targetUnits);
+    let units = unitsAt(id, st, prop.pays, plan.targetUnits, start);
     if (units * prop.base > plan.maxBet || units * prop.base > money) {
       if (units > 1) broke = true;
       st = firstStage(); units = 1;
@@ -119,7 +131,7 @@ export function playSystem(id: ProgressionId, prop: Proposition, plan: SystemPla
 
 /** The same figures the roulette comparison reports; `spins` here counts decisions of the bet. */
 export function summarise(id: ProgressionId, prop: Proposition, plan: SystemPlan, sessions = config.systems.sessions, seed = 20261214): ProgressionSummary | null {
-  if (plan.rolls <= 0 || plan.bankroll < prop.base || plan.maxBet < prop.base) return null;
+  if (plan.rolls <= 0 || plan.bankroll < prop.base || plan.maxBet < prop.base || !offered(id, prop.id)) return null;
   const random = seeded(seed);
   const nets: number[] = [], bigs: number[] = [];
   let ahead = 0, goal = 0, broke = 0, ranOut = 0, wagered = 0, decisions = 0, total = 0;
@@ -143,7 +155,7 @@ export function summarise(id: ProgressionId, prop: Proposition, plan: SystemPlan
 }
 
 export const compareSystems = (prop: Proposition, plan: SystemPlan, sessions?: number, seed?: number): ProgressionSummary[] =>
-  PROGRESSIONS.map((p) => summarise(p.id, prop, plan, sessions, seed)).filter((s): s is ProgressionSummary => s !== null);
+  CRAPS_SYSTEMS.map((p) => summarise(p.id, prop, plan, sessions, seed)).filter((s): s is ProgressionSummary => s !== null);
 
 /**
  * The comparison a craps player should see beside any system: a flat pass line bet with

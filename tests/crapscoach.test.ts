@@ -280,6 +280,26 @@ describe('a betting system as the plan', () => {
       expect(systemBase('place8', 1500)).toBe(1800);
       expect(systemBase('pass', 1000)).toBe(1000);
     });
+    it('follows a regression: large after a seven, cut to the base bet after the first hit', () => {
+      const system = place('regression', { startUnits: 2 });
+      const r = follow(system, [FIVE, SIX, SIX, SEVEN, FIVE, SIX, [1, 2], SEVEN]);
+      // No bet on the come-out; $24 once a point is set; $12 after the hit; left alone until the seven.
+      expect(r.placed).toEqual([0, 2400, 1200, 0, 0, 2400, 1200, 0]);
+      expect(r.graded.every(Boolean)).toBe(true);
+      expect(r.flags.some(Boolean)).toBe(false);
+      // First round: $28 and $14 won, $12 lost. Second: $28 won, $12 lost.
+      expect(r.rack).toBe(50000 + 2800 + 1400 - 1200 + 2800 - 1200);
+      expect(r.next).toMatchObject({ amount: 0, waiting: 'point' });
+      // Cutting the bet returns money to the rack.
+      const up = placeSystemBet({ point: 5, bets: [bet('place', 2400, 6)] }, system, { level: 1, lost: 0, stake: 1 }, 0);
+      expect(up).toMatchObject({ amount: 1200, was: 2400, spent: -1200, waiting: null });
+    });
+    it('opens a regression at the larger size it is set to, within the maximum and the money', () => {
+      expect(placeSystemBet(table(5), place('regression', { startUnits: 5 }), firstStage(), 50000).amount).toBe(6000);
+      expect(placeSystemBet(table(5), place('regression'), firstStage(), 50000).amount).toBe(2400);
+      expect(placeSystemBet(table(5), place('regression', { startUnits: 5, maxBet: 3000 }), firstStage(), 50000)).toMatchObject({ amount: 1200, abandoned: true });
+      expect(placeSystemBet(table(5), place('regression', { startUnits: 3 }), firstStage(), 2000)).toMatchObject({ amount: 1200, abandoned: true });
+    });
     it('waits for a point, raises after each seven and takes the bet back down after a win', () => {
       // At 7 to 6 a martingale needs $24 to recover $12 and $48 to recover $36: 2 and 4 base bets.
       const r = follow(place('martingale'), [FIVE, SEVEN, FIVE, SEVEN, FIVE, SIX, [1, 2], SIX]);

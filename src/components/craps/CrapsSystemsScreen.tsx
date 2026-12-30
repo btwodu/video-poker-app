@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { type BetId } from '../../craps/bets';
 import { percent } from '../../craps/frac';
 import { CRAPS, loadCrapsSettings, loadCrapsSystems, oddsTakenLabel, playRulesFrom, saveCrapsSettings, saveCrapsSystems, type CrapsSettings, type CrapsSystemsState } from '../../craps/storage';
-import { compareSystems, decisionsIn, findProgression, losingRun, oddsReference, proposition, SYSTEM_BETS, type SystemPlan } from '../../craps/systems';
+import { compareSystems, decisionsIn, findProgression, losingRun, offered, oddsReference, proposition, SYSTEM_BETS, type SystemPlan } from '../../craps/systems';
 import { money } from '../../planner/math';
 import { Chips, Page, Section } from '../common';
 import { MoneyInput } from '../planner/MoneyInput';
@@ -25,8 +25,8 @@ export function CrapsSystemsScreen() {
   const prop = useMemo(() => proposition(st.betId, rules), [st.betId, rules]);
   const rolls = settings.hours * settings.rollsPerHour;
   const plan: SystemPlan = useMemo(
-    () => ({ maxBet: st.maxBetCents, bankroll: settings.bankrollCents, rolls, lossLimit: st.lossLimit, winGoal: st.winGoal, targetUnits: st.targetUnits }),
-    [st.maxBetCents, settings.bankrollCents, rolls, st.lossLimit, st.winGoal, st.targetUnits],
+    () => ({ maxBet: st.maxBetCents, bankroll: settings.bankrollCents, rolls, lossLimit: st.lossLimit, winGoal: st.winGoal, targetUnits: st.targetUnits, startUnits: st.startUnits }),
+    [st.maxBetCents, settings.bankrollCents, rolls, st.lossLimit, st.winGoal, st.targetUnits, st.startUnits],
   );
   const results = useMemo(() => compareSystems(prop, plan), [prop, plan]);
   const reference = useMemo(() => (results.length ? oddsReference(rules, plan) : null), [results.length, rules, plan]);
@@ -60,6 +60,13 @@ export function CrapsSystemsScreen() {
         <p className="field-label">Target per run</p>
         <Chips label="Target per run" options={cfg.targetChoices} value={st.targetUnits} onChange={(v) => update({ targetUnits: v })} format={(v) => dollars(v * prop.base)} />
         <p className="muted small">Used only by the “Target per run” system below.</p>
+        {offered('regression', prop.id) && (
+          <>
+            <p className="field-label">Regression starts at</p>
+            <Chips label="Regression starts at" options={cfg.startChoices} value={st.startUnits} onChange={(v) => update({ startUnits: v })} format={(v) => dollars(v * prop.base)} />
+            <p className="muted small">Used only by the “Regression” system below. It is offered on the place bets, which stay up and can be made smaller.</p>
+          </>
+        )}
         <p className="field-label">Largest bet the table takes</p>
         <MoneyInput label="Maximum bet" initial={st.maxBetCents} onChange={(c) => update({ maxBetCents: c ?? 0 })} />
         <p className="field-label">Bankroll for the session</p>
@@ -87,7 +94,7 @@ export function CrapsSystemsScreen() {
         return (
           <Section key={r.id} title={p.name}>
             <div data-system={r.id}>
-              <p className="small">{p.summary}{r.id === 'target' ? ` Target: ${dollars(st.targetUnits * prop.base)}.` : ''}</p>
+              <p className="small">{p.summary}{r.id === 'target' ? ` Target: ${dollars(st.targetUnits * prop.base)}.` : ''}{r.id === 'regression' ? ` Here: ${dollars(st.startUnits * prop.base)}, then ${dollars(prop.base)} after the first hit, until a seven takes it down.` : ''}</p>
               <div className="craps-figures four">
                 <div><strong>{approx(r.aheadChance)}</strong><span>Finish ahead</span></div>
                 <div><strong>{whole(r.median)}</strong><span>Middle result</span></div>
