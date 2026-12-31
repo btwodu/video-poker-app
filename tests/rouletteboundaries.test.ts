@@ -154,10 +154,10 @@ describe('sizing the base bet from the bankroll', () => {
     expect(sizing('grand', red, { ...o, stopPercent: 0, chase: 3 })).toBeNull();
     expect(sizing('grand', red, { ...o, stopPercent: 50, chase: 0 })).toBeNull();
   });
-  it('keeps every offered chase limit under the low-limit machine\'s 50 chips for the doubling systems', () => {
+  it('keeps every offered chase limit far under the low-limit machine\'s cap for the doubling systems', () => {
     for (const chase of config.progressions.chaseChoices.filter((c) => c > 0)) {
       for (const id of ['martingale', 'grand', 'fibonacci', 'dalembert'] as ProgressionId[]) {
-        expect(Math.max(...chaseBets(id, red, chase)), `${id} at ${chase}`).toBeLessThanOrEqual(low.maxChips!);
+        expect(Math.max(...chaseBets(id, red, chase)), `${id} at ${chase}`).toBeLessThanOrEqual(50);
       }
     }
   });

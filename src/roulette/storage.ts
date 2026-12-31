@@ -12,9 +12,12 @@ export interface Machine {
   id: string; name: string; short: string;
   chipsCents: number[]; defaultChipCents: number;
   defaultBaseCents: number; defaultMaxBetCents: number; defaultBankrollCents: number;
-  /** The machine caps a bet at this many chips of the denomination in play, so the maximum follows the base bet. */
+  /** The machine caps a bet at this many chips, each worth up to `maxChipCredits` credits of the denomination in play, so the maximum follows the base bet. */
   maxChips?: number;
+  maxChipCredits?: number;
 }
+/** The most credits the machine takes on one bet, or null when its maximum is a typed amount. */
+export const maxCredits = (m: Machine): number | null => (m.maxChips ? m.maxChips * (m.maxChipCredits ?? 1) : null);
 export const MACHINES: Machine[] = config.machines.list;
 export const DEFAULT_MACHINE: string = config.machines.default;
 /** The machine with this id, or the default machine when there is none. */
@@ -166,7 +169,7 @@ const systemsKey = (machine: Machine) => (machine.id === DEFAULT_MACHINE ? 'roul
 /** Each machine has its own settings: a base bet in its chips, its maximum bet, a bankroll to suit. */
 /** The settings with the machine's own cap applied, where it has one. */
 export const withCap = (state: SystemsState, machine: Machine): SystemsState =>
-  (machine.maxChips ? { ...state, maxBetCents: machine.maxChips * state.baseCents } : state);
+  (maxCredits(machine) !== null ? { ...state, maxBetCents: (maxCredits(machine) as number) * state.baseCents } : state);
 
 export function loadSystems(machine: Machine = loadMachine()): SystemsState {
   const p = config.progressions;

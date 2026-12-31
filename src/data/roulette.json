@@ -21,12 +21,27 @@
     "evenMoney": 1
   },
   "machines": {
-    "comment": "The machines the player uses, each with its own chips and its own saved system settings. Chip values are as the player reported them. maxChips is the low-limit machine's cap as the player reported it: 50 chips on a bet at whatever denomination is in play, so its maximum follows the base bet. The other machine's maximum is a placeholder to edit on the Betting systems screen, not read off a machine.",
+    "comment": "The machines the player uses, each with its own chips and its own saved system settings. Chip values are as the player reported them. maxChips and maxChipCredits are the low-limit machine's cap as the player reported it: at most 50 chips on a bet, and a chip is worth up to 10 credits, so the maximum is 500 credits at whatever denomination is in play and follows the base bet. The other machine's maximum is a placeholder to edit on the Betting systems screen, not read off a machine.",
     "default": "standard",
     "list": [
       { "id": "standard", "name": "$1 to $100 chips", "short": "$1–$100", "chipsCents": [100, 500, 2500, 10000], "defaultChipCents": 100, "defaultBaseCents": 500, "defaultMaxBetCents": 50000, "defaultBankrollCents": 20000 },
-      { "id": "low", "name": "25¢ to $2 chips", "short": "25¢–$2", "chipsCents": [25, 50, 100, 200], "defaultChipCents": 25, "defaultBaseCents": 50, "defaultMaxBetCents": 2500, "maxChips": 50, "defaultBankrollCents": 2000 }
+      { "id": "low", "name": "25¢ to $2 chips", "short": "25¢–$2", "chipsCents": [25, 50, 100, 200], "defaultChipCents": 25, "defaultBaseCents": 50, "defaultMaxBetCents": 25000, "maxChips": 50, "maxChipCredits": 10, "defaultBankrollCents": 2000 }
     ]
+  },
+  "method": {
+    "comment": "The player's own method, recorded as they described it so it can be repeated. Amounts are credits at the denomination in play. It is a record, not a recommendation: none of it changes the house edge.",
+    "stakeCents": 2000,
+    "startDenominationCents": 25,
+    "sessionBankrollCents": 20000,
+    "targetMultiple": 2,
+    "ladderCredits": [5, 12, 25, 55, 125],
+    "winCredits": [5, 10],
+    "cautiousWinCredits": [1, 2],
+    "lateResetCredits": 10,
+    "ownChaseLimit": 3,
+    "runsToAbsorb": 2,
+    "denominationsCents": [25, 50, 100],
+    "greens": { "afterSpins": 20, "credits": 1, "bigCredits": 2, "bigOverCredits": 15 }
   },
   "builder": {
     "comment": "Bet builder choices. Spins per hour is the player's own estimate of pace, not a measured figure.",
