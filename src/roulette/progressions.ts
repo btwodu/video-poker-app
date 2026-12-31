@@ -38,7 +38,13 @@ export const findProgression = (id: string): Progression => {
 };
 
 /** Where a progression stands, counted in base bets. */
-export interface Stage { level: number; lost: number; stake: number }
+export interface Stage {
+  level: number; lost: number; stake: number;
+  /** Losing bets in a row so far, counted for the chase limit. */
+  streak?: number;
+  /** The last loss reached the chase limit, so the run was ended and this is a fresh start. */
+  capped?: boolean;
+}
 export const firstStage = (): Stage => ({ level: 0, lost: 0, stake: 1 });
 
 const FIB: number[] = [1, 1];
@@ -78,6 +84,17 @@ export function nextStage(id: ProgressionId, st: Stage, won: boolean, units: num
     case 'dalembert': return { ...st, level: won ? Math.max(0, st.level - 1) : st.level + 1 };
     case 'paroli': return won && st.level + 1 < PAROLI_WINS ? { ...st, level: st.level + 1, stake: Math.floor(units * (1 + pays / risk) + 1e-9) } : firstStage();
   }
+}
+
+/**
+ * The stage after a spin, with a chase limit applied: after `chase` losing bets in a row the run
+ * is given up and the next bet is the base bet again. 0 means no limit.
+ */
+export function advance(id: ProgressionId, st: Stage, won: boolean, units: number, pays: number, risk = 1, chase = 0): Stage {
+  const streak = won ? 0 : (st.streak ?? 0) + 1;
+  if (chase > 0 && streak >= chase) return { ...firstStage(), streak: 0, capped: true };
+  const next = nextStage(id, st, won, units, pays, risk);
+  return { level: next.level, lost: next.lost, stake: next.stake, streak };
 }
 
 export interface Rung {
@@ -122,9 +139,17 @@ export interface SessionPlan {
   winGoal: Cents;
   /** What a "target per run" win should leave you ahead, in base bets. */
   targetUnits?: number;
+  /** Most losing bets in a row before the system goes back to the base bet. 0 or absent means no limit. */
+  chaseLimit?: number;
+  /** Treat the loss limit as a floor: no bet is made that could take the session below it. */
+  hardStop?: boolean;
 }
 
-export interface SessionResult { net: Cents; spins: number; wagered: Cents; biggest: Cents; broke: boolean; ranOut: boolean }
+export interface SessionResult {
+  net: Cents; spins: number; wagered: Cents; biggest: Cents; broke: boolean; ranOut: boolean;
+  /** The session ended at the loss limit. */
+  stopped: boolean;
+}
 
 /**
  * Play one session. When the progression calls for a bet above the maximum or above
@@ -132,16 +157,20 @@ export interface SessionResult { net: Cents; spins: number; wagered: Cents; bigg
  * The session ends at a limit, at the planned spins, or when even the base bet cannot be covered (`ranOut`).
  */
 export function playProgression(id: ProgressionId, spot: Spot, w: Wheel, plan: SessionPlan, random: () => number): SessionResult {
-  let money = plan.bankroll, st = firstStage(), spins = 0, wagered = 0, biggest = 0, broke = false, ranOut = false;
+  let money = plan.bankroll, st = firstStage(), spins = 0, wagered = 0, biggest = 0, broke = false, ranOut = false, stopped = false;
   const risk = spotRisk(spot);
+  // With a hard stop, only the money above the stop can be bet.
+  const floor = plan.hardStop && plan.lossLimit > 0 ? Math.max(0, plan.bankroll - plan.lossLimit) : 0;
   while (spins < plan.spins) {
     const net = money - plan.bankroll;
-    if ((plan.lossLimit > 0 && net <= -plan.lossLimit) || (plan.winGoal > 0 && net >= plan.winGoal)) break;
+    if (plan.lossLimit > 0 && net <= -plan.lossLimit) { stopped = true; break; }
+    if (plan.winGoal > 0 && net >= plan.winGoal) break;
+    const free = money - floor;
     let units = unitsAt(id, st, spot.pays, plan.targetUnits);
-    if (units * plan.base > plan.maxBet || units * plan.base * risk > money) {
+    if (units * plan.base > plan.maxBet || units * plan.base * risk > free) {
       if (units > 1) broke = true;
       st = firstStage(); units = 1;
-      if (plan.base * risk > money || plan.base > plan.maxBet) { ranOut = true; break; }
+      if (plan.base * risk > free || plan.base > plan.maxBet) { if (floor > 0 && plan.base <= plan.maxBet) stopped = true; else ranOut = true; break; }
     }
     // `bet` goes on each box; `staked` is everything on the spin.
     const bet = units * plan.base, staked = bet * risk;
@@ -149,9 +178,9 @@ export function playProgression(id: ProgressionId, spot: Spot, w: Wheel, plan: S
     money += won ? bet * spot.pays : -staked;
     wagered += staked; spins++;
     if (staked > biggest) biggest = staked;
-    st = nextStage(id, st, won, units, spot.pays, risk);
+    st = advance(id, st, won, units, spot.pays, risk, plan.chaseLimit);
   }
-  return { net: money - plan.bankroll, spins, wagered, biggest, broke, ranOut };
+  return { net: money - plan.bankroll, spins, wagered, biggest, broke, ranOut, stopped };
 }
 
 export interface ProgressionSummary {
@@ -165,6 +194,8 @@ export interface ProgressionSummary {
   brokeChance: number;
   /** Share that could not cover even the base bet before the end. */
   ranOutChance: number;
+  /** Share that ended at the loss limit. */
+  stopChance: number;
   /** Results that 10%, 50% and 90% of sessions fell below. */
   p10: Cents; median: Cents; p90: Cents;
   /** The worst and best simulated sessions. */
@@ -182,7 +213,7 @@ export function summarise(id: ProgressionId, spot: Spot, w: Wheel, plan: Session
   if (plan.base <= 0 || plan.spins <= 0 || plan.bankroll < plan.base * spotRisk(spot) || plan.maxBet < plan.base || !fits(id, spot)) return null;
   const random = seeded(seed);
   const nets: number[] = [], bigs: number[] = [];
-  let ahead = 0, goal = 0, broke = 0, ranOut = 0, wagered = 0, spins = 0, total = 0;
+  let ahead = 0, goal = 0, broke = 0, ranOut = 0, stopped = 0, wagered = 0, spins = 0, total = 0;
   for (let i = 0; i < sessions; i++) {
     const r = playProgression(id, spot, w, plan, random);
     nets.push(r.net); bigs.push(r.biggest);
@@ -191,12 +222,13 @@ export function summarise(id: ProgressionId, spot: Spot, w: Wheel, plan: Session
     if (plan.winGoal > 0 && r.net >= plan.winGoal) goal++;
     if (r.broke) broke++;
     if (r.ranOut) ranOut++;
+    if (r.stopped) stopped++;
   }
   nets.sort((a, b) => a - b); bigs.sort((a, b) => a - b);
   const at = (list: number[], p: number) => list[Math.min(list.length - 1, Math.floor(p * list.length))];
   const edge = toNumber(spotMath(spot, w).edge);
   return {
-    id, sessions, aheadChance: ahead / sessions, goalChance: goal / sessions, brokeChance: broke / sessions, ranOutChance: ranOut / sessions,
+    id, sessions, aheadChance: ahead / sessions, goalChance: goal / sessions, brokeChance: broke / sessions, ranOutChance: ranOut / sessions, stopChance: stopped / sessions,
     p10: at(nets, 0.1), median: at(nets, 0.5), p90: at(nets, 0.9), worst: nets[0], best: nets[nets.length - 1],
     wagered: wagered / sessions, cost: (edge * wagered) / sessions, mean: total / sessions, spins: spins / sessions,
     typicalBiggest: at(bigs, 0.5), biggest: bigs[bigs.length - 1],

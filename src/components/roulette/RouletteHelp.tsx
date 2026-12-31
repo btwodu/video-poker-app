@@ -113,6 +113,12 @@ export function RouletteHelp() {
           <li><strong>Raising after a win</strong> (Paroli) keeps losses near flat betting and makes large wins rare but possible.</li>
           <li>When a progression calls for a bet over the maximum or over the money left, the comparison abandons that run and restarts at the base bet.</li>
           <li>
+            <strong>Session boundaries.</strong> The stop is a share of the starting bankroll and is a hard one: no bet is made that could take the
+            session past it. The chase limit is the most losing bets in a row a system may make before it gives the run up and goes back to the
+            base bet. Each raising system then says what a failed run costs and the largest chip that keeps four failed runs inside the stop.
+            These are rules for how much is at risk. They do not change the house edge, and a session inside them still loses on average.
+          </li>
+          <li>
             <strong>Two machines.</strong> The Machine buttons switch between the $1 to $100 chips and the 25¢ to $2 chips. Each machine keeps its
             own base bet, bankroll and limits. The low-limit machine takes at most 50 chips on a bet at whatever denomination is in play, so its
             maximum follows the base bet. A bigger chip changes the size of every win and loss by the same factor, and nothing else.

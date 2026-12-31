@@ -756,7 +756,8 @@ const shots = process.argv[2];
     assert.match(await page.locator('main').innerText(), /New to the game\? How to play walks through the bets first/);
     step('roulette: how-to-play walk-through shows each step with its picture and figures, follows the wheel, then narrates real spins');
 
-    // Two machines: each has its own chips and keeps its own system settings.
+    // Two machines: each has its own chips and keeps its own system settings. The session boundaries are off here; they are checked below.
+    await page.evaluate(() => { for (const k of ['crb.v1.roulette.systems', 'crb.v1.roulette.systems.low']) localStorage.setItem(k, JSON.stringify({ stopPercent: 0, chaseLimit: 0 })); });
     await page.goto(URL + '#/roulette-systems');
     await page.waitForSelector('[data-system=martingale]');
     const machineButton = (name) => page.getByRole('group', { name: 'Machine' }).getByRole('button', { name });
@@ -816,6 +817,87 @@ const shots = process.argv[2];
     assert.equal(await page.locator('input[aria-label="Maximum bet"]').inputValue(), '500.00');
     await page.getByLabel('Systems bankroll').fill('200');
     step('roulette: two machines, each with its own chips and system settings; the low-limit one caps a bet at 50 chips');
+
+    // Session boundaries: a hard stop at half the bankroll and a chase limit of three bets, both on from the start.
+    await page.evaluate(() => { for (const k of ['crb.v1.roulette.systems', 'crb.v1.roulette.systems.low', 'crb.v1.roulette.table']) localStorage.removeItem(k); });
+    await page.reload();
+    await page.waitForSelector('[data-system=martingale]');
+    const bMain = () => page.locator('main').innerText();
+    const bCard = (id) => page.locator(`[data-system=${id}]`).innerText();
+    const sizingText = (id) => page.locator(`[data-sizing=${id}]`).innerText();
+    const bChosen = (name) => page.getByRole('group', { name }).locator('button.on').innerText();
+    assert.deepEqual(await groupTexts('Starting bankroll'), ['$100', '$200', '$300']);
+    assert.deepEqual(await groupTexts('Stop when down'), ['Off', '25% · $50', '50% · $100', '75% · $150']);
+    assert.deepEqual(await groupTexts('Chase limit'), ['No limit', '2 bets', '3 bets', '4 bets', '5 bets']);
+    assert.equal(await bChosen('Starting bankroll'), '$200');
+    assert.equal(await bChosen('Stop when down'), '50% · $100');
+    assert.equal(await bChosen('Chase limit'), '3 bets');
+    assert.match(await bMain(), /A hard stop: no bet is made that could take the session more than \$100 down\. At the stop, move on or leave\. After 3 losing bets in a row a system gives the run up/);
+    assert.equal(await page.getByLabel('Systems loss limit').count(), 0);
+    // A $5 base is too big for $200: a failed run of 1, 3, 7 costs $55 and the $100 stop absorbs one.
+    assert.match(await sizingText('grand'), /A run of 3 losses costs 11 base bets \(\$55\)\. The \$100 stop absorbs 1 of them at this base bet\. That is too few: the largest chip that keeps 4 inside the stop is \$1\./);
+    assert.match(await page.locator('[data-sizing=grand]').getAttribute('class'), /notice/);
+    assert.match(await sizingText('martingale'), /costs 7 base bets \(\$35\)\. The \$100 stop absorbs 2 of them/);
+    assert.match(await bCard('grand'), /Ended at the stop \(\$100 down\): ≈ \d+% of sessions/);
+    assert.equal(await page.locator('[data-sizing=flat]').count(), 0);
+    // The ladder stops at the chase limit.
+    await page.locator('[data-system=grand] summary').click();
+    const capped = await page.locator('[data-system=grand] details').innerText();
+    assert.match(capped, /0\s+\$5\s+\$5\s[\s\S]*1\s+\$15\s+\$20\s[\s\S]*2\s+\$35\s+\$55\s+14\.6%/);
+    assert.doesNotMatch(capped, /\$75/);
+    assert.match(capped, /The chase limit ends the run here: after 3 losses the next bet is the base bet again\./);
+    // At a $1 base the same bankroll holds four failed runs, and far fewer sessions reach the stop.
+    const stopShare = async (id) => Number(/Ended at the stop[^:]*: (?:≈ |< )(\d+)%/.exec(await bCard(id))[1]);
+    const atFive = await stopShare('grand');
+    await page.getByRole('group', { name: 'Base bet' }).getByRole('button', { name: '$1', exact: true }).click();
+    assert.match(await sizingText('grand'), /costs 11 base bets \(\$11\)\. The \$100 stop absorbs 9 of them at this base bet\. Largest chip that keeps 4 inside the stop: \$1\./);
+    assert.doesNotMatch(await page.locator('[data-sizing=grand]').getAttribute('class'), /notice/);
+    assert.ok(atFive > 50 && (await stopShare('grand')) < 10, `stop share ${atFive}`);
+    // $300 with doubling funds a $5 base; with double plus one it does not.
+    await page.getByRole('group', { name: 'Starting bankroll' }).getByRole('button', { name: '$300' }).click();
+    assert.equal(await page.getByLabel('Systems bankroll').inputValue(), '300.00');
+    assert.equal(await bChosen('Stop when down'), '50% · $150');
+    assert.match(await sizingText('martingale'), /Largest chip that keeps 4 inside the stop: \$5\./);
+    assert.match(await sizingText('grand'), /Largest chip that keeps 4 inside the stop: \$1\./);
+    await shot('roulette-boundaries');
+    // Turning the stop off brings the typed limit back; turning the chase limit off restores the full ladder.
+    await page.getByRole('group', { name: 'Stop when down' }).getByRole('button', { name: 'Off' }).click();
+    assert.equal(await page.getByLabel('Systems loss limit').count(), 1);
+    assert.equal(await page.locator('[data-sizing]').count(), 0);
+    await page.getByRole('group', { name: 'Chase limit' }).getByRole('button', { name: 'No limit' }).click();
+    assert.match(await page.locator('[data-system=grand] details').innerText(), /3\s+\$15\s/);
+    await page.getByRole('group', { name: 'Stop when down' }).getByRole('button', { name: /^50%/ }).click();
+    await page.getByRole('group', { name: 'Chase limit' }).getByRole('button', { name: '3 bets' }).click();
+    await page.getByRole('group', { name: 'Base bet' }).getByRole('button', { name: '$5', exact: true }).click();
+    // The low-limit machine: the same rules in its own chips.
+    await machineButton('25¢ to $2 chips').click();
+    await page.waitForSelector('[data-sizing=grand]');
+    assert.equal(await bChosen('Chase limit'), '3 bets');
+    assert.match(await sizingText('grand'), /costs 11 base bets \(\$5\.50\)\. The \$10 stop absorbs 1 of them/);
+    await page.getByRole('group', { name: 'Starting bankroll' }).getByRole('button', { name: '$100' }).click();
+    assert.match(await sizingText('grand'), /The \$50 stop absorbs 9 of them at this base bet\. Largest chip that keeps 4 inside the stop: \$1\./);
+    await machineButton('$1 to $100 chips').click();
+    // The practice table takes both: the stop becomes its loss limit, and three losses in a row send the plan back to the base bet.
+    await page.evaluate(() => { window.__random = window.__random || Math.random; Math.random = () => 3.5 / 38; });
+    await page.goto(URL + '#/roulette-table');
+    await page.waitForSelector('text=New to the game?');
+    await page.evaluate(() => { Math.random = () => 3.5 / 38; });
+    await page.getByRole('button', { name: 'A betting system' }).click();
+    await page.getByLabel('System to follow').selectOption('grand');
+    assert.match(await bMain(), /\$5\.00 base on Red, \$500\.00 maximum, chase limit 3 bets/i);
+    assert.equal(await page.getByLabel('Loss limit').inputValue(), '100.00');
+    const bNextBet = async () => /The plan's next bet: \$(\d+)\.00/.exec(await bMain())?.[1];
+    const bSeen = [await bNextBet()];
+    for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: /^Spin/ }).click(); bSeen.push(await bNextBet()); }
+    assert.deepEqual(bSeen, ['5', '15', '35', '5']);
+    assert.match(await bMain(), /That was 3 losses in a row, the chase limit, so the run is given up and the plan is back at the base bet\./);
+    await shot('roulette-table-chase');
+    // $55 down of a $100 stop: $5 and $15 fit, then $35 would go past it, so the run restarts; the plan never goes below the stop.
+    for (let i = 0; i < 2; i++) { await page.getByRole('button', { name: /^Spin/ }).click(); bSeen.push(await bNextBet()); }
+    assert.deepEqual(bSeen.slice(4), ['15', '5']);
+    await page.evaluate(() => { if (window.__random) Math.random = window.__random; });
+    await page.getByRole('button', { name: 'A pattern of bets' }).click();
+    step('roulette: session boundaries size the base bet from the bankroll, stop the session and end a chase after three bets');
 
     // Roulette: build the two-dozen pattern and read off the outcome table.
     await page.goto(URL);
@@ -955,7 +1037,7 @@ const shots = process.argv[2];
     step('roulette: practice table spins the pattern, flags raised bets and spins past a limit, tells cost from luck');
 
     // Betting systems: five progressions on one bet, compared on the same session.
-    await page.evaluate(() => localStorage.removeItem('crb.v1.roulette.systems'));
+    await page.evaluate(() => localStorage.setItem('crb.v1.roulette.systems', JSON.stringify({ stopPercent: 0, chaseLimit: 0 })));
     await page.goto(URL + '#/roulette-systems');
     await page.waitForSelector('[data-system=martingale]');
     const system = (id) => page.locator(`[data-system=${id}]`).innerText();
@@ -1018,7 +1100,7 @@ const shots = process.argv[2];
 
     // The practice table following a betting system. The wheel is pinned to 2, a black number, so red loses every spin.
     await page.evaluate(() => {
-      localStorage.removeItem('crb.v1.roulette.systems');
+      localStorage.setItem('crb.v1.roulette.systems', JSON.stringify({ stopPercent: 0, chaseLimit: 0 }));
       localStorage.setItem('crb.v1.roulette.table', JSON.stringify({ limits: { lossLimit: 0, winGoal: 0, spins: 0 } }));
       window.__random = Math.random;
       Math.random = () => 3.5 / 38;
@@ -1060,7 +1142,7 @@ const shots = process.argv[2];
     assert.equal(await page.getByRole('status', { name: "The plan's next bet" }).count(), 0);
     // A system on two dozens at once: both boxes are bet for you. The wheel still lands on 2, which loses both.
     await page.evaluate(() => {
-      localStorage.setItem('crb.v1.roulette.systems', JSON.stringify({ betId: 'dozen:2+dozen:3' }));
+      localStorage.setItem('crb.v1.roulette.systems', JSON.stringify({ betId: 'dozen:2+dozen:3', stopPercent: 0, chaseLimit: 0 }));
       localStorage.setItem('crb.v1.roulette.table', JSON.stringify({ limits: { lossLimit: 0, winGoal: 0, spins: 0 } }));
     });
     await page.reload();

@@ -36,6 +36,9 @@ function sources(): Source[] {
   ].filter((s) => totalOf(s.pattern) > 0);
 }
 
+/** The rack a system will not bet below: the loss limit as a hard stop. */
+const floorOf = (limits: TableState['limits'], bankroll: number): number => (limits.lossLimit > 0 ? Math.max(0, bankroll - limits.lossLimit) : 0);
+
 /** A fresh session following a betting system, with its bet and sizes taken from the betting systems screen. */
 function beginSystem(keep: TableState): TableState {
   const b = loadBuilder(), y = loadSystems();
@@ -43,9 +46,11 @@ function beginSystem(keep: TableState): TableState {
   const spot = findSpot(w, y.betId);
   // Paroli cannot be played on two boxes at once, so such a session falls back to flat betting.
   const id: ProgressionId = spot && !fits(keep.system.id, spot) ? 'flat' : keep.system.id;
-  const system = { id, betId: y.betId, base: y.baseCents, maxBet: y.maxBetCents, targetUnits: y.targetUnits };
+  const system = { id, betId: y.betId, base: y.baseCents, maxBet: y.maxBetCents, targetUnits: y.targetUnits, chaseLimit: y.chaseLimit };
   const session = startPractice(keep.bankrollCents);
-  return { ...keep, mode: 'system', wheelId: b.wheelId, highPays: b.highPays, system, stage: firstStage(), session, bets: systemBet(system, firstStage(), w, session.rack).pattern };
+  // The stop set on the betting systems screen becomes this session's loss limit, as the same share of its bankroll.
+  const limits = y.stopPercent > 0 ? { ...keep.limits, lossLimit: Math.round((keep.bankrollCents * y.stopPercent) / 100) } : keep.limits;
+  return { ...keep, mode: 'system', wheelId: b.wheelId, highPays: b.highPays, system, limits, stage: firstStage(), session, bets: systemBet(system, firstStage(), w, session.rack, floorOf(limits, session.bankroll)).pattern };
 }
 
 /** A fresh session following `src`, with the pattern already on the felt. */
@@ -79,7 +84,7 @@ export function RouletteTableScreen() {
   const w = playWheel(st.wheelId, st.highPays);
   const s = st.session;
   // A system's plan is the one bet it calls for now; a pattern's plan never changes.
-  const sb = isSystem ? systemBet(st.system, st.stage, w, s.rack) : null;
+  const sb = isSystem ? systemBet(st.system, st.stage, w, s.rack, floorOf(st.limits, s.bankroll)) : null;
   const planPattern = sb ? sb.pattern : st.pattern;
   const plan = { pattern: planPattern, limits: st.limits };
   const sysSpot = isSystem ? findSpot(w, st.system.betId) : undefined;
@@ -118,7 +123,7 @@ export function RouletteTableScreen() {
     if (sb) {
       // The system moves on by its own bet, and its next bet goes on the felt.
       const stage = systemAdvance(st.system, sb, w, pocket);
-      update({ session: played.state, stage, bets: systemBet(st.system, stage, w, played.state.rack).pattern });
+      update({ session: played.state, stage, bets: systemBet(st.system, stage, w, played.state.rack, floorOf(st.limits, played.state.bankroll)).pattern });
     } else update({ session: played.state });
   };
   const changes = (g: Grade) => [
@@ -147,7 +152,7 @@ export function RouletteTableScreen() {
               {prog.summary} Here: {paired
                 ? `${money(st.system.base)} base on each box (${sysSpot?.label}, ${money(st.system.base * boxes)} a spin), ${money(st.system.maxBet)} maximum a box`
                 : `${money(st.system.base)} base on ${sysSpot?.label ?? 'a bet this wheel does not have'}, ${money(st.system.maxBet)} maximum`}
-              {st.system.id === 'target' ? `, ${money(st.system.targetUnits * st.system.base)} target per run` : ''}, on a {w.label.toLowerCase()} wheel. Change the bet
+              {st.system.id === 'target' ? `, ${money(st.system.targetUnits * st.system.base)} target per run` : ''}{st.system.chaseLimit ? `, chase limit ${st.system.chaseLimit} bets` : ''}, on a {w.label.toLowerCase()} wheel. Change the bet
               and the sizes on the <a href="#/roulette-systems">betting systems</a> screen. Choosing a system starts a new session.
             </p>
             {paired && (
@@ -181,7 +186,7 @@ export function RouletteTableScreen() {
         <MoneyInput key={`b${s.bankroll}`} label="Practice bankroll" initial={st.bankrollCents} onChange={(c) => update({ bankrollCents: c ?? 0 })} />
         {st.bankrollCents !== s.bankroll && <p className="muted small">The new bankroll applies from the next session.</p>}
         <p className="field-label">Stop when this far behind</p>
-        <MoneyInput label="Loss limit" initial={st.limits.lossLimit || undefined} onChange={(c) => update({ limits: { ...st.limits, lossLimit: c ?? 0 } })} />
+        <MoneyInput key={`l${s.bankroll}-${st.mode}-${st.system.base}`} label="Loss limit" initial={st.limits.lossLimit || undefined} onChange={(c) => update({ limits: { ...st.limits, lossLimit: c ?? 0 } })} />
         <p className="field-label">Stop when this far ahead</p>
         <MoneyInput label="Win goal" initial={st.limits.winGoal || undefined} onChange={(c) => update({ limits: { ...st.limits, winGoal: c ?? 0 } })} />
         <p className="field-label">Stop after this many spins</p>
@@ -220,9 +225,10 @@ export function RouletteTableScreen() {
 
         {sb && (
           <p className="small center layout-hint" role="status" aria-label="The plan's next bet">
-            {sb.units === 0 ? 'The system has no bet it can make.' : paired ? `The plan's next bet: ${money(totalOf(sb.pattern) / boxes)} on each box (${sysSpot?.label}), ${money(totalOf(sb.pattern))} in all.`
+            {sb.units === 0 ? (st.limits.lossLimit > 0 ? 'The system has no bet it can make without going past the stop.' : 'The system has no bet it can make.') : paired ? `The plan's next bet: ${money(totalOf(sb.pattern) / boxes)} on each box (${sysSpot?.label}), ${money(totalOf(sb.pattern))} in all.`
               : `The plan's next bet: ${money(totalOf(sb.pattern))} on ${sysSpot?.label}.`}
             {sb.abandoned && ' The system called for a bet over the maximum or the money left, so that run is abandoned and it restarts at the base bet.'}
+            {st.stage.capped && sb.units > 0 && ` That was ${st.system.chaseLimit} losses in a row, the chase limit, so the run is given up and the plan is back at the base bet.`}
           </p>
         )}
 
