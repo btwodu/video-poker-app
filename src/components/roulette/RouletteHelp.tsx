@@ -127,7 +127,7 @@ export function RouletteHelp() {
           </li>
           <li>
             <strong>Two machines.</strong> The Machine buttons switch between the $1 to $100 chips and the 25¢ to $2 chips. Each machine keeps its
-            own base bet, bankroll and limits. The low-limit machine takes at most 50 chips on a bet at whatever denomination is in play, so its
+            own base bet, bankroll and limits. The low-limit machine takes at most 50 chips on a bet, and a chip is worth up to 10 credits: 500 credits at whatever denomination is in play, so its
             maximum follows the base bet. A bigger chip changes the size of every win and loss by the same factor, and nothing else.
           </li>
           <li>

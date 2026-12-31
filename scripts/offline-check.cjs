@@ -26,7 +26,7 @@ const shots = process.argv[2];
       try { await page.goto(URL); break; } catch (e) { if (i > 40) throw e; await new Promise((r) => setTimeout(r, 250)); }
     }
     await page.waitForSelector('.tile');
-    assert.equal(await page.locator('.tile').count(), 22);
+    assert.equal(await page.locator('.tile').count(), 23);
     await shot('home');
     assert.match(await page.locator('.version-line').innerText(), /^Version built .+ · [0-9a-f]{7}$/);
     step('home shows 9 game tiles and the planner');
@@ -775,25 +775,25 @@ const shots = process.argv[2];
     await page.waitForSelector('[data-system=grand]');
     assert.deepEqual(await groupTexts('Base bet'), ['25¢', '50¢', '$1', '$2']);
     assert.equal(await page.getByLabel('Systems bankroll').inputValue(), '20.00');
-    // The low-limit machine takes 50 chips on a bet, so its maximum follows the base bet and is not typed in.
+    // The low-limit machine takes 50 chips of up to 10 credits on a bet, so its maximum follows the base bet and is not typed in.
     const cap = () => page.getByRole('status', { name: 'Maximum bet' }).innerText();
-    assert.match(await cap(), /^\$25: 50 chips at 50¢/);
+    assert.match(await cap(), /^\$250: 500 credits at 50¢[\s\S]*far too high to stop\s+a chase/);
     assert.equal(await page.locator('input[aria-label="Maximum bet"]').count(), 0);
-    // Double plus one at 50¢: five bets fit under the cap and cost $28.50; the sixth is over it.
+    // Double plus one at 50¢: five bets cost $28.50, and the cap does not stop the run until the ninth.
     await page.locator('[data-system=grand] summary').click();
     const lowLadder = await page.locator('[data-system=grand] table').innerText();
     assert.match(lowLadder, /0\s+\$0\.50\s+\$0\.50\s[\s\S]*1\s+\$1\.50\s+\$2\s[\s\S]*2\s+\$3\.50\s+\$5\.50\s[\s\S]*3\s+\$7\.50\s+\$13\s[\s\S]*4\s+\$15\.50\s+\$28\.50\s+4\.0%/);
-    assert.match(lowLadder, /5\s+\$31\.50 · over the maximum/);
+    assert.match(lowLadder, /5\s+\$31\.50\s+\$60\s[\s\S]*7\s+\$127\.50\s+\$251\s[\s\S]*8\s+\$255\.50 · over the maximum/);
     assert.match(await page.locator('[data-system=flat]').innerText(), /Money bet: \$50 on average/); // 100 spins at 50¢
     await shot('roulette-systems-low');
     await page.getByRole('group', { name: 'Base bet' }).getByRole('button', { name: '25¢' }).click();
-    assert.match(await cap(), /^\$12\.50: 50 chips at 25¢/);
-    assert.match(await page.locator('[data-system=grand] table').innerText(), /4\s+\$7\.75\s+\$14\.25\s[\s\S]*5\s+\$15\.75 · over the maximum/);
+    assert.match(await cap(), /^\$125: 500 credits at 25¢/);
+    assert.match(await page.locator('[data-system=grand] table').innerText(), /4\s+\$7\.75\s+\$14\.25\s[\s\S]*8\s+\$127\.75 · over the maximum/);
     await page.getByRole('group', { name: 'Base bet' }).getByRole('button', { name: '50¢' }).click();
     await page.reload();
     await page.waitForSelector('[data-system=grand]');
     assert.match(await machineButton('25¢ to $2 chips').getAttribute('class'), /\bon\b/);
-    assert.match(await cap(), /^\$25: 50 chips at 50¢/);
+    assert.match(await cap(), /^\$250: 500 credits at 50¢[\s\S]*far too high to stop\s+a chase/);
     // The primer's example bets and the practice table's system follow the machine.
     await page.goto(URL + '#/roulette-primer');
     await page.waitForSelector('.primer-step');
@@ -803,7 +803,7 @@ const shots = process.argv[2];
     await page.waitForSelector('text=New to the game?');
     assert.match(await machineButton('25¢ to $2 chips').getAttribute('class'), /\bon\b/);
     await page.getByRole('button', { name: 'A betting system' }).click();
-    assert.match(await page.locator('main').innerText(), /\$0\.50 base on [^,]+, \$25\.00 maximum/);
+    assert.match(await page.locator('main').innerText(), /\$0\.50 base on [^,]+, \$250\.00 maximum/);
     assert.deepEqual(await groupTexts('Chip'), ['25¢', '50¢', '$1', '$2']);
     await shot('roulette-table-low');
     await machineButton('$1 to $100 chips').click();
@@ -822,7 +822,7 @@ const shots = process.argv[2];
     assert.equal(await page.getByLabel('Systems bankroll').inputValue(), '345.00');
     assert.equal(await page.locator('input[aria-label="Maximum bet"]').inputValue(), '500.00');
     await page.getByLabel('Systems bankroll').fill('200');
-    step('roulette: two machines, each with its own chips and system settings; the low-limit one caps a bet at 50 chips');
+    step('roulette: two machines, each with its own chips and system settings; the low-limit one caps a bet at 500 credits');
 
     // Session boundaries: a hard stop at half the bankroll and a chase limit of three bets, both on from the start.
     await page.evaluate(() => { for (const k of ['crb.v1.roulette.systems', 'crb.v1.roulette.systems.low', 'crb.v1.roulette.table']) localStorage.removeItem(k); });
@@ -961,6 +961,32 @@ const shots = process.argv[2];
     await shot('roulette-table-locked');
     await page.evaluate(() => { if (window.__random) Math.random = window.__random; localStorage.removeItem('crb.v1.roulette.systems'); localStorage.removeItem('crb.v1.roulette.table'); });
     step('roulette: the stop rises behind a winning session, and a run that starts far enough ahead steps up to the bigger system');
+
+    // The player's own method, written down, with what its ladder costs.
+    await page.goto(URL + '#/');
+    await page.waitForSelector('.tile');
+    await page.locator('.tile', { hasText: 'My method' }).click();
+    await page.waitForSelector('table[aria-label="The losing ladder"]');
+    const method = () => page.locator('main').innerText();
+    assert.match(await method(), /It is a record, not a recommendation\./);
+    assert.match(await method(), /Start from a single \$20 at the 25¢ denomination and double it/);
+    assert.match(await method(), /Session target: \$400 from \$200\./);
+    assert.match(await method(), /the next bet up the ladder: 5, 12, 25, 55, 125 credits\./);
+    assert.match(await method(), /bet 5 on the same colour\. If that wins, bet 10\.[\s\S]*The cautious version is 1, then 2\./);
+    const rungs = await page.locator('table[aria-label="The losing ladder"] tbody tr').allInnerTexts();
+    assert.deepEqual(rungs.map((r) => r.trim().split(/\s+/).join(' ')), ['1 5 0 +5 100.0%', '2 12 5 +7 52.6%', '3 25 17 +8 27.7%', '4 55 42 +13 14.6%', '5 125 97 +28 7.7%']);
+    assert.match(await method(), /A failed run costs 222 credits and happens 4\.0% of the time, about 1 run in 25\./);
+    assert.match(await method(), /On average a run costs 1\.9 credits/);
+    assert.match(await method(), /Stopping at bet 3 caps\s+a failed run at 42 credits, 14\.6% of the time\./);
+    assert.match(await method(), /The machine takes up to 500 credits on a bet, so it will not stop this ladder at 125\./);
+    assert.match(await method(), /After 20 or more spins without a green, split 0 and 00 with 1 credit, or 2 when the main bet is over 15\./);
+    assert.match(await method(), /The split wins 5\.3% of spins and pays 17 to 1 every time\./);
+    const denoms = await page.locator('table[aria-label="Denominations"] tbody tr').allInnerTexts();
+    assert.deepEqual(denoms.map((r) => r.trim().split(/\s+/).join(' ')), ['25¢ $55.50 $111', '50¢ $111 $222', '$1 $222 $444']);
+    assert.match(await method(), /Over 25 runs the chance of no failed run at all is 35\.7%; over 50 runs, 12\.7%\./);
+    assert.doesNotMatch(await method(), /\bdue\b|guarantee/i);
+    await shot('roulette-method');
+    step('roulette: my method is written down with its ladder, what a failed run costs and when a denomination is affordable');
 
     // Roulette: build the two-dozen pattern and read off the outcome table.
     await page.goto(URL);

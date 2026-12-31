@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { percent } from '../../craps/frac';
 import { findSpot, spotMath, spotRisk, type Spot } from '../../roulette/bets';
 import { compareProgressions, findProgression, fits, losingRun, type SessionPlan } from '../../roulette/progressions';
-import { loadBuilder, loadMachine, loadSystems, lockCents, playWheel, ROULETTE, saveSystems, stopCents, withCap, type Machine, type SystemsState } from '../../roulette/storage';
+import { loadBuilder, loadMachine, loadSystems, lockCents, maxCredits, playWheel, ROULETTE, saveSystems, stopCents, withCap, type Machine, type SystemsState } from '../../roulette/storage';
 import { sizing, stepUpPlan } from '../../roulette/boundaries';
 import { cash, chipLabel } from '../../roulette/format';
 import { MachineSwitch } from './MachineSwitch';
@@ -78,8 +78,9 @@ export function SystemsScreen() {
         <p className="field-label">{paired ? 'Largest bet the machine takes on one box' : 'Largest bet the machine takes'}</p>
         {machine.maxChips ? (
           <p className="small" role="status" aria-label="Maximum bet">
-            <strong>{cash(st.maxBetCents)}</strong>: {machine.maxChips} chips at {chipLabel(st.baseCents)}. This machine takes at most {machine.maxChips} chips
-            on a bet at whatever denomination is in play, so the maximum follows the base bet.
+            <strong>{cash(st.maxBetCents)}</strong>: {maxCredits(machine)} credits at {chipLabel(st.baseCents)}. This machine takes at most {machine.maxChips} chips
+            on a bet and a chip is worth up to {machine.maxChipCredits ?? 1} credits, so the maximum follows the base bet. It is far too high to stop
+            a chase: only your own chase limit does that.
           </p>
         ) : <MoneyInput key={`max-${machine.id}`} label="Maximum bet" initial={st.maxBetCents} onChange={(c) => update({ maxBetCents: c ?? 0 })} />}
         <p className="field-label">Bankroll for the session</p>
