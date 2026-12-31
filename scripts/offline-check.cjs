@@ -532,6 +532,8 @@ const shots = process.argv[2];
     const allowed = new Set([10, 20, 40, 80, 160, 320]);
     let sawWait = false, sawRaise = false;
     for (let i = 0; i < 40; i++) {
+      // A long losing run can empty the practice bankroll, which ends the session: nothing more to check then.
+      if (!(await page.getByRole('button', { name: 'Roll the dice' }).count())) break;
       await page.getByRole('button', { name: 'Roll the dice' }).click();
       assert.match(await page.locator('.roll-result .verdict').innerText(), /On plan/);
       const text = await sysBet.innerText();
@@ -560,6 +562,8 @@ const shots = process.argv[2];
     let placeUp = false, placeChanged = false;
     const placeSizes = new Set([12, 24, 48, 84, 156, 288]);
     for (let i = 0; i < 80 && !(placeUp && placeChanged); i++) {
+      // A long losing run can empty the practice bankroll, which ends the session: nothing more to check then.
+      if (!(await page.getByRole('button', { name: 'Roll the dice' }).count())) break;
       await page.getByRole('button', { name: 'Roll the dice' }).click();
       assert.match(await page.locator('.roll-result .verdict').innerText(), /On plan/);
       const text = await sysBet.innerText();
@@ -577,6 +581,8 @@ const shots = process.argv[2];
     assert.match(await cMain(), /Start each run with a larger bet[\s\S]*Here: \$12\.00 base on the 6, \$500\.00 table maximum, starting each run at \$24\.00\./);
     let opened = 0, dropped = 0;
     for (let i = 0; i < 150 && !(opened >= 2 && dropped >= 1); i++) {
+      // A long losing run can empty the practice bankroll, which ends the session: nothing more to check then.
+      if (!(await page.getByRole('button', { name: 'Roll the dice' }).count())) break;
       await page.getByRole('button', { name: 'Roll the dice' }).click();
       assert.match(await page.locator('.roll-result .verdict').innerText(), /On plan/);
       const text = await sysBet.innerText();
@@ -904,7 +910,7 @@ const shots = process.argv[2];
     await page.evaluate(() => { for (const k of ['crb.v1.roulette.systems', 'crb.v1.roulette.table']) localStorage.removeItem(k); });
     await page.goto(URL + '#/roulette-systems');
     await page.waitForSelector('[data-system=martingale]');
-    assert.deepEqual(await groupTexts('Rising stop'), ['Off', 'Every $20', 'Every $50', 'Every $100']);
+    assert.deepEqual(await groupTexts('Rising stop'), ['Off', 'Every $10', 'Every $20', 'Every $50', 'Every $100']);
     assert.equal(await bChosen('Rising stop'), 'Every $50');
     assert.match(await bMain(), /reaches another \$50 ahead, the stop moves up to \$50 behind that mark: break-even at \$50 ahead, \$50 ahead at \$100, and so on\. It never moves back down\./);
     assert.match(await bCard('martingale'), /Ended at a raised stop, at break-even or ahead: (≈|<) \d+% of sessions/);

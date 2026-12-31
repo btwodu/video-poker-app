@@ -71,7 +71,7 @@
     "cushionRuns": 4,
     "stepUpChoices": ["", "grand"],
     "defaultStepUp": "",
-    "lockChoices": [0, 10, 25, 50],
+    "lockChoices": [0, 5, 10, 25, 50],
     "defaultLock": 25
   },
   "drills": {

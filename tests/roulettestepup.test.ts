@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
+import config from '../src/data/roulette.json';
 import { findSpot, wheel } from '../src/roulette/bets';
 import { stepUpPlan } from '../src/roulette/boundaries';
 import { firstStage, isFresh, playProgression, stopLevel, summarise, type SessionPlan, type Stage } from '../src/roulette/progressions';
@@ -161,6 +162,15 @@ describe('the step-up and rising stop as saved settings', () => {
     expect(loadSystems(standard)).toMatchObject({ stepUpId: '', lockPercent: 25 });
     expect(lockCents(loadSystems(standard))).toBe(5000);
     expect(lockCents({ ...loadSystems(standard), bankrollCents: 30000 })).toBe(7500);
+  });
+  it('offer a step small enough for a small base bet', () => {
+    expect(config.progressions.lockChoices).toEqual([0, 5, 10, 25, 50]);
+    expect(lockCents({ ...loadSystems(standard), lockPercent: 5 })).toBe(1000);
+    // $1 doubling on $200: a $50 step is almost never reached, a $10 step often is.
+    const W2 = wheel('double'), spot = findSpot(W2, 'red')!;
+    const at = (lockStep: number) => summarise('martingale', spot, W2, { ...PLAN, lockStep })!.lockedChance;
+    expect(at(5000)).toBeLessThan(0.02);
+    expect(at(1000)).toBeGreaterThan(0.2);
   });
   it('have no rising stop without a stop to rise from', () => {
     expect(lockCents({ ...loadSystems(standard), stopPercent: 0 })).toBe(0);
