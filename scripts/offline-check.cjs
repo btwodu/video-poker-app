@@ -852,7 +852,8 @@ const shots = process.argv[2];
     await page.getByRole('group', { name: 'Base bet' }).getByRole('button', { name: '$1', exact: true }).click();
     assert.match(await sizingText('grand'), /costs 11 base bets \(\$11\)\. The \$100 stop absorbs 9 of them at this base bet\. Largest chip that keeps 4 inside the stop: \$1\./);
     assert.doesNotMatch(await page.locator('[data-sizing=grand]').getAttribute('class'), /notice/);
-    assert.ok(atFive > 50 && (await stopShare('grand')) < 10, `stop share ${atFive}`);
+    // With the stop rising behind winning sessions, some that would have reached the fixed stop end earlier at a raised one.
+    assert.ok(atFive > 35 && (await stopShare('grand')) < 10, `stop share ${atFive}`);
     // $300 with doubling funds a $5 base; with double plus one it does not.
     await page.getByRole('group', { name: 'Starting bankroll' }).getByRole('button', { name: '$300' }).click();
     assert.equal(await page.getByLabel('Systems bankroll').inputValue(), '300.00');
@@ -898,6 +899,62 @@ const shots = process.argv[2];
     await page.evaluate(() => { if (window.__random) Math.random = window.__random; });
     await page.getByRole('button', { name: 'A pattern of bets' }).click();
     step('roulette: session boundaries size the base bet from the bankroll, stop the session and end a chase after three bets');
+
+    // The rising stop and the step-up. Fresh settings: the stop rises every quarter of the bankroll, the step-up is off.
+    await page.evaluate(() => { for (const k of ['crb.v1.roulette.systems', 'crb.v1.roulette.table']) localStorage.removeItem(k); });
+    await page.goto(URL + '#/roulette-systems');
+    await page.waitForSelector('[data-system=martingale]');
+    assert.deepEqual(await groupTexts('Rising stop'), ['Off', 'Every $20', 'Every $50', 'Every $100']);
+    assert.equal(await bChosen('Rising stop'), 'Every $50');
+    assert.match(await bMain(), /reaches another \$50 ahead, the stop moves up to \$50 behind that mark: break-even at \$50 ahead, \$50 ahead at \$100, and so on\. It never moves back down\./);
+    assert.match(await bCard('martingale'), /Ended at a raised stop, at break-even or ahead: (≈|<) \d+% of sessions/);
+    assert.deepEqual(await groupTexts('Step up to'), ['Off', 'Grand Martingale']);
+    assert.equal(await bChosen('Step up to'), 'Off');
+    assert.match(await bMain(), /Every run uses the system on its card\./);
+    assert.doesNotMatch(await bCard('martingale'), /Stepped up/);
+    await page.getByRole('group', { name: 'Step up to' }).getByRole('button', { name: 'Grand Martingale' }).click();
+    assert.match(await bMain(), /A run that starts at least \$55 ahead, what one failed run of Grand Martingale costs, is played with Grand Martingale\./);
+    assert.match(await bCard('martingale'), /Stepped up to Grand Martingale at least once: (≈|<) \d+% of sessions/);
+    assert.match(await bCard('flat'), /Stepped up to Grand Martingale at least once/);
+    assert.doesNotMatch(await bCard('grand'), /Stepped up/);
+    // The step-up's own cost is not asserted here: with the stop rising, a failed step-up run often ends the session early, so less is bet in all.
+    await shot('roulette-stepup');
+    // Without a chase limit a failed run has no fixed cost, so there is no step-up; without a stop there is nothing to raise.
+    await page.getByRole('group', { name: 'Chase limit' }).getByRole('button', { name: 'No limit' }).click();
+    assert.match(await bMain(), /The step-up needs a chase limit/);
+    assert.doesNotMatch(await bCard('martingale'), /Stepped up/);
+    await page.getByRole('group', { name: 'Chase limit' }).getByRole('button', { name: '3 bets' }).click();
+    await page.getByRole('group', { name: 'Stop when down' }).getByRole('button', { name: 'Off' }).click();
+    assert.match(await bMain(), /The rising stop needs a stop to rise from/);
+    assert.doesNotMatch(await bCard('martingale'), /raised stop/);
+    await page.getByRole('group', { name: 'Stop when down' }).getByRole('button', { name: /^50%/ }).click();
+    await page.reload();
+    await page.waitForSelector('[data-system=martingale]');
+    assert.equal(await bChosen('Step up to'), 'Grand Martingale');
+    // On the practice table, with the wheel pinned to red: ten $5 wins raise the stop to break-even, the eleventh steps the plan up.
+    await page.evaluate(() => { window.__random = window.__random || Math.random; });
+    await page.goto(URL + '#/roulette-table');
+    await page.waitForSelector('text=New to the game?');
+    await page.evaluate(() => { Math.random = () => 4.5 / 38; });
+    await page.getByRole('button', { name: 'A betting system' }).click();
+    await page.getByLabel('System to follow').selectOption('martingale');
+    assert.match(await bMain(), /chase limit 3 bets, stepping up to Grand Martingale when \$55\.00 ahead, stop rising every \$50\.00 ahead/);
+    const planNote = () => page.getByRole('status', { name: "The plan's next bet" }).innerText();
+    for (let i = 0; i < 10; i++) { assert.doesNotMatch(await planNote(), /The stop has risen|Stepped up/); await page.getByRole('button', { name: /^Spin/ }).click(); }
+    assert.match(await planNote(), /The plan's next bet: \$5\.00 on Red\. The stop has risen to break-even\./);
+    assert.doesNotMatch(await planNote(), /Stepped up/);
+    await page.getByRole('button', { name: /^Spin/ }).click();
+    assert.match(await planNote(), /Stepped up: this run started \$55\.00 or more ahead, so it uses Grand Martingale\./);
+    // Now the wheel turns: the stepped-up run is $5, $15, $35, and losing all of it lands exactly on the risen stop.
+    await page.evaluate(() => { Math.random = () => 3.5 / 38; });
+    const upBets = [];
+    for (let i = 0; i < 3; i++) { upBets.push(/next bet: \$(\d+)\.00/.exec(await planNote())[1]); await page.getByRole('button', { name: /^Spin/ }).click(); }
+    assert.deepEqual(upBets, ['5', '15', '35']);
+    assert.match(await bMain(), /The stop rose behind your winnings and you have reached it\. The plan says stop here\./);
+    assert.match(await planNote(), /The stop has risen to break-even and no bet fits above it\. The plan says stop here: that much is locked in\./);
+    await shot('roulette-table-locked');
+    await page.evaluate(() => { if (window.__random) Math.random = window.__random; localStorage.removeItem('crb.v1.roulette.systems'); localStorage.removeItem('crb.v1.roulette.table'); });
+    step('roulette: the stop rises behind a winning session, and a run that starts far enough ahead steps up to the bigger system');
 
     // Roulette: build the two-dozen pattern and read off the outcome table.
     await page.goto(URL);

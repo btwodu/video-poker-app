@@ -147,7 +147,7 @@ export function summarise(id: ProgressionId, prop: Proposition, plan: SystemPlan
   nets.sort((a, b) => a - b); bigs.sort((a, b) => a - b);
   const at = (list: number[], p: number) => list[Math.min(list.length - 1, Math.floor(p * list.length))];
   return {
-    id, sessions, aheadChance: ahead / sessions, goalChance: goal / sessions, brokeChance: broke / sessions, ranOutChance: ranOut / sessions, stopChance: 0,
+    id, sessions, aheadChance: ahead / sessions, goalChance: goal / sessions, brokeChance: broke / sessions, ranOutChance: ranOut / sessions, stopChance: 0, lockedChance: 0, steppedChance: 0,
     p10: at(nets, 0.1), median: at(nets, 0.5), p90: at(nets, 0.9), worst: nets[0], best: nets[nets.length - 1],
     wagered: wagered / sessions, cost: (prop.edge * wagered) / sessions, mean: total / sessions, spins: decisions / sessions,
     typicalBiggest: at(bigs, 0.5), biggest: bigs[bigs.length - 1],

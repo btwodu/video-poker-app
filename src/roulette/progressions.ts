@@ -44,6 +44,23 @@ export interface Stage {
   streak?: number;
   /** The last loss reached the chase limit, so the run was ended and this is a fresh start. */
   capped?: boolean;
+  /** This run is being played with the step-up system. */
+  up?: boolean;
+}
+/** A stage from which a new run starts: the base bet, with no losses behind it. */
+export const isFresh = (st: Stage): boolean => st.level === 0 && st.lost === 0 && st.stake === 1 && (st.streak ?? 0) === 0;
+
+/**
+ * The result a session may not go below, or null when nothing limits it. The fixed stop is
+ * `lossLimit` down. With a rising stop, each time the best result so far reaches another
+ * `lockStep` ahead, the stop moves up to one step behind that mark: break-even first, then
+ * one step ahead, and so on. It never moves back down.
+ */
+export function stopLevel(lossLimit: Cents, lockStep: Cents, peak: Cents): Cents | null {
+  const fixed = lossLimit > 0 ? -lossLimit : null;
+  const raised = lockStep > 0 && peak >= lockStep ? (Math.floor(peak / lockStep) - 1) * lockStep : null;
+  if (raised === null) return fixed;
+  return fixed === null ? raised : Math.max(fixed, raised);
 }
 export const firstStage = (): Stage => ({ level: 0, lost: 0, stake: 1 });
 
@@ -143,12 +160,20 @@ export interface SessionPlan {
   chaseLimit?: number;
   /** Treat the loss limit as a floor: no bet is made that could take the session below it. */
   hardStop?: boolean;
+  /** The step by which the stop rises behind a winning session. 0 or absent means it stays put. */
+  lockStep?: Cents;
+  /** A second system for runs that start while the session is at least `ahead` up. */
+  stepUp?: { id: ProgressionId; ahead: Cents };
 }
 
 export interface SessionResult {
   net: Cents; spins: number; wagered: Cents; biggest: Cents; broke: boolean; ranOut: boolean;
   /** The session ended at the loss limit. */
   stopped: boolean;
+  /** The session ended at a stop that had risen: at break-even or ahead. */
+  locked: boolean;
+  /** At least one run was played with the step-up system. */
+  steppedUp: boolean;
 }
 
 /**
@@ -158,19 +183,28 @@ export interface SessionResult {
  */
 export function playProgression(id: ProgressionId, spot: Spot, w: Wheel, plan: SessionPlan, random: () => number): SessionResult {
   let money = plan.bankroll, st = firstStage(), spins = 0, wagered = 0, biggest = 0, broke = false, ranOut = false, stopped = false;
-  const risk = spotRisk(spot);
-  // With a hard stop, only the money above the stop can be bet.
-  const floor = plan.hardStop && plan.lossLimit > 0 ? Math.max(0, plan.bankroll - plan.lossLimit) : 0;
+  let peak = 0, locked = false, steppedUp = false, active = id;
+  const risk = spotRisk(spot), lockStep = plan.lockStep ?? 0;
   while (spins < plan.spins) {
     const net = money - plan.bankroll;
-    if (plan.lossLimit > 0 && net <= -plan.lossLimit) { stopped = true; break; }
+    if (net > peak) peak = net;
+    // The stop: fixed, or risen behind the best result so far.
+    const level = stopLevel(plan.lossLimit, lockStep, peak), raised = level !== null && level > -plan.lossLimit;
+    if (level !== null && net <= level) { if (raised) locked = true; else stopped = true; break; }
     if (plan.winGoal > 0 && net >= plan.winGoal) break;
-    const free = money - floor;
-    let units = unitsAt(id, st, spot.pays, plan.targetUnits);
-    if (units * plan.base > plan.maxBet || units * plan.base * risk > free) {
+    // With a hard stop (a risen stop always is one), only the money above the stop can be bet.
+    const hard = level !== null && (plan.hardStop || raised);
+    const free = hard ? net - (level as number) : money;
+    // Each run is played with one system: the step-up while the session is far enough ahead when the run starts.
+    if (isFresh(st)) { active = plan.stepUp && net >= plan.stepUp.ahead ? plan.stepUp.id : id; if (active !== id) steppedUp = true; }
+    let units = unitsAt(active, st, spot.pays, plan.targetUnits);
+    if (units * plan.base > plan.maxBet || units * plan.base * risk > Math.min(free, money)) {
       if (units > 1) broke = true;
       st = firstStage(); units = 1;
-      if (plan.base * risk > free || plan.base > plan.maxBet) { if (floor > 0 && plan.base <= plan.maxBet) stopped = true; else ranOut = true; break; }
+      if (plan.base * risk > Math.min(free, money) || plan.base > plan.maxBet) {
+        if (hard && plan.base <= plan.maxBet && plan.base * risk <= money) { if (raised) locked = true; else stopped = true; } else ranOut = true;
+        break;
+      }
     }
     // `bet` goes on each box; `staked` is everything on the spin.
     const bet = units * plan.base, staked = bet * risk;
@@ -178,9 +212,10 @@ export function playProgression(id: ProgressionId, spot: Spot, w: Wheel, plan: S
     money += won ? bet * spot.pays : -staked;
     wagered += staked; spins++;
     if (staked > biggest) biggest = staked;
-    st = advance(id, st, won, units, spot.pays, risk, plan.chaseLimit);
+    st = advance(active, st, won, units, spot.pays, risk, plan.chaseLimit);
+    // A win ends the run for the systems that return to the base bet; any fresh stage picks its system again.
   }
-  return { net: money - plan.bankroll, spins, wagered, biggest, broke, ranOut, stopped };
+  return { net: money - plan.bankroll, spins, wagered, biggest, broke, ranOut, stopped, locked, steppedUp };
 }
 
 export interface ProgressionSummary {
@@ -196,6 +231,10 @@ export interface ProgressionSummary {
   ranOutChance: number;
   /** Share that ended at the loss limit. */
   stopChance: number;
+  /** Share that ended at a stop that had risen: at break-even or ahead. */
+  lockedChance: number;
+  /** Share in which at least one run used the step-up system. */
+  steppedChance: number;
   /** Results that 10%, 50% and 90% of sessions fell below. */
   p10: Cents; median: Cents; p90: Cents;
   /** The worst and best simulated sessions. */
@@ -213,7 +252,7 @@ export function summarise(id: ProgressionId, spot: Spot, w: Wheel, plan: Session
   if (plan.base <= 0 || plan.spins <= 0 || plan.bankroll < plan.base * spotRisk(spot) || plan.maxBet < plan.base || !fits(id, spot)) return null;
   const random = seeded(seed);
   const nets: number[] = [], bigs: number[] = [];
-  let ahead = 0, goal = 0, broke = 0, ranOut = 0, stopped = 0, wagered = 0, spins = 0, total = 0;
+  let ahead = 0, goal = 0, broke = 0, ranOut = 0, stopped = 0, locked = 0, stepped = 0, wagered = 0, spins = 0, total = 0;
   for (let i = 0; i < sessions; i++) {
     const r = playProgression(id, spot, w, plan, random);
     nets.push(r.net); bigs.push(r.biggest);
@@ -223,12 +262,14 @@ export function summarise(id: ProgressionId, spot: Spot, w: Wheel, plan: Session
     if (r.broke) broke++;
     if (r.ranOut) ranOut++;
     if (r.stopped) stopped++;
+    if (r.locked) locked++;
+    if (r.steppedUp) stepped++;
   }
   nets.sort((a, b) => a - b); bigs.sort((a, b) => a - b);
   const at = (list: number[], p: number) => list[Math.min(list.length - 1, Math.floor(p * list.length))];
   const edge = toNumber(spotMath(spot, w).edge);
   return {
-    id, sessions, aheadChance: ahead / sessions, goalChance: goal / sessions, brokeChance: broke / sessions, ranOutChance: ranOut / sessions, stopChance: stopped / sessions,
+    id, sessions, aheadChance: ahead / sessions, goalChance: goal / sessions, brokeChance: broke / sessions, ranOutChance: ranOut / sessions, stopChance: stopped / sessions, lockedChance: locked / sessions, steppedChance: stepped / sessions,
     p10: at(nets, 0.1), median: at(nets, 0.5), p90: at(nets, 0.9), worst: nets[0], best: nets[nets.length - 1],
     wagered: wagered / sessions, cost: (edge * wagered) / sessions, mean: total / sessions, spins: spins / sessions,
     typicalBiggest: at(bigs, 0.5), biggest: bigs[bigs.length - 1],

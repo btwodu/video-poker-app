@@ -84,7 +84,7 @@ describe('system settings, kept for each machine', () => {
     // The key and shape the app wrote before this change.
     localStorage.setItem('crb.v1.roulette.systems', JSON.stringify({ betId: 'dozen:2', baseCents: 2500, maxBetCents: 30000, bankrollCents: 45000, spins: 50, targetUnits: 3, lossLimit: 10000, winGoal: 5000 }));
     expect(loadMachine().id).toBe('standard');
-    expect(loadSystems()).toEqual({ betId: 'dozen:2', baseCents: 2500, maxBetCents: 30000, bankrollCents: 45000, spins: 50, targetUnits: 3, lossLimit: 10000, winGoal: 5000, stopPercent: 50, chaseLimit: 3 });
+    expect(loadSystems()).toEqual({ betId: 'dozen:2', baseCents: 2500, maxBetCents: 30000, bankrollCents: 45000, spins: 50, targetUnits: 3, lossLimit: 10000, winGoal: 5000, stopPercent: 50, chaseLimit: 3, stepUpId: '', lockPercent: 25 });
     expect(loadSystems(low)).toMatchObject({ betId: 'red', baseCents: 50, maxBetCents: 2500 });
   });
   it('replace a base bet the machine has no chip for', () => {

@@ -145,7 +145,14 @@ export interface SystemsState {
   stopPercent: number;
   /** Most losing bets in a row before a system goes back to the base bet. 0 means no limit. */
   chaseLimit: number;
+  /** The system to step up to while the session is ahead by one failed run of it. Empty means off. */
+  stepUpId: string;
+  /** The step by which the stop rises behind a winning session, as a share of the bankroll in percent. 0 means off. */
+  lockPercent: number;
 }
+
+/** The rising stop's step in money. It needs a stop to rise from. */
+export const lockCents = (s: SystemsState): number => (s.stopPercent > 0 && s.lockPercent > 0 ? Math.round((s.bankrollCents * s.lockPercent) / 100) : 0);
 
 /** The loss the session stops at: the stop's share of the bankroll, or the typed limit when the stop is off. */
 export const stopCents = (s: SystemsState): number => (s.stopPercent > 0 ? Math.round((s.bankrollCents * s.stopPercent) / 100) : s.lossLimit);
@@ -166,6 +173,7 @@ export function loadSystems(machine: Machine = loadMachine()): SystemsState {
   const base: SystemsState = {
     betId: p.defaultBet, baseCents: machine.defaultBaseCents, maxBetCents: machine.defaultMaxBetCents, bankrollCents: machine.defaultBankrollCents,
     spins: p.defaultSpins, lossLimit: 0, winGoal: 0, targetUnits: p.defaultTarget, stopPercent: p.defaultStop, chaseLimit: p.defaultChase,
+    stepUpId: p.defaultStepUp, lockPercent: p.defaultLock,
   };
   const merged = { ...base, ...load<Partial<SystemsState>>(systemsKey(machine), {}) };
   if (!p.betChoices.includes(merged.betId)) merged.betId = p.defaultBet;
@@ -174,6 +182,8 @@ export function loadSystems(machine: Machine = loadMachine()): SystemsState {
   if (!p.targetChoices.includes(merged.targetUnits)) merged.targetUnits = p.defaultTarget;
   if (!p.stopChoices.includes(merged.stopPercent)) merged.stopPercent = p.defaultStop;
   if (!p.chaseChoices.includes(merged.chaseLimit)) merged.chaseLimit = p.defaultChase;
+  if (!p.stepUpChoices.includes(merged.stepUpId)) merged.stepUpId = p.defaultStepUp;
+  if (!p.lockChoices.includes(merged.lockPercent)) merged.lockPercent = p.defaultLock;
   for (const key of ['maxBetCents', 'bankrollCents', 'lossLimit', 'winGoal'] as const) if (!(Number.isFinite(merged[key]) && merged[key] >= 0)) merged[key] = base[key];
   return withCap(merged, machine);
 }
