@@ -119,6 +119,13 @@ export function RouletteHelp() {
             These are rules for how much is at risk. They do not change the house edge, and a session inside them still loses on average.
           </li>
           <li>
+            <strong>The rising stop and the step-up.</strong> With the rising stop on, each further step the session's best result reaches moves
+            the stop up to one step behind it, so part of a good run cannot be given back. It ends some sessions early that would have gone on
+            to win more. The step-up plays a run with a bigger system only when the run starts at least one failed run of that system ahead, so
+            a failure costs the session's winnings and not the starting bankroll. It still puts more money through the wheel, and in the
+            simulations it lowers the share of sessions that finish ahead.
+          </li>
+          <li>
             <strong>Two machines.</strong> The Machine buttons switch between the $1 to $100 chips and the 25¢ to $2 chips. Each machine keeps its
             own base bet, bankroll and limits. The low-limit machine takes at most 50 chips on a bet at whatever denomination is in play, so its
             maximum follows the base bet. A bigger chip changes the size of every win and loss by the same factor, and nothing else.

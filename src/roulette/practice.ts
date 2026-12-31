@@ -10,7 +10,7 @@
 import { toNumber } from '../craps/frac';
 import config from '../data/roulette.json';
 import { analyse, findSpot, spotRisk, type Cents, type Pattern, type Wheel } from './bets';
-import { firstStage, advance, unitsAt, type ProgressionId, type Stage } from './progressions';
+import { firstStage, advance, isFresh, stopLevel, unitsAt, type ProgressionId, type Stage } from './progressions';
 
 /** A limit of 0 means "not set". */
 export interface Limits {
@@ -20,6 +20,8 @@ export interface Limits {
   winGoal: Cents;
   /** Stop after this many spins. */
   spins: number;
+  /** The step by which the loss limit rises behind a winning session. 0 or absent means it stays put. */
+  lockStep?: Cents;
 }
 export interface Plan { pattern: Pattern; limits: Limits }
 
@@ -42,7 +44,14 @@ export interface Practice {
   extraCost: number;
   /** The most recent pockets that came up, oldest first. */
   history: string[];
+  /** The best result the session has reached, for the rising stop. */
+  peak?: Cents;
 }
+
+/** The result the session may not go below: the loss limit, or where it has risen to. Null when there is neither. */
+export const stopOf = (p: Practice, limits: Limits): Cents | null => stopLevel(limits.lossLimit, limits.lockStep ?? 0, p.peak ?? 0);
+/** The stop has moved up from where it started. */
+export const stopRaised = (p: Practice, limits: Limits): boolean => { const level = stopOf(p, limits); return level !== null && level > -limits.lossLimit; };
 
 export const startPractice = (bankroll: Cents): Practice => ({
   bankroll, rack: bankroll, spins: 0, onPlan: 0, wagered: 0, cost: 0, variance: 0, extra: 0, extraCost: 0, history: [],
@@ -51,17 +60,19 @@ export const startPractice = (bankroll: Cents): Practice => ({
 export const sessionNet = (p: Practice): Cents => p.rack - p.bankroll;
 export const totalOf = (bets: Pattern): Cents => Object.values(bets).reduce((t, a) => t + (a > 0 ? a : 0), 0);
 
-export type LimitHit = 'loss' | 'win' | 'spins';
+export type LimitHit = 'loss' | 'lock' | 'win' | 'spins';
 /** The limit the session has already reached, if any. */
 export function limitReached(p: Practice, limits: Limits): LimitHit | null {
   const net = sessionNet(p);
-  if (limits.lossLimit > 0 && net <= -limits.lossLimit) return 'loss';
+  const level = stopOf(p, limits);
+  if (level !== null && net <= level) return stopRaised(p, limits) ? 'lock' : 'loss';
   if (limits.winGoal > 0 && net >= limits.winGoal) return 'win';
   if (limits.spins > 0 && p.spins >= limits.spins) return 'spins';
   return null;
 }
 export const LIMIT_TEXT: Record<LimitHit, string> = {
   loss: 'You have reached your loss limit',
+  lock: 'The stop rose behind your winnings and you have reached it',
   win: 'You have reached your win goal',
   spins: 'You have played the spins you planned',
 };
@@ -133,7 +144,7 @@ export function playSpin(p: Practice, bets: Pattern, plan: Plan, w: Wheel, pocke
   return {
     grade, settled,
     state: {
-      ...p, rack: p.rack + settled.net, spins: p.spins + 1, onPlan: p.onPlan + (grade.onPlan ? 1 : 0),
+      ...p, rack: p.rack + settled.net, peak: Math.max(p.peak ?? 0, p.rack + settled.net - p.bankroll), spins: p.spins + 1, onPlan: p.onPlan + (grade.onPlan ? 1 : 0),
       wagered: p.wagered + a.total, cost: p.cost + cost, variance: p.variance + a.sd ** 2,
       extra: p.extra + grade.extra, extraCost: p.extraCost + extraCost, history: [...p.history, pocket].slice(-config.practice.historyKept),
     },
@@ -176,6 +187,9 @@ export interface SystemPlan {
   targetUnits: number;
   /** Most losing bets in a row before the system goes back to the base bet. 0 or absent means no limit. */
   chaseLimit?: number;
+  /** A second system for runs that start while the session is at least `stepUpAhead` up. */
+  stepUpId?: ProgressionId;
+  stepUpAhead?: Cents;
 }
 
 export interface SystemBet {
@@ -186,28 +200,33 @@ export interface SystemBet {
   stage: Stage;
   /** The run was abandoned because the next bet was over the maximum or the money left. */
   abandoned: boolean;
+  /** This run is being played with the step-up system. */
+  up: boolean;
 }
 
 /**
  * The bet a system calls for at a stage. As in the comparison, a bet over the maximum
  * or over the money left ends the run and the system restarts at the base bet.
  */
-export function systemBet(sys: SystemPlan, stage: Stage, w: Wheel, rack: Cents, floor: Cents = 0): SystemBet {
+export function systemBet(sys: SystemPlan, stage: Stage, w: Wheel, rack: Cents, floor: Cents = 0, net: Cents = 0): SystemBet {
   const spot = findSpot(w, sys.betId);
-  const none: SystemBet = { pattern: {}, units: 0, stage: firstStage(), abandoned: false };
+  const none: SystemBet = { pattern: {}, units: 0, stage: firstStage(), abandoned: false, up: false };
   if (!spot || sys.base <= 0) return none;
   // On a combined bet the base and the maximum are for each box, and the money left must cover them all.
   // `floor` is the rack the plan will not go below (the loss limit as a hard stop): only the money above it can be bet.
   const risk = spotRisk(spot), free = rack - Math.max(0, floor);
-  let units = unitsAt(sys.id, stage, spot.pays, sys.targetUnits), at = stage, abandoned = false;
+  // A run keeps the system it started with: the step-up, when the session was far enough ahead (`net`) as the run began.
+  const up = !!sys.stepUpId && (isFresh(stage) ? net >= (sys.stepUpAhead ?? Infinity) : !!stage.up);
+  const id = up && sys.stepUpId ? sys.stepUpId : sys.id;
+  let units = unitsAt(id, stage, spot.pays, sys.targetUnits), at: Stage = { ...stage, up }, abandoned = false;
   if (units * sys.base > sys.maxBet || units * sys.base * risk > free) {
     abandoned = units > 1;
-    at = firstStage(); units = 1;
+    at = { ...firstStage(), up }; units = 1;
     if (sys.base * risk > free || sys.base > sys.maxBet) return { ...none, abandoned };
   }
   const pattern: Pattern = {};
-  for (const id of spot.parts ?? [sys.betId]) pattern[id] = units * sys.base;
-  return { pattern, units, stage: at, abandoned };
+  for (const part of spot.parts ?? [sys.betId]) pattern[part] = units * sys.base;
+  return { pattern, units, stage: at, abandoned, up };
 }
 
 /**
@@ -217,5 +236,6 @@ export function systemBet(sys: SystemPlan, stage: Stage, w: Wheel, rack: Cents, 
 export function systemAdvance(sys: SystemPlan, bet: SystemBet, w: Wheel, pocket: string): Stage {
   const spot = findSpot(w, sys.betId);
   if (!spot || bet.units === 0) return bet.stage;
-  return advance(sys.id, bet.stage, spot.pockets.includes(pocket), bet.units, spot.pays, spotRisk(spot), sys.chaseLimit ?? 0);
+  const id = bet.up && sys.stepUpId ? sys.stepUpId : sys.id;
+  return { ...advance(id, bet.stage, spot.pockets.includes(pocket), bet.units, spot.pays, spotRisk(spot), sys.chaseLimit ?? 0), up: bet.up };
 }

@@ -5,7 +5,7 @@
  */
 import config from '../data/roulette.json';
 import { spotRisk, type Cents, type Spot } from './bets';
-import { firstStage, nextStage, unitsAt, type ProgressionId } from './progressions';
+import { firstStage, fits, nextStage, PROGRESSIONS, unitsAt, type ProgressionId } from './progressions';
 
 /** The bets of a run of `chase` straight losses, in base bets on each box. */
 export function chaseBets(id: ProgressionId, spot: Spot, chase: number, target?: number): number[] {
@@ -56,4 +56,15 @@ export function sizing(id: ProgressionId, spot: Spot, o: {
     bets, runUnits, budget, absorbs: Math.floor(budget / (runUnits * o.base)), largestBase,
     chip: fitting.length ? Math.max(...fitting) : null, fits: o.base <= largestBase, biggestUnits: Math.max(...bets),
   };
+}
+
+/**
+ * The step-up for a session: the second system and how far ahead a run must start to use it,
+ * which is what one failed run of it costs. Null when it is off, has no chase limit to size
+ * against, or does not fit the bet.
+ */
+export function stepUpPlan(stepUpId: string, spot: Spot, chase: number, base: Cents, target?: number): { id: ProgressionId; ahead: Cents } | null {
+  const p = PROGRESSIONS.find((x) => x.id === stepUpId);
+  if (!p || !(chase > 0) || !fits(p.id, spot)) return null;
+  return { id: p.id, ahead: failedRunUnits(p.id, spot, chase, target) * base };
 }

@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { percent } from '../../craps/frac';
 import { findSpot, spotMath, spotRisk, type Spot } from '../../roulette/bets';
 import { compareProgressions, findProgression, fits, losingRun, type SessionPlan } from '../../roulette/progressions';
-import { loadBuilder, loadMachine, loadSystems, playWheel, ROULETTE, saveSystems, stopCents, withCap, type Machine, type SystemsState } from '../../roulette/storage';
-import { sizing } from '../../roulette/boundaries';
+import { loadBuilder, loadMachine, loadSystems, lockCents, playWheel, ROULETTE, saveSystems, stopCents, withCap, type Machine, type SystemsState } from '../../roulette/storage';
+import { sizing, stepUpPlan } from '../../roulette/boundaries';
 import { cash, chipLabel } from '../../roulette/format';
 import { MachineSwitch } from './MachineSwitch';
 import { Chips, Page, Section } from '../common';
@@ -30,12 +30,15 @@ export function SystemsScreen() {
   const math = spotMath(spot, w);
   // Two dozens or two columns together: the base bet and the maximum are for each box.
   const boxes = spotRisk(spot), paired = boxes > 1;
+  // The step-up system, and how far ahead a run must start to use it: one failed run of it.
+  const stepUp = useMemo(() => stepUpPlan(st.stepUpId, spot, st.chaseLimit, st.baseCents, st.targetUnits), [st.stepUpId, spot, st.chaseLimit, st.baseCents, st.targetUnits]);
+  const lock = lockCents(st);
   const plan: SessionPlan = useMemo(
     () => ({
       base: st.baseCents, maxBet: st.maxBetCents, bankroll: st.bankrollCents, spins: st.spins, lossLimit: stopCents(st), winGoal: st.winGoal,
-      targetUnits: st.targetUnits, chaseLimit: st.chaseLimit, hardStop: true,
+      targetUnits: st.targetUnits, chaseLimit: st.chaseLimit, hardStop: true, lockStep: lock, stepUp: stepUp ?? undefined,
     }),
-    [st.baseCents, st.maxBetCents, st.bankrollCents, st.spins, st.lossLimit, st.winGoal, st.targetUnits, st.stopPercent, st.chaseLimit],
+    [st.baseCents, st.maxBetCents, st.bankrollCents, st.spins, st.lossLimit, st.winGoal, st.targetUnits, st.stopPercent, st.chaseLimit, lock, stepUp],
   );
   const results = useMemo(() => compareProgressions(spot, w, plan), [spot, w, plan]);
   const flat = results.find((r) => r.id === 'flat');
@@ -94,6 +97,20 @@ export function SystemsScreen() {
             ? `After ${st.chaseLimit} losing bets in a row a system gives the run up and goes back to the base bet.`
             : 'With no chase limit a system raises until the maximum bet or the money stops it.'}
         </p>
+        <p className="field-label">Raise the stop as the session wins</p>
+        <Chips label="Rising stop" options={cfg.lockChoices} value={st.lockPercent} onChange={(v) => update({ lockPercent: v })} format={(v) => (v === 0 ? 'Off' : `Every ${cash((st.bankrollCents * v) / 100)}`)} />
+        <p className="muted small">
+          {st.stopPercent === 0 ? 'The rising stop needs a stop to rise from: set one above.'
+            : lock > 0 ? `Each time the session's best result reaches another ${cash(lock)} ahead, the stop moves up to ${cash(lock)} behind that mark: break-even at ${cash(lock)} ahead, ${cash(lock)} ahead at ${cash(2 * lock)}, and so on. It never moves back down.`
+              : 'The stop stays where it is however far ahead the session gets.'}
+        </p>
+        <p className="field-label">When ahead, step up to</p>
+        <Chips label="Step up to" options={cfg.stepUpChoices} value={st.stepUpId} onChange={(v) => update({ stepUpId: v })} format={(v) => (v === '' ? 'Off' : findProgression(v).name)} />
+        <p className="muted small">
+          {st.stepUpId === '' ? 'Every run uses the system on its card.'
+            : stepUp ? `A run that starts at least ${cash(stepUp.ahead)} ahead, what one failed run of ${findProgression(stepUp.id).name} costs, is played with ${findProgression(stepUp.id).name}. Below that mark every run uses the system on its card. The step-up risks only the session's winnings, but it still costs more per run.`
+              : 'The step-up needs a chase limit, so that a failed run of it has a known cost, and a bet it can be played on.'}
+        </p>
         <p className="field-label">Spins</p>
         <Chips label="Spins" options={cfg.spinChoices} value={st.spins} onChange={(v) => update({ spins: v })} />
         {st.stopPercent === 0 && (
@@ -135,6 +152,8 @@ export function SystemsScreen() {
                 {r.ranOutChance > 0 && <li>Could not cover even the base bet before the end: {approx(r.ranOutChance)} of sessions</li>}
                 {st.winGoal > 0 && <li>Reached the win goal: {approx(r.goalChance)} of sessions</li>}
                 {plan.lossLimit > 0 && <li>Ended at the stop ({cash(plan.lossLimit)} down): {approx(r.stopChance)} of sessions</li>}
+                {lock > 0 && <li>Ended at a raised stop, at break-even or ahead: {approx(r.lockedChance)} of sessions</li>}
+                {stepUp && r.id !== stepUp.id && <li>Stepped up to {findProgression(stepUp.id).name} at least once: {approx(r.steppedChance)} of sessions</li>}
               </ul>
               {size && (
                 <p className={size.fits ? 'small' : 'notice'} data-sizing={r.id}>
